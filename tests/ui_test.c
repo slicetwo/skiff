@@ -1517,6 +1517,7 @@ static int test_display_preferences(void)
     bad += check("THEME OCT+ previews the next palette (PAPER, light) without closing the menu",
                  settings.palette == 2 && T_BG == UI_PALETTES[2].bg && ux.light && ui.menu == 1 && !song.octave &&
                  memcmp(before, host_screen, sizeof before) && !memcmp(sounds, trk, sizeof sounds));
+#if SKIFF_THEMES
     bad += check("THEME KNOB 1 steps on to CRYPT, NEON (both the pixel faces), QUARK (Barlow), then wraps to SKIFF (R1: "
                  "SKIFF HI-CON PAPER CRYPT NEON QUARK)",
                  str_eq(MI_NAME[MI_COLOR], "THEME") && (turn(EN_K1, 1), settings.palette == UI_CRYPT_INDEX) && ux.crypt &&
@@ -1527,6 +1528,15 @@ static int test_display_preferences(void)
                  str_eq(UI_PALETTES[UI_QUARK_INDEX].name, "QUARK") &&
                  (turn(EN_K1, 1), settings.palette == UI_SKIFF_INDEX) && !ux.quark && !ux.crypt && !ux.neon && &AF_S != &AF_S_PX &&
                  str_eq(UI_PALETTES[UI_SKIFF_INDEX].name, "SKIFF"));
+#else
+    bad += check("THEME KNOB 1 steps on to CRYPT, NEON, QUARK, then wraps to SKIFF ((mutable-seq) their colours only: no "
+                 "widgets, Barlow throughout)",
+                 str_eq(MI_NAME[MI_COLOR], "THEME") && (turn(EN_K1, 1), settings.palette == UI_CRYPT_INDEX) &&
+                 !UX_CRYPT && T_BG == UI_PALETTES[UI_CRYPT_INDEX].bg && &AF_S != &AF_S_PX &&
+                 (turn(EN_K1, 1), settings.palette == UI_NEON_INDEX) && &AF_S != &AF_S_PX &&
+                 (turn(EN_K1, 1), settings.palette == UI_QUARK_INDEX) &&
+                 (turn(EN_K1, 1), settings.palette == UI_SKIFF_INDEX) && str_eq(UI_PALETTES[UI_SKIFF_INDEX].name, "SKIFF"));
+#endif
     settings.lowcut = 2;
     ui.menu_sel = MI_LOWCUT;
     press(B_OCTUP);
@@ -10118,7 +10128,7 @@ static int test_playhead_line(void)
     song.playing = 1;
     TSEL->seq_idx = 6;
     for (p = 0; p < NPALETTES; p++) {
-        int figure = p == UI_CRYPT_INDEX || p == UI_NEON_INDEX || p == UI_QUARK_INDEX;
+        int figure = SKIFF_THEMES && (p == UI_CRYPT_INDEX || p == UI_NEON_INDEX || p == UI_QUARK_INDEX);   /* ((mutable-seq) none without the themes) */
         menu_put(MI_COLOR, p);
         f0 = ui.frame;
         menu_put(MI_PHEAD, 0); ui.force = 1; ui_draw();

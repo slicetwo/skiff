@@ -33,7 +33,23 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 
 /* (Skiff) the theme's faces: Barlow Condensed's, or THEME CRYPT's and NEON's pixel ones (palette_set). From here on AF_S AF_M
  * AF_L AF_V name the theme's, and AF_x_CAP_Y / _CAP_H its capitals' rows (CAP_IN centres by them) */
+/* (mutable-seq) SKIFF_THEMES 0 (this fork's default): THEME CRYPT, NEON and QUARK are their colours only, as HI-CON and
+ * PAPER; their widgets, sprites and pixel faces left out (flash for the generators). UX_* read as 0, so the compiler
+ * drops every branch of theirs. SKIFF_THEMES=1 builds them as upstream Skiff has them */
+#ifndef SKIFF_THEMES
+#define SKIFF_THEMES 0
+#endif
+#if SKIFF_THEMES
+#define UX_CRYPT ux.crypt
+#define UX_NEON ux.neon
+#define UX_QUARK ux.quark
 static const aafont_t *const UF_FACE[2][4] = {{&AF_S, &AF_M, &AF_L, &AF_V}, {&AF_S_PX, &AF_M_PX, &AF_L_PX, &AF_V_PX}};
+#else
+#define UX_CRYPT 0
+#define UX_NEON 0
+#define UX_QUARK 0
+static const aafont_t *const UF_FACE[2][4] = {{&AF_S, &AF_M, &AF_L, &AF_V}, {&AF_S, &AF_M, &AF_L, &AF_V}};
+#endif
 static const uint8_t UF_CAP[2][4][2] = {
     {{AF_S_CAP_Y, AF_S_CAP_H}, {AF_M_CAP_Y, AF_M_CAP_H}, {AF_L_CAP_Y, AF_L_CAP_H}, {AF_V_CAP_Y, AF_V_CAP_H}},
     {{AF_S_PX_CAP_Y, AF_S_PX_CAP_H}, {AF_M_PX_CAP_Y, AF_M_PX_CAP_H}, {AF_L_PX_CAP_Y, AF_L_PX_CAP_H},
@@ -181,8 +197,8 @@ static void palette_set(uint32_t i)
     ux.neon = i == UI_NEON_INDEX;
     ux.quark = i == UI_QUARK_INDEX;
     ux.skiff = i == UI_SKIFF_INDEX;
-    uf.f = UF_FACE[ux.crypt || ux.neon];         /* (CRYPT, NEON: the pixel faces) */
-    uf.cap = UF_CAP[ux.crypt || ux.neon];
+    uf.f = UF_FACE[UX_CRYPT || UX_NEON];         /* (CRYPT, NEON: the pixel faces) */
+    uf.cap = UF_CAP[UX_CRYPT || UX_NEON];
     ux.bg = p->bg; ux.surf = p->surf; ux.text = p->text; ux.theme = p->theme;
     ux.accent = p->accent;
     for (k = 0; k < UI_NTRK; k++)
@@ -332,7 +348,7 @@ static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 static void cv_line_t(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t thick)
 {
     int32_t t, d;
-    if (ux.neon && thick >= 2) {
+    if (UX_NEON && thick >= 2) {
         uint16_t g = ux_mix(c, cv_bg, 62);
         cv_glow = 1;
         for (t = -1; t <= thick; t++)
@@ -370,9 +386,9 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     (void)r;
     (void)under;
     GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
-    if (ux.crypt && c == ux.surf)                    /* ((Skiff) CRYPT: a SURF cell is stone) */
+    if (UX_CRYPT && c == ux.surf)                    /* ((Skiff) CRYPT: a SURF cell is stone) */
         cr_stone(x, y, w, h, c);
-    else if (ux.neon && c == ux.surf)                /* ((Skiff N3) NEON: glass) */
+    else if (UX_NEON && c == ux.surf)                /* ((Skiff N3) NEON: glass) */
         ne_glass(x, y, w, h, c);
     else
         cv_rect(x, y, w, h, c);

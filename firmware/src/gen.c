@@ -40,6 +40,7 @@ typedef struct {
     step_t last;                 /* the step played last while a generator is on: its RATCH parts, FLAM (seq_ratchet) */
 } gen_rt_t;
 static gen_rt_t gen_rt[NTRK] __attribute__((section(".pool")));
+static const step_t GEN_STEP0;                 /* (an empty step: a made one starts from it) */
 
 /* the generator track t plays: GENERATE's, if its engine can (EUCLID GRIDS a kit's, MARBLES the others') */
 static uint32_t gen_mode(const track_t *t)
@@ -177,7 +178,7 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
             fire = 1;
         r->fired = (uint8_t)fire;
         if (!fire)
-            return mode == MBT_PATTERN ? s : (*g = (step_t){0}, g->time = ST_REST, g);
+            return mode == MBT_PATTERN ? s : (*g = GEN_STEP0, g->time = ST_REST, g);
         note = mb_note(t, mb_next(r->x, &r->xh, &r->xs, len, d));
         r->note = (uint8_t)note;
         if (mode == MBT_PATTERN) {              /* the step re-pitched: its chord's shape kept */
@@ -187,7 +188,7 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
                 g->note[k] = (uint8_t)clamp((int32_t)g->note[k] + sh, 0, 127);
             return g;
         }
-        *g = (step_t){0};
+        *g = GEN_STEP0;
         g->time = ST_NOTE;
         g->n = 1;
         g->note[0] = (uint8_t)note;
@@ -211,7 +212,7 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
         g->acc = (uint8_t)((s->acc & ~gm) | (ga & gh));
         return g;
     }
-    *g = (step_t){0};                           /* nothing else: the generated hits, always */
+    *g = GEN_STEP0;                           /* nothing else: the generated hits, always */
     g->time = gh ? ST_NOTE : ST_REST;
     g->hit = (uint8_t)gh;
     g->acc = (uint8_t)(ga & gh);
