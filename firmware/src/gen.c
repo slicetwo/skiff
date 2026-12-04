@@ -36,7 +36,7 @@ typedef struct {
     uint8_t xh, xs, th, ts;      /* MARBLES: X's and T's loop: where the next new value goes, the step it reads */
     uint8_t note, fired;         /* MARBLES: the note drawn last, T's last answer (the graph) */
     uint32_t x[MB_LOOP];         /* .. X's values (two uniform halves: a triangle) */
-    uint32_t tl[MB_LOOP];        /* .. T's */
+    uint16_t tl[MB_LOOP];        /* .. T's (16 bits: a coin's; the pool's headroom) */
     step_t last;                 /* the step played last while a generator is on: its RATCH parts, FLAM (seq_ratchet) */
 } gen_rt_t;
 static gen_rt_t gen_rt[NTRK] __attribute__((section(".pool")));
@@ -94,21 +94,39 @@ static uint32_t gr_hits(const track_t *t, gen_rt_t *r, uint32_t pos, uint32_t *a
 }
 
 /* --------------------------------------------------------------- MARBLES --- */
-/* DEJA VU (Marbles' RandomSequence::NextValue): the next of a loop of len values, d 0..127 */
-static uint32_t mb_next(uint32_t *loop, uint8_t *head, uint8_t *step, uint32_t len, uint32_t d)
+/* DEJA VU (Marbles' RandomSequence::NextValue): where in a loop of len values the next is read, d 0..127; *fresh: a new
+ * value goes there first (the caller's: X's 32 bits, T's 16) */
+static uint32_t mb_step(uint8_t *head, uint8_t *step, uint32_t len, uint32_t d, uint32_t *fresh)
 {
     int32_t dd = 2 * (int32_t)d - 128;          /* -128..126: p = (2 DEJA VU - 1)^2, Q16 */
-    uint32_t p = (uint32_t)(dd * dd) * 4u, mutate = (rng() & 0xFFFFu) < p;
+    uint32_t p = (uint32_t)(dd * dd) * 4u, mutate = (rng() & 0xFFFFu) < p, at;
+    *fresh = 0;
     if (mutate && d <= 64u) {                   /* a new value, and the loop reads it */
-        loop[*head % MB_LOOP] = rng();
-        *head = (uint8_t)((*head + 1u) % MB_LOOP);
+        at = *head % MB_LOOP;
+        *head = (uint8_t)((at + 1u) % MB_LOOP);
         *step = (uint8_t)(len - 1u);
-    } else if (mutate) {                        /* past the middle: anywhere in the loop */
-        *step = (uint8_t)(rng() % len);
-    } else {
-        *step = (uint8_t)((*step + 1u) % len);
+        *fresh = 1;
+        return at;
     }
-    return loop[(*head + MB_LOOP - len + *step % len) % MB_LOOP];
+    if (mutate)                                 /* past the middle: anywhere in the loop */
+        *step = (uint8_t)(rng() % len);
+    else
+        *step = (uint8_t)((*step + 1u) % len);
+    return (*head + MB_LOOP - len + *step % len) % MB_LOOP;
+}
+static uint32_t mb_x(gen_rt_t *r, uint32_t len, uint32_t d)
+{
+    uint32_t f, i = mb_step(&r->xh, &r->xs, len, d, &f);
+    if (f)
+        r->x[i] = rng();
+    return r->x[i];
+}
+static uint32_t mb_t(gen_rt_t *r, uint32_t len, uint32_t d)
+{
+    uint32_t f, i = mb_step(&r->th, &r->ts, len, d, &f);
+    if (f)
+        r->tl[i] = (uint16_t)rng();
+    return r->tl[i];
 }
 /* the strongest notes of a scale first: the root, the fifth, the thirds, the sevenths, .. (STEPS' top third) */
 static const uint8_t MB_RANK[12] = {0, 7, 4, 3, 10, 11, 5, 2, 9, 8, 6, 1};
@@ -149,7 +167,7 @@ static void mb_seed(gen_rt_t *r)
     uint32_t i;
     for (i = 0; i < MB_LOOP; i++) {
         r->x[i] = rng();
-        r->tl[i] = rng();
+        r->tl[i] = (uint16_t)rng();
     }
     r->seeded = 1;
 }
@@ -172,14 +190,14 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
         if (mode == MBT_PATTERN)
             fire = s->time == ST_NOTE && s->n && !step_ties(s);
         else if (mode == MBT_COIN)
-            fire = (mb_next(r->tl, &r->th, &r->ts, len, d) & 0xFFFFu) * 127u <
+            fire = mb_t(r, len, d) * 127u <
                    (uint32_t)clamp(t->p[P_MBTBIAS], 0, 127) * 65536u;
         else
             fire = 1;
         r->fired = (uint8_t)fire;
         if (!fire)
             return mode == MBT_PATTERN ? s : (*g = GEN_STEP0, g->time = ST_REST, g);
-        note = mb_note(t, mb_next(r->x, &r->xh, &r->xs, len, d));
+        note = mb_note(t, mb_x(r, len, d));
         r->note = (uint8_t)note;
         if (mode == MBT_PATTERN) {              /* the step re-pitched: its chord's shape kept */
             int32_t sh = (int32_t)note - s->note[0];
