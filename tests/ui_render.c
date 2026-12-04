@@ -816,7 +816,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
        S_GEN_OFF, S_GEN_EUCLID, S_GEN_EUCLID_PLAY, S_GEN_GRIDS, S_GEN_DENSITY, S_GEN_MARBLES,   /* (mutable-seq) */
-       S_GEN_MARBLES_COIN, S_GEN_PRINT,
+       S_GEN_MARBLES_COIN, S_GEN_PRINT, S_GEN_TOOLS_LOCK,
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -853,7 +853,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
     "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "gen_off", "gen_euclid", "gen_euclid_play", "gen_grids", "gen_density", "gen_marbles",
-    "gen_marbles_coin", "gen_print", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "gen_marbles_coin", "gen_print", "gen_tools_lock", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1751,6 +1751,10 @@ static void setup(int s)
     /* 1.2 SEQ TOOLS (SEQ held on STEP): a melodic track (the sequence's tools), the DRUM grid (+ BEAT, the lane's tools,
      * the lanes; CLAP selected), a song playing (every tool dimmed: STOP TO EDIT) */
     case S_SEQ_TOOLS: go_page(GR_ROLL); ui.layer = LAYER_SEQ; break;
+    case S_GEN_TOOLS_LOCK:                          /* ((mutable-seq) SEQ TOOLS on MARBLES: T LOCK on, X LOCK off */
+        TSEL->p[P_GEN] = GEN_MARBLES; gen_adopt(TSEL); TSEL->p[P_MBTLOCK] = 1;
+        go_page(GR_ROLL); ui.layer = LAYER_SEQ;
+        break;
     case S_SEQ_TOOLS_DRUM: drum(0); go_page(GR_ROLL); ui.lane = 2; ui.layer = LAYER_SEQ; break;
     /* NAME (ui_name.c): USER SAVE prefilled; a letter cycling (RS: S, R next); 123 on a project; an empty project name
      * (the placeholder); 12 of the widest letters, the cursor past them; playing (OCT+ dim) */

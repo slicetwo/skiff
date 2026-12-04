@@ -612,6 +612,12 @@ static void layer_key(uint32_t l, uint32_t k)
         else if (p < NLANE && drum_track(TSEL)) {
             ui.lane = (uint8_t)p;                       /* (black keys 1..8: the lane, as on the grid) */
             eu_lane(TSEL);                              /* ((1.3) EUCLID open: on that lane now) */
+        } else if (p < 2u && gen_mode(TSEL) == GEN_MARBLES) {   /* ((mutable-seq) black keys 1, 2: T LOCK, X LOCK */
+            int16_t *v = &TSEL->p[p ? P_MBXLOCK : P_MBTLOCK];   /* (Marbles' DEJA VU buttons), latched */
+            gen_adopt(TSEL);
+            *v = (int16_t)!*v;
+            ui_say(p ? "X LOCK" : "T LOCK", *v ? " ON" : " OFF");
+            ui.force = 1;
         }
     }
 }
@@ -1215,6 +1221,12 @@ static void layer_seq(void)
         uint16_t ink, fill = lc_box(x, 100, 18, 18, lc_fill(p == ui.lane % NLANE ? LS_SEL : LS_OFF, &ink));
         GFX_HOOK_ALIGN(x, 100, x + 18, 118, AL_HV, "tools lane cell name centred");
         cv_text_in(x, 100 + CAP_IN(S, 18), 18, &AF_S, drum_lane_abbr(TSEL, p), ink, fill);
+    }
+    for (p = 0; !drum && !eu.on && gen_mode(TSEL) == GEN_MARBLES && p < 2u; p++) {   /* ((mutable-seq) MARBLES: */
+        int32_t x = 6 + 80 * (int32_t)p;               /* black keys 1, 2 T LOCK, X LOCK, latched: lit when on */
+        uint16_t ink, fill = lc_box(x, 100, 76, 18, lc_fill(TSEL->p[p ? P_MBXLOCK : P_MBTLOCK] ? LS_SEL : LS_OFF, &ink));
+        GFX_HOOK_ALIGN(x, 100, x + 76, 118, AL_HV, "tools marbles lock cell name centred");
+        cv_text_in(x, 100 + CAP_IN(S, 18), 76, &AF_S, p ? "X LOCK" : "T LOCK", ink, fill);
     }
     for (p = TL_DOUBLE; !eu.on && p < TL_N; p++) {     /* ((1.3) D5 DOUBLE (x2), E5 HALF (/2) at the row's end, */
         int32_t x = 168 + 35 * (int32_t)(p - TL_DOUBLE);   /* 31 px each: the lanes' row has no room for their names) */

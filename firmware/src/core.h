@@ -202,6 +202,8 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL };                       /* MARBLES' T MOD
 #define P_MBRANGE (P_G0 + 5)
 #define P_MBT (P_G0 + 6)
 #define P_MBTBIAS (P_G0 + 7)
+#define P_MBTLOCK (P_G0 + 8)                   /* .. T LOCK, X LOCK (SEQ TOOLS' black keys 1, 2: Marbles' DEJA VU buttons) */
+#define P_MBXLOCK (P_G0 + 9)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
 #define GSID_COUNT ((uint32_t)G_COUNT)
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */

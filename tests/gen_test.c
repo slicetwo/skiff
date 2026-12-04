@@ -9,6 +9,8 @@
  *   MARBLES    T ALL a note each step, COIN by T BIAS, PATTERN on the pattern's notes only (a chord's shape kept);
  *              STEPS on the SCALE, its strongest notes at the top; RANGE; SPREAD 0 all BIAS; DEJA VU at the middle a
  *              loop of LENGTH; a RATCH step's parts at the generated pitch.
+ *   LOCKS      T LOCK / X LOCK (SEQ TOOLS' black keys 1, 2): that section's loop exactly, DEJA VU at 0 or past the
+ *              middle; the other free; the keys latch them (a kit's black keys still pick lanes).
  *   PAGES      EUCLID / GRIDS / MARBLES shown with GENERATE on them, only where the engine can play it; the block
  *              takes a generator's defaults when it changes (gen_adopt).
  *   PRINT      KNOB 4 + OCT+ writes the generator into steps 1..LEN (DEJA VU's loop as it plays), GENERATE OFF, one undo.
@@ -256,6 +258,61 @@ static int marbles(void)
     return bad;
 }
 
+static void bkey(uint32_t p) { key_down(key_at(1, p)); frame(); key_up(key_at(1, p)); frame(); }   /* black key p+1 */
+static int locks(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, k, same;
+    uint8_t gate[40];
+    track_t *t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    ok &= t->p[P_MBTLOCK] == 0 && t->p[P_MBXLOCK] == 0;
+    t->p[P_MBLEN] = 4; t->p[P_MBDEJA] = 0; t->p[P_MBXLOCK] = 1;
+    play_steps(t, 40);
+    for (i = 0; i + 4u < 40u; i++)
+        ok &= played[i][1] == played[i + 4u][1];
+    t->p[P_MBDEJA] = 127;                               /* (past the middle: shuffled, but not with the lock) */
+    play_steps(t, 40);
+    for (i = 0; i + 4u < 40u; i++)
+        ok &= played[i][1] == played[i + 4u][1];
+    bad += check("gen: X LOCK: the notes a loop of LENGTH 4, DEJA VU at 0 or full", ok);
+    t->p[P_MBXLOCK] = 0; t->p[P_MBTLOCK] = 1; t->p[P_MBDEJA] = 0;
+    t->p[P_MBT] = MBT_COIN; t->p[P_MBTBIAS] = 64;
+    play_steps(t, 40);
+    for (ok = 1, i = 0; i < 40u; i++)
+        gate[i] = played[i][0];
+    for (i = 0; i + 4u < 40u; i++)
+        ok &= gate[i] == gate[i + 4u];
+    for (same = 0, k = 0, i = 0; i < 40u; i++)          /* (the notes free: not a loop of 4 notes) */
+        if (gate[i]) {
+            uint32_t j;
+            for (j = i + 1u; j < 40u && !gate[j]; j++)
+                ;
+            k++;
+            same += j < 40u && played[j][1] == played[i][1];
+        }
+    bad += check("gen: T LOCK: the rhythm (COIN) a loop of 4 steps; X free", ok && k > 4u);
+    t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    go_page(GR_ROLL); frame();
+    btn_down(B_SEQ); frames(500);
+    bkey(0);
+    ok = t->p[P_MBTLOCK] == 1 && t->p[P_MBXLOCK] == 0 && msg_is("T LOCK ON");
+    bkey(1);
+    ok &= t->p[P_MBXLOCK] == 1 && msg_is("X LOCK ON");
+    bkey(0);
+    ok &= t->p[P_MBTLOCK] == 0 && msg_is("T LOCK OFF");
+    btn_up(B_SEQ); frame();
+    bad += check("gen: SEQ TOOLS black keys 1, 2 latch T LOCK, X LOCK on MARBLES", ok);
+    t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
+    go_page(GR_STEPS); frame();
+    ui.lane = 0;
+    btn_down(B_SEQ); frames(500);
+    bkey(1);
+    ok = ui.lane == 1u && t->p[P_EUSTP0 + 1] == 16;    /* (the block untouched: EUCLID's lane 2 STEPS, P_MBXLOCK's slot) */
+    btn_up(B_SEQ); frame();
+    bad += check("gen: on a kit the black keys still pick the lane", ok);
+    return bad;
+}
+
 static int pages(void)
 {
     int bad = 0, ok = 1;
@@ -352,6 +409,7 @@ int main(void)
     bad += euclid_live();
     bad += grids();
     bad += marbles();
+    bad += locks();
     bad += pages();
     bad += print();
     bad += stored();

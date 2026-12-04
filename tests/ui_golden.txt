@@ -106,6 +106,7 @@ e7ec924c3b50cd6c CRYPT_gen_marbles
 2dda442eb6d39c9e CRYPT_gen_marbles_coin
 56981e6445441b0e CRYPT_gen_off
 e73738a38e431212 CRYPT_gen_print
+a50e6ee497d0c2bc CRYPT_gen_tools_lock
 f04da923c080de2f CRYPT_global
 0b076a5cec2c89db CRYPT_global_swing
 865e0a503d2853b0 CRYPT_head_beat_2
@@ -384,6 +385,7 @@ f92571afde527106 CUSTOM_CRYPT_gen_marbles
 b0299f4d314e80b6 CUSTOM_CRYPT_gen_marbles_coin
 6cc10e28352435e9 CUSTOM_CRYPT_gen_off
 43144714fd320788 CUSTOM_CRYPT_gen_print
+226a9334500fcec9 CUSTOM_CRYPT_gen_tools_lock
 d4f8dc247268770f CUSTOM_CRYPT_global
 cf340805185aecb7 CUSTOM_CRYPT_global_swing
 8bb3e2b8747e36d9 CUSTOM_CRYPT_head_beat_2
@@ -662,6 +664,7 @@ f92571afde527106 CUSTOM_NEON_gen_marbles
 b0299f4d314e80b6 CUSTOM_NEON_gen_marbles_coin
 6cc10e28352435e9 CUSTOM_NEON_gen_off
 43144714fd320788 CUSTOM_NEON_gen_print
+226a9334500fcec9 CUSTOM_NEON_gen_tools_lock
 d4f8dc247268770f CUSTOM_NEON_global
 cf340805185aecb7 CUSTOM_NEON_global_swing
 8bb3e2b8747e36d9 CUSTOM_NEON_head_beat_2
@@ -940,6 +943,7 @@ f92571afde527106 CUSTOM_QUARK_gen_marbles
 b0299f4d314e80b6 CUSTOM_QUARK_gen_marbles_coin
 6cc10e28352435e9 CUSTOM_QUARK_gen_off
 43144714fd320788 CUSTOM_QUARK_gen_print
+226a9334500fcec9 CUSTOM_QUARK_gen_tools_lock
 d4f8dc247268770f CUSTOM_QUARK_global
 cf340805185aecb7 CUSTOM_QUARK_global_swing
 8bb3e2b8747e36d9 CUSTOM_QUARK_head_beat_2
@@ -1218,6 +1222,7 @@ f92571afde527106 CUSTOM_SKIFF_gen_marbles
 b0299f4d314e80b6 CUSTOM_SKIFF_gen_marbles_coin
 35ee050f6ac49cf7 CUSTOM_SKIFF_gen_off
 43144714fd320788 CUSTOM_SKIFF_gen_print
+226a9334500fcec9 CUSTOM_SKIFF_gen_tools_lock
 d4f8dc247268770f CUSTOM_SKIFF_global
 cf340805185aecb7 CUSTOM_SKIFF_global_swing
 8bb3e2b8747e36d9 CUSTOM_SKIFF_head_beat_2
@@ -1496,6 +1501,7 @@ cbeece039b7a5153 HI-CON_gen_density
 eabcc5e18b1d5767 HI-CON_gen_marbles_coin
 752b44c5cc4ff682 HI-CON_gen_off
 c6304812e36232b2 HI-CON_gen_print
+0332ab09990075cf HI-CON_gen_tools_lock
 f610f7e0f7aaa212 HI-CON_global
 78ca990fe904194e HI-CON_global_swing
 be37a6aaae6feca3 HI-CON_head_beat_2
@@ -1774,6 +1780,7 @@ c76c587834780508 LARGE_CRYPT_fx_duck
 7af2934827a79dbb LARGE_CRYPT_gen_marbles_coin
 1f978a82c9e148f4 LARGE_CRYPT_gen_off
 36307e8ee7fe690c LARGE_CRYPT_gen_print
+1dfd51e06ec4db5e LARGE_CRYPT_gen_tools_lock
 4fbd00be14392ba1 LARGE_CRYPT_global
 c1b1320c549b5afa LARGE_CRYPT_global_swing
 b5ae8ed92dafe428 LARGE_CRYPT_head_beat_2
@@ -2052,6 +2059,7 @@ df7199069b324117 LARGE_NEON_gen_euclid_play
 0bec14294577dadd LARGE_NEON_gen_marbles_coin
 5a5be26e2a2d8769 LARGE_NEON_gen_off
 ebee2358ad0606fb LARGE_NEON_gen_print
+8df6eb5f78e51164 LARGE_NEON_gen_tools_lock
 ecb8f63f86053c6f LARGE_NEON_global
 5a9d8ee694021937 LARGE_NEON_global_swing
 76520e03e07568a8 LARGE_NEON_head_beat_2
@@ -2330,6 +2338,7 @@ bbb47f26a386df76 LARGE_QUARK_gen_euclid_play
 66f85d7e6df4f2bd LARGE_QUARK_gen_marbles_coin
 7aa11a128310b952 LARGE_QUARK_gen_off
 f8340d2569ddf69d LARGE_QUARK_gen_print
+377a9f02147555cb LARGE_QUARK_gen_tools_lock
 524f95adc8cbd162 LARGE_QUARK_global
 d52ae2ec541c06c1 LARGE_QUARK_global_swing
 f2b6d79880e74db3 LARGE_QUARK_head_beat_2
@@ -2608,6 +2617,7 @@ a4486a4e494c6e4a LARGE_SKIFF_gen_grids
 8d46b5849722440e LARGE_SKIFF_gen_marbles_coin
 f053286e03f52c30 LARGE_SKIFF_gen_off
 62acff1dd02b848c LARGE_SKIFF_gen_print
+417f3e92640ef3ee LARGE_SKIFF_gen_tools_lock
 3688e32d61d5758a LARGE_SKIFF_global
 72062eeabda6d69c LARGE_SKIFF_global_swing
 b7b094236af3cf10 LARGE_SKIFF_head_beat_2
@@ -2888,6 +2898,7 @@ d3cdd2f4113da66e NEON_gen_grids
 1e8277bf31fd7b4e NEON_gen_marbles_coin
 643fd5459fde242e NEON_gen_off
 48463182203705d7 NEON_gen_print
+66d66991247c11cf NEON_gen_tools_lock
 a9210034536b1e77 NEON_global
 26ba7fcbf23a1a30 NEON_global_swing
 6042f106cd2f52e3 NEON_head_beat_2
@@ -3166,6 +3177,7 @@ a4f59b86a47507c1 PAPER_gen_marbles
 fa64e8d2a2a55126 PAPER_gen_marbles_coin
 dce08fe976370747 PAPER_gen_off
 b4c403dc465fb3b4 PAPER_gen_print
+3d195364b19785d8 PAPER_gen_tools_lock
 0c899ebfb7cf24d0 PAPER_global
 45c4e9ca27ced59e PAPER_global_swing
 63d128752e7ca81d PAPER_head_beat_2
@@ -3452,6 +3464,7 @@ e9bb3be8258a2a84 QUARK_fx_sends
 762b2b84957940b2 QUARK_gen_marbles_coin
 7d6de22dc6b81981 QUARK_gen_off
 7c9b0435cd80b9ae QUARK_gen_print
+68bf91e590187a33 QUARK_gen_tools_lock
 05e27b8c353faefc QUARK_global
 8333854bb4545a21 QUARK_global_swing
 1eb28cf17c5c4d1c QUARK_head_beat_2
@@ -3732,6 +3745,7 @@ c0b1010f795d3b68 SKIFF_gen_euclid
 a995cf187ccf8a37 SKIFF_gen_marbles_coin
 bfdaa46c6ddfcb24 SKIFF_gen_off
 bf10e1c967d3ae00 SKIFF_gen_print
+2ec524323c6cb787 SKIFF_gen_tools_lock
 8c91f69a3a2a2fb0 SKIFF_global
 b9884322f0a2773f SKIFF_global_swing
 88dc1d8113d845d2 SKIFF_head_beat_2

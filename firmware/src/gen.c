@@ -17,7 +17,9 @@
  *   0 a new value each time; towards the middle more often one of the last LENGTH values again, at the middle a loop
  *   of LENGTH; past it the loop's values in a shuffled order. T MODE: PATTERN (the pattern's NOTE steps, each
  *   re-pitched: a chord keeps its shape, a step tying its notes on keeps them), COIN (each step plays with T BIAS's
- *   chance, DEJA VU looping the coin too), ALL (every step).
+ *   chance, DEJA VU looping the coin too), ALL (every step). T LOCK, X LOCK (SEQ TOOLS' black keys 1 and 2, as
+ *   Marbles' DEJA VU buttons pressed into a locked loop): that section's loop exactly, whatever DEJA VU says; the
+ *   other keeps to the knob (the rhythm locked and the notes free, or the other way round).
  * RESET (P_GRST): FREE, the rings and GRIDS' bar count from PLAY on (the pattern's LENGTH doesn't cut them); LOOP, from
  * each pass of the pattern too.
  * What plays is a step made for it (gen_make): a kit's pattern step with the generated lanes' hits in place of its own
@@ -190,14 +192,14 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
         if (mode == MBT_PATTERN)
             fire = s->time == ST_NOTE && s->n && !step_ties(s);
         else if (mode == MBT_COIN)
-            fire = mb_t(r, len, d) * 127u <
+            fire = mb_t(r, len, t->p[P_MBTLOCK] ? 64u : d) * 127u <
                    (uint32_t)clamp(t->p[P_MBTBIAS], 0, 127) * 65536u;
         else
             fire = 1;
         r->fired = (uint8_t)fire;
         if (!fire)
             return mode == MBT_PATTERN ? s : (*g = GEN_STEP0, g->time = ST_REST, g);
-        note = mb_note(t, mb_x(r, len, d));
+        note = mb_note(t, mb_x(r, len, t->p[P_MBXLOCK] ? 64u : d));
         r->note = (uint8_t)note;
         if (mode == MBT_PATTERN) {              /* the step re-pitched: its chord's shape kept */
             int32_t sh = (int32_t)note - s->note[0];
