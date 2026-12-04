@@ -315,11 +315,11 @@ int main(void)
     up_params(&r, v, def);
     ok = P_SLCR == 45 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD &&
          P_VOIC + 1 == P_LN0 && P_LN7 + 1 == P_DIR && P_DKREL + 1 == P_DTYPE && P_LDECAY7 + 1 == P_LSYNC &&
-         P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_E0 &&
-         P_E0 == 140 && P_COUNT == 148;                      /* ((Skiff) DIR, the ducking; phase 9: DRIVE, ENV 2, the
+         P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_GEN &&
+         P_G23 + 1 == P_E0 && P_E0 == 167 && P_COUNT == 175;  /* ((Skiff) DIR, the ducking; phase 9: DRIVE, ENV 2, the
                                                               * lanes; 1.3: LFO SYNC TRIG POL, SPREAD, INSERT, ENV SYNC;
                                                               * (2.0, #36) the lane pans; (2.1) the chord follow; (2.5)
-                                                              * STRUM, DIR) */
+                                                              * STRUM, DIR; (mutable-seq) the generators) */
     for (i = 0; i < 45u; i++)
         ok &= v[i] == (int16_t)(2000 + i);
     for (i = P_SLCR; i < P_E0; i++)
@@ -396,8 +396,9 @@ int main(void)
             ok &= !six.sid[k];
         bad += check("v6: by stored id, round trip, the rest 0", ok);
         got = six;
-        got.np = (uint8_t)(SID_COUNT + 5u);                 /* a newer firmware's: five more ids */
-        memset(got.sid + SID_COUNT, 64 + 9, 5);
+        got.np = (uint8_t)(SID_COUNT + (UP_SIDS - SID_COUNT < 5u ? UP_SIDS - SID_COUNT : 5u));   /* a newer firmware's: five
+                                                            * more ids ((mutable-seq) or the room the record has left) */
+        memset(got.sid + SID_COUNT, 64 + 9, got.np - SID_COUNT);
         up_params(&got, v, def);
         ok = up_valid(&got) && !memcmp(v, s, sizeof s);
         got.np = 100;                                       /* an older one's: the first 100 */

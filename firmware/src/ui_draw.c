@@ -938,7 +938,8 @@ static void draw_columns(void)
     }
     if (cur_page()->graph == GR_LMIX)                  /* ((2.0, #36) LANE MIX: a key struck picks its lane, as the grid's */
         lane_follow(page_lane_p());                    /* keys and DRUM-X's sheet do (ui_dx.c) */
-    if (cur_page()->graph == GR_LANES || cur_page()->graph == GR_LMIX)   /* ((Skiff U3, R6) LANES: KNOB 1 the lane, by its
+    if (cur_page()->graph == GR_LANES || cur_page()->graph == GR_LMIX || cur_page()->graph == GR_EUCLID)   /* ((Skiff
+                                                         * U3, R6) LANES: KNOB 1 the lane, by its
                                                                          * name; (2.0) LANE MIX's) */
         draw_column(0, "LANE", drum_lane_name(TSEL, page_lane()), "", VR_LIVE, (int32_t)page_lane() * 1000 / 7, ICON_AUTO);
     if (cur_page()->scope == SC_TRK) {                 /* LEVEL PAN REV MUTE of the selected track */
@@ -1171,7 +1172,8 @@ static void draw_columns(void)
                 draw_act_column(2, a == PK3_LOAD ? "LOAD" : "NEW", VR_THEME, ICON_AUTO);
             continue;
         }
-        if ((cur_page()->graph == GR_LANES || cur_page()->graph == GR_LMIX) && c == 0u)   /* (LANE: above) */
+        if ((cur_page()->graph == GR_LANES || cur_page()->graph == GR_LMIX || cur_page()->graph == GR_EUCLID) &&
+            c == 0u)                                    /* (LANE: above) */
             continue;
         if (!d || !d->label || d->label[0] == '-') {
             draw_column(c, "", "", "", VR_THEME, -1, ICON_AUTO);

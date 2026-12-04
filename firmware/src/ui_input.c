@@ -1521,7 +1521,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         sheet_of(pg->graph)->knob(slot, steps);
         return;
     }
-    if ((pg->graph == GR_LANES || pg->graph == GR_LMIX) && slot == 0u) {   /* (Skiff U3, R6) LANES: KNOB 1 the lane (the
+    if ((pg->graph == GR_LANES || pg->graph == GR_LMIX || pg->graph == GR_EUCLID) && slot == 0u) {   /* ((mutable-seq)
+                                                         * EUCLID: the lane too) */   /* (Skiff U3, R6) LANES: KNOB 1 the lane (the
                                                          * grid's too), KNOB 2 its level (params.c page_desc); ((2.0, #36)
                                                          * LANE MIX the same, DRUM-X's: the sound sheet's) */
         uint8_t *l = page_lane_p();
@@ -1680,6 +1681,7 @@ static void tracks_wipe(void)
 /* OCT+ on an action page: the picked action. A load stays picked (browse and load again; (Skiff U1) a project's asks
  * first, and the pick goes with its dialog); the others are dropped once done. Flash writes only while stopped; over
  * the user's data: the dialog */
+static void gen_print_ui(void);                         /* ((mutable-seq) ui_tools.c) */
 static void act_do(void)
 {
     uint32_t c = act_col(), id, k = (uint32_t)song.g[G_SLOT] - 1u;
@@ -1707,6 +1709,11 @@ static void act_do(void)
         return;
     }
 #endif
+    if (cur_page()->graph == GR_GEN) {                    /* ((mutable-seq) PRINT: the generator into the steps, one
+                                                         * undo; GENERATE OFF after, so what plays is what was printed) */
+        gen_print_ui();
+        return;
+    }
     if (cur_page()->graph == GR_BANK) {                   /* (Skiff phase 5) the pool view: CLEAR the pattern picked,
                                                          * after its dialog, when nothing uses it (bank.c pool_clear);
                                                          * ((2.0, #46) KNOB 4's ACTION: or EMPTY it, or CLEAR UNUSED) */

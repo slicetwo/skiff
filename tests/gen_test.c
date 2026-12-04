@@ -1,0 +1,360 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 slicetwo */
+/* (mutable-seq) The generators (src/gen.c: SEQ > GENERATE, EUCLID, GRIDS, MARBLES) on the real sequencer and UI sources
+ * (with the stubs of tests/ui_test.c):
+ *   EUCLID     each lane's ring (HITS STEPS ROTATE) against the reference spread, past the pattern's LENGTH (polymeters);
+ *              a lane at GRID plays its pattern; RESET LOOP restarts the rings with each pass.
+ *   GRIDS      the map's node at MAP X / Y 0 (DENSITY full: every step with a level), density 0 silent; KICK SNARE
+ *              CL HAT only, the other lanes their pattern; a melodic track ignores it.
+ *   MARBLES    T ALL a note each step, COIN by T BIAS, PATTERN on the pattern's notes only (a chord's shape kept);
+ *              STEPS on the SCALE, its strongest notes at the top; RANGE; SPREAD 0 all BIAS; DEJA VU at the middle a
+ *              loop of LENGTH; a RATCH step's parts at the generated pitch.
+ *   PAGES      EUCLID / GRIDS / MARBLES shown with GENERATE on them, only where the engine can play it; the block
+ *              takes a generator's defaults when it changes (gen_adopt).
+ *   PRINT      KNOB 4 + OCT+ writes the generator into steps 1..LEN (DEJA VU's loop as it plays), GENERATE OFF, one undo.
+ *   STORED     the ids 148..174 by SID; a user preset record holds them all.
+ * Built and run by tests/run_tests.sh. */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+
+/* track 1: LEN len at 1/16, GATE full, no swing, the engine e, empty; GENERATE g (its block's defaults) */
+static track_t *gen_track(uint32_t e, uint32_t len, uint32_t g)
+{
+    track_t *t;
+    ui_power_on();
+    sel_set(0);
+    t = &trk[0];
+    track_defaults_steps(t);
+    motion_clear(t);
+    t->eng_req = t->engine = (uint8_t)e;
+    t->p[P_SLEN] = (int16_t)len;
+    t->p[P_SDIV] = 2;
+    t->p[P_SGATE] = 127;
+    t->p[P_SSWING] = 0;
+    t->p[P_VOICE] = V_POLY;
+    t->p[P_GOWN] = 0;
+    song.g[G_SWING] = 0;
+    song.g[G_BPM] = 120;
+    t->p[P_GEN] = (int16_t)g;
+    gen_adopt(t);
+    return t;
+}
+
+/* n steps played from PLAY: each step's sounding notes (out[i][0] the count, then the notes), as it starts */
+#define MAXS 96
+static uint8_t played[MAXS][1 + 4 + NLANE];
+static void play_steps(track_t *t, uint32_t n)
+{
+    uint32_t got = 0, b, last = 0xFFFFu, i;
+    memset(played, 0, sizeof played);
+    seq_start();
+    for (b = 0; got < n && b < 4000000u; b++) {
+        seq_tick(t, CTL);
+        if (t->seq_idx != last) {
+            last = t->seq_idx;
+            played[got][0] = t->seq_n;
+            for (i = 0; i < t->seq_n && i < 4u + NLANE; i++)
+                played[got][1 + i] = t->seq_notes[i];
+            got++;
+        }
+    }
+    seq_stop();
+}
+static uint32_t lanes_of(uint32_t i)                    /* step i's lane hits, a bit each */
+{
+    uint32_t m = 0, k, l;
+    for (k = 0; k < played[i][0]; k++)
+        for (l = 0; l < NLANE; l++)
+            if (played[i][1 + k] == DRUM_LANE_NOTE[l])
+                m |= 1u << l;
+    return m;
+}
+static int ref_eu(uint32_t i, uint32_t k, uint32_t n, uint32_t r)
+{
+    return ((((i % n) + n - r % n) % n) * k) % n < k;
+}
+
+static int euclid_live(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i;
+    track_t *t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
+    ok &= t->p[P_GOWN] == GEN_EUCLID && t->p[P_EUSTP0] == 16 && t->p[P_EUHIT0] == 0;
+    bad += check("gen: GENERATE EUCLID: the block takes EUCLID's defaults (STEPS 16, HITS GRID)", ok);
+    t->p[P_EUHIT0 + 0] = 3; t->p[P_EUSTP0 + 0] = 8;                      /* KICK 3 / 8 */
+    t->p[P_EUHIT0 + 1] = 2; t->p[P_EUSTP0 + 1] = 5; t->p[P_EUROT0 + 1] = 1;   /* SNARE 2 / 5, turned 1 */
+    t->p[P_EUHIT0 + 3] = 7; t->p[P_EUSTP0 + 3] = 7;                      /* CL HAT every step */
+    t->step[4].time = ST_NOTE; t->step[4].hit = 1u << 2;                 /* CLAP: its pattern, step 5 */
+    t->step[2].time = ST_NOTE; t->step[2].hit = 1u << 0;                 /* a KICK in the pattern: the ring's instead */
+    play_steps(t, 48);
+    for (ok = 1, i = 0; i < 48u; i++) {
+        uint32_t m = lanes_of(i);
+        ok &= ((m >> 0) & 1u) == (uint32_t)ref_eu(i, 3, 8, 0);
+        ok &= ((m >> 1) & 1u) == (uint32_t)ref_eu(i, 2, 5, 1);
+        ok &= ((m >> 3) & 1u) == 1u;
+        ok &= ((m >> 2) & 1u) == (i % 16u == 4u);
+        ok &= !((m >> 4) & 1u);
+    }
+    bad += check("gen: EUCLID: KICK 3/8, SNARE 2/5 +1, HAT 7/7 ring on over 3 passes of LEN 16 (polymeters); CLAP at "
+                 "GRID plays its pattern; the pattern's own KICK gives way to the ring", ok);
+    t->p[P_GRST] = GRST_LOOP;
+    play_steps(t, 48);
+    for (ok = 1, i = 0; i < 48u; i++)
+        ok &= ((lanes_of(i) >> 1) & 1u) == (uint32_t)ref_eu(i % 16u, 2, 5, 1);
+    bad += check("gen: EUCLID RESET LOOP: the rings start again with each pass of the pattern", ok);
+    t->p[P_EUHIT0 + 0] = 32; t->p[P_EUSTP0 + 0] = 4;                     /* HITS past STEPS: every step */
+    play_steps(t, 8);
+    for (ok = 1, i = 0; i < 8u; i++)
+        ok &= (lanes_of(i) & 1u) == 1u;
+    bad += check("gen: EUCLID: HITS above STEPS clamped (every step)", ok);
+    t->p[P_GEN] = GEN_OFF;
+    play_steps(t, 16);
+    for (ok = 1, i = 0; i < 16u; i++)
+        ok &= lanes_of(i) == (i == 2u ? 1u : i == 4u ? 4u : 0u);
+    bad += check("gen: GENERATE OFF: the pattern exactly as it is", ok);
+    return bad;
+}
+
+static int grids(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, nd = GRD_MAP[0][0];
+    track_t *t = gen_track(ENGI_DRUM, 16, GEN_GRIDS);
+    ok &= t->p[P_GOWN] == GEN_GRIDS && t->p[P_GRX] == 64 && t->p[P_GRDK] == 80;
+    bad += check("gen: GENERATE GRIDS: the block takes GRIDS' defaults (MAP X 64, KICK 80)", ok);
+    t->p[P_GRX] = 0; t->p[P_GRY] = 0; t->p[P_GRCHAOS] = 0;
+    t->p[P_GRDK] = 127; t->p[P_GRDS] = 127; t->p[P_GRDH] = 127;          /* every step with a level above 1 */
+    t->step[3].time = ST_NOTE; t->step[3].hit = 1u << 5;                 /* TOM: the pattern's */
+    play_steps(t, 64);
+    for (ok = 1, i = 0; i < 64u; i++) {
+        uint32_t m = lanes_of(i), s = i % 32u;
+        ok &= (m & 1u) == (GRD_NODE[nd][s] > 1u);
+        ok &= ((m >> 1) & 1u) == (GRD_NODE[nd][32u + s] > 1u);
+        ok &= ((m >> 3) & 1u) == (GRD_NODE[nd][64u + s] > 1u);
+        ok &= ((m >> 5) & 1u) == (i % 16u == 3u);
+    }
+    bad += check("gen: GRIDS at X 0 Y 0: node 10's 32 steps on KICK SNARE CL HAT, twice over LEN 16; TOM its pattern", ok);
+    t->p[P_GRDK] = 0; t->p[P_GRDS] = 0; t->p[P_GRDH] = 0;
+    t->step[0].time = ST_NOTE; t->step[0].hit = 1u;
+    play_steps(t, 32);
+    for (ok = 1, i = 0; i < 32u; i++)
+        ok &= (lanes_of(i) & 0xBu) == 0u;
+    bad += check("gen: GRIDS densities 0: KICK SNARE CL HAT silent (the pattern's KICK too)", ok);
+    t->p[P_GRX] = 127; t->p[P_GRY] = 127; t->p[P_GRCHAOS] = 127;
+    t->p[P_GRDK] = 64; t->p[P_GRDS] = 64; t->p[P_GRDH] = 64;
+    play_steps(t, 64);                                  /* (the map's far corner, CHAOS full: in range, no crash) */
+    bad += check("gen: GRIDS at the map's far corner with CHAOS full plays", 1);
+    {
+        track_t *m = gen_track(ENGI_FM6, 16, GEN_GRIDS);
+        m->step[0] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};
+        play_steps(m, 16);
+        for (ok = 1, i = 0; i < 16u; i++)
+            ok &= played[i][0] == (i == 0u) && (i || played[i][1] == 60);
+        bad += check("gen: GRIDS on a melodic track: nothing generated (its pattern plays)", ok && gen_mode(m) == GEN_OFF);
+    }
+    return bad;
+}
+
+static int in_scale(const track_t *t, uint32_t n)
+{
+    return (int)((scale_mask(t) >> ((n - (uint32_t)t->p[P_ROOT] + 120u) % 12u)) & 1u);
+}
+static int marbles(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, k, same;
+    track_t *t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    ok &= t->p[P_GOWN] == GEN_MARBLES && t->p[P_MBT] == MBT_ALL && t->p[P_MBLEN] == 8 && t->p[P_MBRANGE] == 2;
+    bad += check("gen: GENERATE MARBLES: the block takes MARBLES' defaults (T ALL, LENGTH 8, RANGE 2)", ok);
+    t->p[P_SCALE] = 1;                                  /* MAJ */
+    t->p[P_ROOT] = 2;                                   /* D */
+    play_steps(t, 64);
+    for (ok = 1, i = 0; i < 64u; i++)
+        ok &= played[i][0] == 1u && in_scale(t, played[i][1]) && played[i][1] >= 50u && played[i][1] <= 74u;
+    bad += check("gen: MARBLES T ALL: a note every step, in D major (STEPS 64), within RANGE 2 (D3..D5)", ok);
+    t->p[P_MBSTEPS] = 127;
+    play_steps(t, 32);
+    for (ok = 1, i = 0; i < 32u; i++)
+        ok &= played[i][0] == 1u && (played[i][1] + 10u) % 12u == 0u;
+    bad += check("gen: MARBLES STEPS full: the root alone (D)", ok);
+    t->p[P_MBSTEPS] = 106;                              /* about half of the 7: the root, fifth, third (and seventh) */
+    play_steps(t, 64);
+    for (ok = 1, i = 0; i < 64u; i++) {
+        uint32_t pc = (played[i][1] + 10u) % 12u;
+        ok &= pc == 0u || pc == 7u || pc == 4u || pc == 11u;
+    }
+    bad += check("gen: MARBLES STEPS 106: the scale's strongest notes only (root, fifth, third, seventh)", ok);
+    t->p[P_MBSTEPS] = 0;
+    t->p[P_MBSPRD] = 0;
+    t->p[P_MBBIAS] = 127;
+    play_steps(t, 16);
+    for (ok = 1, i = 0; i < 16u; i++)
+        ok &= played[i][0] == 1u && played[i][1] == 74u;
+    bad += check("gen: MARBLES SPREAD 0 BIAS full: always the range's top (D5), chromatic (STEPS 0)", ok);
+    t->p[P_MBSPRD] = 64; t->p[P_MBBIAS] = 64; t->p[P_MBSTEPS] = 64;
+    t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 4;
+    play_steps(t, 40);
+    for (ok = 1, i = 0; i + 4u < 40u; i++)
+        ok &= played[i][1] == played[i + 4u][1];
+    bad += check("gen: MARBLES DEJA VU at the middle, LENGTH 4: a loop of 4 notes", ok);
+    t->p[P_MBDEJA] = 0;
+    play_steps(t, 40);
+    for (same = 0, i = 0; i + 4u < 40u; i++)
+        same += played[i][1] == played[i + 4u][1];
+    bad += check("gen: MARBLES DEJA VU 0: new notes (no loop of 4)", same < 30u);
+    t->p[P_MBT] = MBT_COIN; t->p[P_MBTBIAS] = 0;
+    play_steps(t, 32);
+    for (ok = 1, i = 0; i < 32u; i++)
+        ok &= played[i][0] == 0u;
+    t->p[P_MBTBIAS] = 127;
+    play_steps(t, 32);
+    for (i = 0; i < 32u; i++)
+        ok &= played[i][0] == 1u;
+    t->p[P_MBTBIAS] = 64;
+    play_steps(t, 64);
+    for (k = 0, i = 0; i < 64u; i++)
+        k += played[i][0];
+    ok &= k > 12u && k < 52u;
+    bad += check("gen: MARBLES T COIN: T BIAS 0 never, full always, half about half", ok);
+    t->p[P_MBT] = MBT_PATTERN;
+    t->step[0] = (step_t){.note = {60, 64, 67}, .n = 3, .time = ST_NOTE};
+    t->step[8] = (step_t){.note = {48}, .n = 1, .time = ST_NOTE};
+    play_steps(t, 32);
+    for (ok = 1, i = 0; i < 32u; i++) {
+        if (i % 16u == 0u)
+            ok &= played[i][0] == 3u && played[i][2] == played[i][1] + 4u && played[i][3] == played[i][1] + 7u;
+        else if (i % 16u == 8u)
+            ok &= played[i][0] == 1u && in_scale(t, played[i][1]);
+        else
+            ok &= played[i][0] == 0u;
+    }
+    bad += check("gen: MARBLES T PATTERN: the pattern's NOTE steps only, re-pitched; a chord keeps its shape", ok);
+    t->p[P_MBT] = MBT_ALL; t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 1;
+    memset(t->step, 0, sizeof t->step);
+    t->step[0] = (step_t){.n = 0, .time = ST_REST};
+    {
+        uint32_t b, ons = 0, want, v0, note0 = 0;
+        t->p[P_MBT] = MBT_PATTERN;
+        t->step[0] = (step_t){.note = {30}, .n = 1, .time = ST_NOTE};
+        step_set_ratchet(&t->step[0], 3);
+        seq_start();
+        for (b = 0; b < 2u * step_samples(t, div_samples(2), 0) / CTL; b++) {
+            v0 = vage;
+            seq_tick(t, CTL);
+            if (vage != v0) {
+                ons += vage - v0;
+                if (!note0)
+                    note0 = t->seq_notes[0];
+                ok &= t->seq_notes[0] == note0;
+            }
+        }
+        seq_stop();
+        want = 3u;
+        bad += check("gen: MARBLES on a RATCH x3 step: its three parts all at the generated pitch (not the pattern's)",
+                     ons >= want && note0 != 30u && ok);
+    }
+    return bad;
+}
+
+static int pages(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, eu = 0, gr = 0, mb = 0, gn = 0;
+    track_t *t = gen_track(ENGI_DRUM, 16, GEN_OFF);
+    for (i = 0; i < NPAGES; i++) {
+        eu = PAGES[i].graph == GR_EUCLID ? i : eu;
+        gr = PAGES[i].graph == GR_GRIDS && !gr ? i : gr;
+        mb = PAGES[i].graph == GR_MARBLES && !mb ? i : mb;
+        gn = PAGES[i].graph == GR_GEN ? i : gn;
+    }
+    ok &= page_visible(gn) && !page_visible(eu) && !page_visible(gr) && !page_visible(mb);
+    t->p[P_GEN] = GEN_EUCLID;
+    ok &= page_visible(eu) && !page_visible(gr) && !page_visible(mb);
+    t->p[P_GEN] = GEN_GRIDS;
+    ok &= !page_visible(eu) && page_visible(gr) && !page_visible(mb);
+    t->p[P_GEN] = GEN_MARBLES;                          /* (a kit can't play it) */
+    ok &= !page_visible(eu) && !page_visible(gr) && !page_visible(mb);
+    t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    ok &= page_visible(mb) && !page_visible(eu);
+    bad += check("gen: pages: GENERATE always; EUCLID / GRIDS on a kit, MARBLES on the others, while GENERATE is on them", ok);
+    {                                                   /* the block's names follow its owner */
+        int16_t *vp;
+        const param_desc_t *d;
+        go_page(GR_MARBLES); frame();
+        d = page_desc(cur_page(), 3, &vp);
+        ok = d && str_eq(d->label, "DEJA VU") && vp == &t->p[P_MBDEJA];
+        t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
+        go_page(GR_EUCLID); frame();
+        ui.lane = 2;
+        d = page_desc(cur_page(), 2, &vp);
+        ok &= d && str_eq(d->label, "STEPS") && vp == &t->p[P_EUSTP0 + 2];
+        d = page_desc(cur_page(), 1, &vp);
+        ok &= d && str_eq(d->label, "HITS") && vp == &t->p[P_EUHIT0 + 2];
+        bad += check("gen: the block's values named by their generator (MARBLES' DEJA VU; EUCLID's lane 3 HITS STEPS)", ok);
+    }
+    return bad;
+}
+
+static int print(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i;
+    track_t *t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 4;            /* a loop of 4 */
+    play_steps(t, 8);
+    go_page(GR_GEN); frame();
+    turn(EN_K4, 1);                                  /* KNOB 4: PRINT picked */
+    press(B_OCTUP);
+    ok &= t->p[P_GEN] == GEN_OFF && msg_is("PRINTED 16 STEPS");
+    for (i = 0; i < 16u; i++)
+        ok &= t->step[i].time == ST_NOTE && t->step[i].n == 1u && t->step[i].note[0] == t->step[i % 4u].note[0];
+    bad += check("gen: PRINT (KNOB 4, OCT+): MARBLES' loop of 4 into steps 1..16, GENERATE OFF", ok);
+    t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
+    t->p[P_EUHIT0] = 5; t->p[P_EUSTP0] = 16;
+    go_page(GR_GEN); frame();
+    turn(EN_K4, 1);
+    press(B_OCTUP);
+    for (ok = 1, i = 0; i < 16u; i++)
+        ok &= (uint32_t)(t->step[i].hit & 1u) == (uint32_t)ref_eu(i, 5, 16, 0);
+    ok &= t->p[P_GEN] == GEN_OFF;
+    bad += check("gen: PRINT: EUCLID's KICK 5/16 into the grid", ok);
+    hold(B_SAVE);
+    for (ok = 1, i = 0; i < 16u; i++)
+        ok &= !t->step[i].hit;
+    bad += check("gen: PRINT is one undo (SAVE held)", ok);
+    return bad;
+}
+
+static int stored(void)
+{
+    int bad = 0, ok = 1;
+    int16_t p[P_COUNT], q[P_COUNT];
+    uint8_t b[1u + 2u * SID_COUNT];
+    uint32_t i;
+    for (i = 0; i < P_COUNT; i++)
+        p[i] = q[i] = 0;
+    p[P_GEN] = GEN_GRIDS; p[P_GRST] = GRST_LOOP; p[P_GOWN] = GEN_GRIDS;
+    for (i = 0; i < 24u; i++)
+        p[P_G0 + i] = (int16_t)(i * 5);
+    ok &= sid_put(b, p) != 0u && P_GEN == 140 && p_sid(P_GEN) == 148u && p_sid(P_G23) == 174u;
+    ok &= sid_get(q, b, sizeof b) != 0;
+    for (i = P_GEN; i <= P_G23; i++)
+        ok &= q[i] == p[i];
+    ok &= SID_COUNT <= UP_SIDS;
+    bad += check("gen: stored: GENERATE RESET and the block by SID 148..174, back as they were; a user preset holds "
+                 "every SID", ok);
+    return bad;
+}
+
+int main(void)
+{
+    int bad = 0;
+    bad += euclid_live();
+    bad += grids();
+    bad += marbles();
+    bad += pages();
+    bad += print();
+    bad += stored();
+    printf(bad ? "gen: %d failed\n" : "gen: all ok\n", bad);
+    return bad != 0;
+}

@@ -815,6 +815,8 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
+       S_GEN_OFF, S_GEN_EUCLID, S_GEN_EUCLID_PLAY, S_GEN_GRIDS, S_GEN_DENSITY, S_GEN_MARBLES,   /* (mutable-seq) */
+       S_GEN_MARBLES_COIN, S_GEN_PRINT,
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -850,7 +852,8 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "gen_off", "gen_euclid", "gen_euclid_play", "gen_grids", "gen_density", "gen_marbles",
+    "gen_marbles_coin", "gen_print", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1405,6 +1408,43 @@ static void setup(int s)
         TSEL->p[P_LN0 + 4] = 90;                    /* (OP HAT lower) */
         go_title("LANE MIX");
         ui.hot_col = 2; ui.hot_t = 30;
+        break;
+    }
+    case S_GEN_OFF: go_title("GENERATE"); break;     /* ((mutable-seq) SEQ > GENERATE OFF: the scope */
+    case S_GEN_EUCLID: case S_GEN_EUCLID_PLAY: {     /* EUCLID on a kit: KICK 4/16, SNARE 3/8 +2, CL HAT 7/12, OP HAT */
+        static const int8_t EU[8][3] = {{4, 16, 0}, {3, 8, 2}, {0, 16, 0}, {7, 12, 0}, {2, 9, 4}, {0, 16, 0},   /* 2/9 +4, */
+                                        {5, 32, 1}, {0, 16, 0}};                   /* RIM 5/32 +1; the lane picked SNARE */
+        uint32_t l;
+        eng(ENGI_DRUM);
+        TSEL->p[P_GEN] = GEN_EUCLID; gen_adopt(TSEL);
+        for (l = 0; l < 8u; l++) {
+            TSEL->p[P_EUHIT0 + l] = EU[l][0]; TSEL->p[P_EUSTP0 + l] = EU[l][1]; TSEL->p[P_EUROT0 + l] = EU[l][2];
+        }
+        ui.lane = 1;
+        if (s == S_GEN_EUCLID_PLAY) { song.playing = 1; gen_rt[0].pos = 21; }
+        go_title("EUCLID"); ui.hot_col = 1; ui.hot_t = 30;
+        break;
+    }
+    case S_GEN_GRIDS: case S_GEN_DENSITY:            /* GRIDS on a kit: the map between its nodes, densities up */
+        eng(ENGI_DRUM);
+        TSEL->p[P_GEN] = GEN_GRIDS; gen_adopt(TSEL);
+        TSEL->p[P_GRX] = 40; TSEL->p[P_GRY] = 90; TSEL->p[P_GRCHAOS] = 20;
+        TSEL->p[P_GRDK] = 90; TSEL->p[P_GRDS] = 70; TSEL->p[P_GRDH] = 110;
+        go_title(s == S_GEN_GRIDS ? "GRIDS" : "DENSITY"); ui.hot_col = 0; ui.hot_t = 30;
+        break;
+    case S_GEN_MARBLES: case S_GEN_MARBLES_COIN: case S_GEN_PRINT: {   /* MARBLES: a loop of 8 fixed values, the 3rd */
+        uint32_t i;                                                     /* read last; COIN at T BIAS 80; GENERATE */
+        TSEL->p[P_GEN] = GEN_MARBLES; gen_adopt(TSEL);
+        TSEL->p[P_SCALE] = 2; TSEL->p[P_MBDEJA] = 64;
+        for (i = 0; i < MB_LOOP; i++)
+            gen_rt[0].x[i] = 0x9E3779B9u * (i + 1u);
+        gen_rt[0].seeded = 1; gen_rt[0].xh = 0; gen_rt[0].xs = 2;
+        if (s == S_GEN_MARBLES_COIN) { TSEL->p[P_MBT] = MBT_COIN; TSEL->p[P_MBTBIAS] = 80; }
+        if (s == S_GEN_PRINT) {                     /* (PRINT shown, not picked: LARGE's picked keycap is gfx's own) */
+            go_title("GENERATE");
+        } else {
+            go_title(s == S_GEN_MARBLES ? "MARBLES" : "MARBLES 2"); ui.hot_col = s == S_GEN_MARBLES ? 3 : 2; ui.hot_t = 30;
+        }
         break;
     }
     case S_FOLLOW:                                  /* ((2.1) SCL > FOLLOW on T1, following T2: its chord F/A (A C F); */

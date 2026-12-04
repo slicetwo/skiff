@@ -1926,8 +1926,11 @@ const P_FOLLOW = [135, 136, 137];   /* (2.1, P_COUNT 146, P_E0 138) core.h P_FOL
                                      track's */
 const P_STRUM = [138, 139];         /* (2.5, P_COUNT 148, P_E0 140) core.h P_STRUM P_SDIR: SCL > CHORD's STRUM (ms) and its
                                      DIR, the track's */
+const P_GENS = Array.from({ length: 27 }, (_, i) => 140 + i);   /* (mutable-seq, P_COUNT 175, P_E0 167) core.h P_GEN ..
+                                     P_G23: the generators (GENERATE RESET, the block), the track's */
 const trackOwn = (i, pe0) => TRACK_OWN.has(i) || (pe0 >= 83 && P_CHORD.includes(i)) || (pe0 >= 92 && i === P_DIR) ||
-  (pe0 >= 95 && P_DUCK.includes(i)) || (pe0 >= 138 && P_FOLLOW.includes(i)) || (pe0 >= 140 && P_STRUM.includes(i));
+  (pe0 >= 95 && P_DUCK.includes(i)) || (pe0 >= 138 && P_FOLLOW.includes(i)) || (pe0 >= 140 && P_STRUM.includes(i)) ||
+  (pe0 >= 167 && P_GENS.includes(i));
 /* play a patch without writing flash, as UP_LOAD would load it: the sound only. SET the engine (G_ENGSEL:
    engine defaults and its first preset), then every instrument parameter that differs, except the track's
    own (TRACK_OWN). The steps are never touched. The device keeps a copy of the sound from before (SAVE held
@@ -2622,7 +2625,10 @@ function makeMockDevice(opt = {}) {
     E("NOTE", ["ROOT", "LOW", "HIGH", "LAST"], 0));   /* 135..137: (2.1) the chord follow */
   TP.push(D("STRUM", F.INT, 0, 100, 0, null, "ms"), E("DIR", ["DOWN", "UP", "ALT"], 0));   /* 138, 139: (2.5) STRUM (0
                                                     OFF), its DIR */
-  const P_COUNT = 148, G_COUNT = 28, NSTEP = 64, P_E0 = 140, G_ENGSEL = 20, P_SLCR = 45;
+  TP.push(E("GENERATE", ["OFF", "EUCLID", "GRIDS", "MARBLES"], 0), E("RESET", ["FREE", "LOOP"], 0),
+    D("GEN OWN", F.INT, 0, 3, 0));                /* 140..142: (mutable-seq) SEQ > GENERATE (gen.c), the block's owner */
+  for (let k = 0; k < 24; k++) TP.push(D("GEN " + k, F.INT, -64, 127, 0));   /* 143..166: the generator's values */
+  const P_COUNT = 175, G_COUNT = 28, NSTEP = 64, P_E0 = 167, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* six tracks (firmware v3; Skiff phase 6), a synth part each; engine / preset / p / step below are the selected track's */

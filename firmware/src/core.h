@@ -132,6 +132,11 @@ enum {                          /* per-track parameters */
                                                 * by which of their notes; stored ids 143..145 */
     P_STRUM, P_SDIR,                           /* (2.5, the user's 7B) SCL > CHORD's STRUM (ms) and DIR (DOWN UP ALT,
                                                 * voice.c strum_*); stored ids 146, 147 */
+    P_GEN, P_GRST, P_GOWN,                     /* (mutable-seq) SEQ > GENERATE (gen.c): the track's generator (GEN_*), when
+                                                * its count restarts (GRST_*), the generator the block below holds (no
+                                                * page: gen_adopt); stored ids 148..150 */
+    P_G0, P_G23 = P_G0 + 23,                   /* (mutable-seq) the generator's 24 values, one block the three share (a
+                                                * track plays one; gen.c gen_desc names them): stored ids 151..174 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
@@ -176,6 +181,27 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * 2.0's first records had the P_* positions (P_LEVEL 0 .. P_E7 134). (#36) The lane pans came before P_E0 (P_LPAN0 127):
  * their SIDs are the next free, 135..142, and the engine values keep 127..134. (2.1) Every parameter since, before P_E0
  * too, likewise: its SID is its P_* + 8 (the chord follow's 143..145). The globals likewise (GSID: today's G_*) */
+/* (mutable-seq) the block's values as each generator reads them (gen.c) */
+enum { GEN_OFF, GEN_EUCLID, GEN_GRIDS, GEN_MARBLES, GEN_N };   /* P_GEN (params.c N_GEN; append-only) */
+enum { GRST_FREE, GRST_LOOP };                                 /* P_GRST */
+enum { MBT_PATTERN, MBT_COIN, MBT_ALL };                       /* MARBLES' T MODE */
+#define P_EUHIT0 P_G0                          /* EUCLID: each lane's HITS, STEPS, ROTATE */
+#define P_EUSTP0 (P_G0 + 8)
+#define P_EUROT0 (P_G0 + 16)
+#define P_GRX P_G0                             /* GRIDS: MAP X, MAP Y, CHAOS, the densities KICK SNARE HAT */
+#define P_GRY (P_G0 + 1)
+#define P_GRCHAOS (P_G0 + 2)
+#define P_GRDK (P_G0 + 3)
+#define P_GRDS (P_G0 + 4)
+#define P_GRDH (P_G0 + 5)
+#define P_MBSPRD P_G0                          /* MARBLES: SPREAD BIAS STEPS DEJA VU, LENGTH RANGE T MODE T BIAS */
+#define P_MBBIAS (P_G0 + 1)
+#define P_MBSTEPS (P_G0 + 2)
+#define P_MBDEJA (P_G0 + 3)
+#define P_MBLEN (P_G0 + 4)
+#define P_MBRANGE (P_G0 + 5)
+#define P_MBT (P_G0 + 6)
+#define P_MBTBIAS (P_G0 + 7)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
 #define GSID_COUNT ((uint32_t)G_COUNT)
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */

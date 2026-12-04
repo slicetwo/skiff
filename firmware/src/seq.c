@@ -1274,6 +1274,7 @@ static __attribute__((noinline)) void keyboard_block(void)
 static int clock_out(void) { return !song.g[G_CLOCK] && !(MSET(15, 17) & MO_CLOCK_OFF); }
 static void mo_rt(uint32_t b, uint32_t due) { (void)mo_put(0x0Fu | b << 8, due); }
 
+#include "gen.c"                                    /* (mutable-seq) EUCLID, GRIDS, MARBLES: the step that plays */
 static void seq_start(void)
 {
     uint32_t i;
@@ -1284,6 +1285,7 @@ static void seq_start(void)
     }
     motion_begin();
     take_clear();                                  /* (Skiff) TAKES: a new log from PLAY */
+    gen_start();                                   /* ((mutable-seq) the generators' counts from the top) */
     for (i = 0; i < NTRK; i++) {                   /* every track from its step 0, together */
         track_t *t = &trk[i];
         t->seq_idx = (uint16_t)(t->p[P_SLEN] - 1);
@@ -1665,7 +1667,7 @@ static __attribute__((noinline)) void seq_audition(void)
  * source in a song) ends the repeats */
 static __attribute__((noinline)) void seq_ratchet(track_t *t, uint32_t period)
 {
-    const step_t *s = &t->step[t->fire_idx];
+    const step_t *s = gen_again(t);                 /* ((mutable-seq) a generated step's own parts) */
     uint32_t hits = step_ratchet(s);
     if (s->flags & SF_FLAM) {                     /* (Skiff) FLAM: the full hit once the grace has had its time */
         if (t->rat_pos < flam_at(t, period))
@@ -1689,7 +1691,8 @@ static __attribute__((noinline)) void seq_ratchet(track_t *t, uint32_t period)
 static void mo_motion(track_t *t, uint32_t idx, uint32_t play);   /* ((2.2) motion_step, an EXT track's CCs out) */
 static __attribute__((noinline)) void seq_fire(track_t *t, uint32_t idx, uint32_t period, uint32_t ahead)
 {
-    const step_t *s = &t->step[idx];
+    step_t g;
+    const step_t *s = gen_fire(t, idx, &g);         /* ((mutable-seq) the pattern's step, or one a generator made) */
     uint32_t skip = SEQ_ROLLED, i, k;
     t->fire_idx = (uint8_t)idx;
     /* the chance first (the one roll, as seq_step made it): a step that does not play applies no lock; the
@@ -1808,9 +1811,13 @@ static void seq_tick(track_t *t, uint32_t n)
             ln = len ? len : 1u;
         }
         t->seq_idx = (uint16_t)seq_next(t, ln);    /* (Skiff) the next step in its direction (seq_next) */
-        if (t->p[P_DIR] == DIR_FWD ? !t->seq_idx : !t->seq_cnt || t->seq_cnt >= ln) {
-            t->seq_cnt = 0;
-            take_pass[trk_index(t)]++;              /* a new pass of its loop: TAKES (take.c), the conditions */
+        {
+            uint32_t pass = t->p[P_DIR] == DIR_FWD ? !t->seq_idx : !t->seq_cnt || t->seq_cnt >= ln;
+            if (pass) {
+                t->seq_cnt = 0;
+                take_pass[trk_index(t)]++;          /* a new pass of its loop: TAKES (take.c), the conditions */
+            }
+            gen_enter(t, pass);                     /* ((mutable-seq) the generator's step: on, or (LOOP) from 0) */
         }
         t->seq_cnt++;
         rec_hold(t, t->seq_idx, ln);

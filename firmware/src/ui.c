@@ -658,6 +658,10 @@ static int page_visible(uint32_t i)
         return TSEL->eng_req % NENGINES == sh->eng;
     if (PAGES[i].graph == GR_LANES)
         return TSEL->eng_req % NENGINES == ENGI_DRUM;
+    if (PAGES[i].graph == GR_EUCLID || PAGES[i].graph == GR_GRIDS || PAGES[i].graph == GR_MARBLES)   /* ((mutable-seq)
+                                                         * the generator GENERATE picked, if the track can play it) */
+        return gen_mode(TSEL) == (PAGES[i].graph == GR_EUCLID ? GEN_EUCLID : PAGES[i].graph == GR_GRIDS ? GEN_GRIDS :
+                                  GEN_MARBLES);
     if (PAGES[i].graph == GR_LMIX)                      /* ((2.0, #36) a kit's: DRUM, DRUM-X) */
         return drum_engine(TSEL->eng_req % NENGINES);
     if (PAGES[i].graph == GR_SMIX)                     /* ((#21) a SAMPLE track's on a USR set with samples) */
@@ -2465,6 +2469,8 @@ static uint32_t act_cols(void)                   /* the columns that are actions
         return 8u;                               /* ((Skiff phase 5) the pool view: CLEAR, always picked: act_col) */
     if (pg->graph == GR_SLICES)
         return slice_page_ok() ? 12u : 0u;       /* SPLIT JOIN (a SLICE track only) */
+    if (pg->graph == GR_GEN)
+        return 8u;                               /* ((mutable-seq) KNOB 4: PRINT, the generator into the steps) */
     if (pg->scope == SC_GLOBAL)
         for (c = 0; c < 4u; c++)
             if (go_id(pg->id[c]))
@@ -2521,6 +2527,8 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
         return bank_act_name();
     if (cur_page()->graph == GR_SLICES)
         return c == 3u ? "JOIN" : "SPLIT";
+    if (cur_page()->graph == GR_GEN)
+        return "PRINT";
     return id == G_LOAD ? "LOAD" : "SAVE";
 }
 
@@ -2549,6 +2557,8 @@ static int act_ready(void)
     if (cur_page()->graph == GR_SLICES)
         return slice_act_ready(c);
 #endif
+    if (cur_page()->graph == GR_GEN)                    /* ((mutable-seq) a generator on to print) */
+        return gen_mode(TSEL) != GEN_OFF;
     id = cur_page()->id[c & 3u];
     if (id == G_LOAD)                                   /* ((1.2.1, #6) an empty slot: NEW, always) */
         return 1;

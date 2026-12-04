@@ -31,6 +31,14 @@ _Static_assert(sizeof N_DKSRC / sizeof N_DKSRC[0] == NTRK + 1u, "DUCK's BY: OFF 
 static const char *const N_FMODE[] = {"KEY", "SCALE", "FIT"};
 static const char *const N_FNOTE[] = {"ROOT", "LOW", "HIGH", "LAST"};
 static const char *const N_SDIR[] = {"DOWN", "UP", "ALT"};   /* (2.5) STRUM's DIR (voice.c strum_flush; append-only) */
+/* (mutable-seq) SEQ > GENERATE (gen.c): GEN_* and GRST_*, MARBLES' T MODE (MBT_*); EUCLID's HITS, 0 the lane's grid
+ * (append-only, as every list a project stores) */
+static const char *const N_GEN[] = {"OFF", "EUCLID", "GRIDS", "MARBLES"};
+static const char *const N_GRST[] = {"FREE", "LOOP"};
+static const char *const N_MBT[] = {"PATTERN", "COIN", "ALL"};   /* (MBT_*) */
+static const char *const N_EUHIT[] = {"GRID", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
+                                      "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28",
+                                      "29", "30", "31", "32"};
 static const char *const N_DTYPE[] = {"SOFT", "HARD", "FOLD", "CRUSH", "FUZZ"};   /* (Skiff phase 9) P_DTYPE: DT_* (fx.c) */
 #define TRK_STR_(n) #n
 #define TRK_STR(n) TRK_STR_(n)
@@ -201,6 +209,16 @@ static const param_desc_t TP[P_COUNT] = {
     [P_FNOTE] = PE("NOTE", N_FNOTE, 0),
     [P_STRUM] = {"STRUM", 0, 0, 100, 0, F_INT, U_MS},   /* (2.5, the user's 7B) ms, 0 OFF: the chord at once */
     [P_SDIR] = PE("DIR", N_SDIR, 0),
+    /* (mutable-seq) the generators (gen.c): OFF, as before. The block's values: any a record holds (gen_desc names
+     * and ranges them for the generator that owns them) */
+    [P_GEN] = PE("GENERATE", N_GEN, 0),
+    [P_GRST] = PE("RESET", N_GRST, 0),             /* FREE: from PLAY on; LOOP: each pass of the pattern too */
+    [P_GOWN] = PD("GEN OWN", F_INT, 0, 3, 0),
+#define GENV(k) [P_G0 + (k)] = PD("GEN " #k, F_INT, -64, 127, 0)
+    GENV(0), GENV(1), GENV(2), GENV(3), GENV(4), GENV(5), GENV(6), GENV(7), GENV(8), GENV(9), GENV(10), GENV(11),
+    GENV(12), GENV(13), GENV(14), GENV(15), GENV(16), GENV(17), GENV(18), GENV(19), GENV(20), GENV(21), GENV(22),
+    GENV(23),
+#undef GENV
 };
 
 static const param_desc_t GP[G_COUNT] = {
@@ -258,8 +276,44 @@ static const param_desc_t *ins_desc(int32_t type, uint32_t k)
                                                                               * ones, IT_FILTER) */
 }
 
+/* (mutable-seq) the generator block's values (P_G0..P_G23) as the generator owning them reads them (gen.c) */
+static const param_desc_t EU_DESC[3] = {PE("HITS", N_EUHIT, 0), PD("STEPS", F_INT, 1, 32, 16),
+                                        PD("ROTATE", F_INT, 0, 31, 0)};
+static const param_desc_t GR_DESC[6] = {PD("MAP X", F_PCT, 0, 127, 64), PD("MAP Y", F_PCT, 0, 127, 64),
+                                        PD("CHAOS", F_PCT, 0, 127, 0), PD("KICK", F_PCT, 0, 127, 80),
+                                        PD("SNARE", F_PCT, 0, 127, 64), PD("HAT", F_PCT, 0, 127, 96)};
+static const param_desc_t MB_DESC[8] = {
+    PD("SPREAD", F_PCT, 0, 127, 64), PD("BIAS", F_PCT, 0, 127, 64),
+    PD("STEPS", F_PCT, 0, 127, 64),              /* chromatic .. the SCALE .. its strongest notes */
+    PD("DEJA VU", F_PCT, 0, 127, 0),             /* new each step .. a loop (half) .. the loop shuffled */
+    PD("LENGTH", F_INT, 1, 16, 8), PD("RANGE", F_INT, 1, 4, 2),   /* (RANGE: octaves) */
+    PE("T MODE", N_MBT, MBT_ALL), PD("T BIAS", F_PCT, 0, 127, 64)};
+static const param_desc_t *gen_desc_m(int32_t m, uint32_t k)
+{
+    if (m == GEN_EUCLID)
+        return &EU_DESC[k / 8u % 3u];
+    if (m == GEN_GRIDS && k < NELEM(GR_DESC))
+        return &GR_DESC[k];
+    if (m == GEN_MARBLES && k < NELEM(MB_DESC))
+        return &MB_DESC[k];
+    return &TP[P_G0 + k % 24u];
+}
+/* the block to the defaults of GENERATE's generator, when it held another's (or none): its values are its own */
+static void gen_adopt(track_t *t)
+{
+    int32_t m = t->p[P_GEN];
+    uint32_t k;
+    if (m <= GEN_OFF || m >= GEN_N || t->p[P_GOWN] == m)
+        return;
+    for (k = 0; k < 24u; k++)
+        t->p[P_G0 + k] = gen_desc_m(m, k)->def;
+    t->p[P_GOWN] = (int16_t)m;
+}
+
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
+    if (id >= P_G0 && id <= P_G23)                    /* ((mutable-seq) the generator block, its owner's names) */
+        return gen_desc_m(t->p[P_GOWN] ? t->p[P_GOWN] : t->p[P_GEN], id - P_G0);
     if (id >= P_IA && id <= P_IC)                     /* ((1.3) the INSERT's values as its TYPE names them) */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
     if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ((1.3) ENV SYNC: note values) */
@@ -318,7 +372,8 @@ static int param_kept(uint32_t i)
     return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) ||
            (i >= P_SLCR && i <= P_SLDEPTH) || i == P_CHRD || i == P_VOIC || i == P_DIR ||   /* ((Skiff) DIR: the pattern's; */
            (i >= P_DKSRC && i <= P_DKREL) ||         /* the ducking: the mix's; */
-           (i >= P_FOLLOW && i <= P_SDIR);           /* (2.1) the chord follow, (2.5) STRUM and DIR: SCL's) */
+           (i >= P_FOLLOW && i <= P_SDIR) ||         /* (2.1) the chord follow, (2.5) STRUM and DIR: SCL's; */
+           (i >= P_GEN && i <= P_G23);               /* (mutable-seq) the generators: the pattern's) */
 }
 
 /* a knob moved an F_ENUM from `from` to v: past any alias in that direction (back to `from` at the end) */
@@ -526,7 +581,11 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SMIX,                    /* (Skiff, #21) EDIT > SAMPLES: a user sample's LEVEL, REVERB, DELAY (ui.c smx_zone) */
        GR_LMIX,                    /* (2.0, #36, the user's pick 1A) EDIT > LANE MIX: a kit's lane levels and pans */
        GR_FOLLOW,                  /* (2.1) SCL > FOLLOW: the chord it follows, as CHORD's (ui_graph.c graph_follow) */
-       GR_FXDLY, GR_FXREV };       /* (2.5) FX > DELAY, REVERB: the track's send beside the bus's own (page_desc) */
+       GR_FXDLY, GR_FXREV,         /* (2.5) FX > DELAY, REVERB: the track's send beside the bus's own (page_desc) */
+       GR_GEN,                     /* (mutable-seq) SEQ > GENERATE: the generator, RESET; PRINT on KNOB 4 (gen.c) */
+       GR_EUCLID,                  /* (mutable-seq) SEQ > EUCLID: LANE, its HITS STEPS ROTATE (page_desc), the rings */
+       GR_GRIDS,                   /* (mutable-seq) SEQ > GRIDS, DENSITY: the generated bar */
+       GR_MARBLES };               /* (mutable-seq) SEQ > MARBLES, MARBLES 2: the loop's notes */       /* (2.5) FX > DELAY, REVERB: the track's send beside the bus's own (page_desc) */
 
 typedef struct {
     const char *title;
@@ -597,6 +656,14 @@ static const page_t PAGES[] = {
                                                          * the grid, LANE HIT ACC VELOCITY); PRESETS the step */
     {"FEEL", FAM_SEQ, SC_STEP, GR_FEEL, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},   /* (2.0) PRESETS: the track's DIR */
+    /* (mutable-seq) the generators (gen.c): GENERATE always; EUCLID and GRIDS on a kit, MARBLES on the others, while
+     * GENERATE is on them (ui.c page_visible) */
+    {"GENERATE", FAM_SEQ, SC_TRACK, GR_GEN, {P_GEN, P_GRST, 0xFF, 0xFF}},
+    {"EUCLID", FAM_SEQ, SC_TRACK, GR_EUCLID, {0xFF, 0xFF, 0xFF, 0xFF}},
+    {"GRIDS", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRX, P_GRY, P_GRCHAOS, 0xFF}},
+    {"DENSITY", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRDK, P_GRDS, P_GRDH, 0xFF}},
+    {"MARBLES", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBSPRD, P_MBBIAS, P_MBSTEPS, P_MBDEJA}},
+    {"MARBLES 2", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBLEN, P_MBRANGE, P_MBT, P_MBTBIAS}},
     {"AUTOMATION", FAM_SEQ, SC_TRACK, GR_EVENTS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* 1.1.5's AUTO LIST: the locks and events */
     {"SONG", FAM_SEQ, SC_TRACK, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Skiff phase 5) the lists (ui_input.c song_knob) */
 };
@@ -615,9 +682,18 @@ static int16_t smx_sel __attribute__((section(".pool")));   /* (#21) .. KNOB 1's
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = pg->graph == GR_LMIX ? (slot == 1u ? P_LN0 + page_lane() : slot == 2u ? P_LPAN0 + page_lane() : 0xFFu) :
+                  pg->graph == GR_EUCLID ? (slot == 1u ? P_EUHIT0 + page_lane() : slot == 2u ? P_EUSTP0 + page_lane() :
+                                            slot == 3u ? P_EUROT0 + page_lane() : 0xFFu) :   /* ((mutable-seq) EUCLID) */
                   pg->graph != GR_LANES ? pg->id[slot] : slot == 1u ? P_LN0 + page_lane() :   /* (LANES: its LEVEL, */
                   slot == 2u ? P_LTUNE0 + page_lane() : slot == 3u ? P_LDECAY0 + page_lane() : 0xFFu;   /* (phase 9)
                                                        * TUNE, DECAY; (2.0) LANE MIX: LEVEL, PAN) */
+    if (pg->graph >= GR_GEN && pg->graph <= GR_MARBLES)   /* ((mutable-seq) the block: the generator's own values */
+        gen_adopt(TSEL);
+    if (pg->graph == GR_GEN && slot == 3u) {          /* ((mutable-seq) KNOB 4: PRINT, an action (ui.c act_cols)) */
+        static const param_desc_t PRINT_D = PD("PRINT", F_INT, 0, 0, 0);
+        *valp = &TSEL->p[P_GEN];
+        return &PRINT_D;
+    }
     if (pg->graph == GR_SMIX) {                       /* (#21) SAMPLES: KNOB 1 the sample, 2..4 its LEVEL, REVERB, DELAY */
         static const param_desc_t SMX_D[4] = {PD("SAMPLE", F_INT, 1, 16, 1), PD("LEVEL", F_PCT, 0, 127, 127),
                                               PD("REVERB", F_PCT, 0, 127, 0), PD("DELAY", F_PCT, 0, 127, 0)};

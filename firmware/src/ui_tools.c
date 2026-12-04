@@ -791,3 +791,31 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     tl_unlock(t, was, len);
     return msg;
 }
+
+/* (mutable-seq) SEQ > GENERATE's PRINT (KNOB 4, OCT+): the track's generator into its steps 1..LEN, as a run from PLAY
+ * would play them (a copy of its state: what plays on is untouched, DEJA VU's loop as it is now), then GENERATE OFF, so
+ * what plays is what was written. One undo (SAVE held) */
+static void gen_print_ui(void)
+{
+    static char b[24];
+    track_t *t = TSEL;
+    uint32_t len = tl_len(t), i, m = gen_mode(t);
+    gen_rt_t r;
+    if (m == GEN_OFF) {
+        ui_message(t->p[P_GEN] ? "NOT ON THIS ENGINE" : "GENERATE IS OFF");
+        return;
+    }
+    tl_undo_take(t, "PRINT");
+    r = gen_rt[trk_index(t)];
+    for (i = 0; i < len; i++) {
+        step_t g;
+        const step_t *s = gen_make(t, &r, &t->step[i], i, &g);
+        if (s != &t->step[i])
+            t->step[i] = *s;
+    }
+    t->p[P_GEN] = GEN_OFF;
+    str_cpy(b, "PRINTED ", sizeof b);
+    fmt_int(b + 8, (int32_t)len);
+    str_cpy(b + str_len(b), " STEPS", sizeof b - str_len(b));
+    ui_message(b);
+}

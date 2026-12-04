@@ -972,6 +972,70 @@ static void graph_lanes(const track_t *t, uint16_t c)
         lane_tile(t, i, x, 90, sel);
     }
 }
+/* (mutable-seq) the generators' graphs (gen.c). EUCLID: a row a lane, a cell a step of its ring (up to 32, 7 px), its
+ * hits filled (the lane picked the theme's colour, the others the track's), the step playing brighter; a lane at GRID a
+ * dim line. GRIDS: KICK SNARE HAT a row each, a bar a step of the 32 as high as its level at MAP X / Y, the ones playing
+ * at their DENSITY filled. MARBLES: the loop's LENGTH notes as bars over RANGE, the one read last brighter; T COIN's
+ * chance under them */
+static void graph_euclid(const track_t *t, uint16_t c)
+{
+    uint32_t l, i, pos = gen_rt[trk_index(t)].pos;
+    for (l = 0; l < NLANE; l++) {
+        int32_t y = 3 + 12 * (int32_t)l;
+        uint32_t n = (uint32_t)clamp(t->p[P_EUSTP0 + l], 1, 32), on = t->p[P_EUHIT0 + l] > 0;
+        int sel = l == page_lane();
+        GFX_HOOK_ALIGN(4, y, 4, y + 10, AL_V, "euclid lane name on its row");
+        cv_text_on(4, y + CAP_IN(S, 10), &AF_S, drum_lane_abbr(t, l), sel ? T_THEME : on ? T_MID : T_DIM, T_SURF);
+        if (!on) {
+            cv_rect(36, y + 4, 192, 2, sel ? T_MID : T_DIM);
+            continue;
+        }
+        for (i = 0; i < n; i++) {
+            uint16_t col = eu_hit_at(t, l, i) ? (sel ? T_THEME : c) : T_RAISE;
+            if (song.playing && i == pos % n)
+                col = eu_hit_at(t, l, i) ? T_TEXT : T_MID;
+            cv_rect(36 + 6 * (int32_t)i, y, 5, 10, col);
+        }
+    }
+}
+static void graph_grids(const track_t *t, uint16_t c)
+{
+    uint32_t i, s, pos = gen_rt[trk_index(t)].pos % GRD_STEPS;
+    uint32_t x = (uint32_t)clamp(t->p[P_GRX], 0, 127) * 2u, y = (uint32_t)clamp(t->p[P_GRY], 0, 127) * 2u;
+    for (i = 0; i < 3u; i++) {
+        uint32_t th = 255u - (uint32_t)clamp(t->p[P_GRDK + i], 0, 127) * 2u;
+        int32_t base = 32 + 33 * (int32_t)i;
+        for (s = 0; s < GRD_STEPS; s++) {
+            uint32_t lv = gr_level(i, s, x, y);
+            int32_t h = 1 + (int32_t)(lv * 28u / 255u);
+            uint16_t col = lv > th ? (song.playing && s == pos ? T_TEXT : c) : T_DIM;
+            cv_rect(5 + 7 * (int32_t)s, base - h, 6, h, col);
+        }
+    }
+}
+static void graph_marbles(const track_t *t, uint16_t c)
+{
+    const gen_rt_t *r = &gen_rt[trk_index(t)];
+    uint32_t len = (uint32_t)clamp(t->p[P_MBLEN], 1, 16), j, rd = r->xs % len;
+    uint32_t span = (uint32_t)clamp(t->p[P_MBRANGE], 1, 4) * 12u + 1u;
+    int32_t lo = 60 + clamp(t->p[P_ROOT], 0, 11) - 12 * (clamp(t->p[P_MBRANGE], 1, 4) / 2), w = 224 / (int32_t)len;
+    for (j = 0; j < len; j++) {
+        uint32_t u = r->x[(r->xh + MB_LOOP - len + j) % MB_LOOP];
+        int32_t n = r->seeded ? (int32_t)mb_note(t, u) - lo : 0, h = 4 + clamp(n, 0, (int32_t)span) * 70 / (int32_t)span;
+        cv_rect(5 + w * (int32_t)j, 78 - h, w - 2, h, r->seeded && j == rd ? T_THEME : r->seeded ? c : T_RAISE);
+    }
+    if (t->p[P_MBT] == MBT_COIN)                     /* T BIAS: the share of steps that play */
+        cv_rect(5, 88, 224 * clamp(t->p[P_MBTBIAS], 0, 127) / 127, 4, c);
+}
+static void graph_scope(uint16_t c);
+static void graph_gen(const track_t *t, uint16_t c)  /* GENERATE: the generator's own graph; OFF: the scope */
+{
+    uint32_t m = gen_mode(t);
+    if (m == GEN_EUCLID) graph_euclid(t, c);
+    else if (m == GEN_GRIDS) graph_grids(t, c);
+    else if (m == GEN_MARBLES) graph_marbles(t, c);
+    else { cv_oy = 0; graph_scope(c); }
+}
 /* PAN as the MIXER writes it: C, L31, R100 (params.c F_BIPCT's); v holds 6 */
 static void pan_txt(char *v, int32_t pan)
 {
@@ -2879,6 +2943,18 @@ static void draw_graph(void)
             break;
         case GR_LMIX:                                /* ((2.0, #36) LANE MIX) */
             graph_lmix(t, c);
+            break;
+        case GR_GEN:                                 /* ((mutable-seq) the generators) */
+            graph_gen(t, c);
+            break;
+        case GR_EUCLID:
+            graph_euclid(t, c);
+            break;
+        case GR_GRIDS:
+            graph_grids(t, c);
+            break;
+        case GR_MARBLES:
+            graph_marbles(t, c);
             break;
         case GR_DRIVE:                               /* (Skiff phase 9; U5, V1: ui_pgraph.c, from the panel's top) */
             cv_oy = 0;

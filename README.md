@@ -549,6 +549,27 @@ The notes live in **patterns**, and a project says which ones each track plays:
 - **Scenes** (16, in the project) keep the entry each track is on and every mute; SAVE held + a key stores one, a key
   recalls it, staged so that it all lands together.
 
+### Generators (mutable-seq)
+
+SEQ › **GENERATE** gives a track a generator that makes its steps as they play. The pattern itself is left alone.
+Turn GENERATE to OFF and the pattern plays as it was.
+
+- **EUCLID** (DRUM, DRUM-X): SEQ › EUCLID. KNOB 1 picks the lane; HITS, STEPS (1–32) and ROTATE set its ring. Each
+  lane runs its own ring, so lanes of different lengths drift against each other (polymeters). A lane on HITS GRID
+  plays its pattern as usual.
+- **GRIDS** (DRUM, DRUM-X): Mutable Instruments Grids' map of drum patterns. SEQ › GRIDS: MAP X, MAP Y, CHAOS;
+  SEQ › DENSITY: KICK, SNARE, HAT. The three parts play the KICK, SNARE and CL HAT lanes (the others play their
+  pattern). Steps loud on the map accent.
+- **MARBLES** (the other engines): a note each time T fires, drawn by X. SEQ › MARBLES: SPREAD, BIAS, STEPS
+  (chromatic → the track's SCALE → its strongest notes), DEJA VU (new each time → a loop at the middle → the loop
+  shuffled). SEQ › MARBLES 2: LENGTH (the loop, 1–16), RANGE (octaves above the root), T MODE (PATTERN: re-pitch the
+  pattern's notes; COIN: each step by T BIAS's chance; ALL: every step), T BIAS.
+- **RESET**: FREE counts from PLAY; LOOP starts the rings and Grids' bar again with each pass of the pattern.
+- **PRINT** (GENERATE, KNOB 4, then OCT+): writes what the generator plays into steps 1..LENGTH, turns GENERATE OFF,
+  and is one undo (SAVE held).
+
+The generator's settings are saved with the project and kept when you load a sound.
+
 ## Controls
 
 ![FM-1 controls in Skiff](docs/controls.jpg)

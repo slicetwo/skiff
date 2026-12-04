@@ -166,7 +166,9 @@ static uint32_t menu_serial_at;                        /* fm1_ms | 1 of the edit
 static void usb_serial_apply(void)
 {
 #if FELUCCA_CDC
-    if (menu_serial_at && fm1_ms - menu_serial_at < 200u)
+    if (menu_serial_at && fm1_ms - (menu_serial_at & ~1u) < 200u)   /* ((mutable-seq) the time without its | 1: on an
+                                                                     * even fm1_ms that was one ahead, the difference
+                                                                     * wrapped and the switch came at once) */
         return;
     menu_serial_at = 0;
     usb_cdc_switch(FELUCCA_CDC_DEFAULT && !(ui_prefs & PREF_SERIAL_OFF));   /* (a FELUCCA_CDC_DEFAULT=0 build: off) */
