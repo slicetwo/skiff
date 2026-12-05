@@ -160,6 +160,7 @@ static struct {
     volatile uint8_t uboot_req;
     volatile uint8_t ota_req;    /* F0 22 24 35 7F F7: M-UPGRADE upgrade command (FELUCCA_OTA) */
 } usb;
+static uint32_t usb_retry_ms;                           /* usb_retry's last try (usb_host.c: at once after HOST OFF) */
 
 #if FELUCCA_OTA
 /* M-UPGRADE SysEx (ota.c): one received frame at a time (7-bit bytes between
@@ -241,6 +242,17 @@ enum { NO_ALL, NO_KEYS, NO_OFF };                  /* NOTES OUT ([15][17] bits 0
 #define MO_THRU_ON 16u                             /* THRU ON ((2.5) bit 5: MENU > CONTROL > KEEP SENDS, ui.c) */
 static uint32_t mset_ch(uint32_t v) { return v >= 1u && v <= 16u ? v : 0u; }   /* REMOTE, AUTO: 1..16, else OFF (0) */
 
+/* (mutable-seq) MENU > MIDI > USB HOST (usb_host.c): the port the host of another FM-1 (or a USB-MIDI device), never
+ * saved. An FM-1 app build has it; the update loader and the SMK-37 build do not */
+#ifndef SKIFF_USB_HOST
+#if BOARD_SMK37 || defined(FELUCCA_WEB)                 /* (the browser emulator: no SIE) */
+#define SKIFF_USB_HOST 0
+#else
+#define SKIFF_USB_HOST 1
+#endif
+#endif
+static volatile uint8_t uh_out;                         /* a device's MIDI OUT endpoint is live: mo_put queues for it */
+
 /* queue an event (a USB-MIDI packet) due at TIMER4 tick due: 0 when the ring is full (nothing changed). The FM-1 with
  * no host: as sent (nobody hears it; what it pairs with stays exact) */
 static int mo_put(uint32_t pkt, uint32_t due)
@@ -250,7 +262,7 @@ static int mo_put(uint32_t pkt, uint32_t due)
     uint32_t ut = mo_w - mo.rt;
     used = !usb.config || ut > used ? ut : used;
 #else
-    if (!usb.config)
+    if (!usb.config && !uh_out)                         /* ((mutable-seq) or a device on USB HOST) */
         return 1;
 #endif
     if (used >= MQO) {
@@ -281,6 +293,27 @@ static uint32_t mo_take(uint8_t *p, uint32_t max, uint32_t now)
         n += 4u;
         RING_PUBLISH();
         mo_r++;
+    }
+    return n;
+}
+
+/* (mutable-seq) mo_take without taking: the head events due by now into p, max bytes at most; the bytes. USB HOST's
+ * packet keeps its events in the ring until the device ACKs (usb_host.c uh_tx_poll) */
+static uint32_t __attribute__((unused)) mo_peek(uint8_t *p, uint32_t max, uint32_t now)
+{
+    uint32_t n = 0, r = mo_r;
+    while (r != mo_w && n + 4u <= max) {
+        uint32_t at = r % MQO, pkt;
+        RING_PUBLISH();
+        if ((int32_t)(now - mo.due[at]) < 0)
+            break;
+        pkt = midi_out_q[at];
+        p[n] = (uint8_t)pkt;
+        p[n + 1u] = (uint8_t)(pkt >> 8);
+        p[n + 2u] = (uint8_t)(pkt >> 16);
+        p[n + 3u] = (uint8_t)(pkt >> 24);
+        n += 4u;
+        r++;
     }
     return n;
 }
@@ -1438,9 +1471,19 @@ static void uac_service(void)
 }
 #endif
 
+#ifndef FELUCCA_LOADER
+#include "usb_host.c"                                   /* ((mutable-seq) SKIFF_USB_HOST: the port as a MIDI host) */
+#endif
+
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
+#if SKIFF_USB_HOST && !defined(FELUCCA_LOADER)
+    if (uh.run) {                                       /* ((mutable-seq) a host: its endpoints, nothing of the device */
+        uh_poll();                                      /* side) */
+        return;
+    }
+#endif
     if (!usb.up)
         return;
     if (fm1_usb_sof_take()) {                           /* SOF pending: NOT a reliable "host is there" */
@@ -1553,10 +1596,13 @@ static void usb_start(void)                             /* boot, or main-loop re
  * later still enumerates. */
 static void usb_retry(uint32_t now_ms)
 {
-    static uint32_t t;
-    if (usb.up || usb.detached || now_ms - t < 1000u)
+    if (usb.up || usb.detached || now_ms - usb_retry_ms < 1000u)
         return;
-    t = now_ms;
+#if SKIFF_USB_HOST && !defined(FELUCCA_LOADER)
+    if (uh.on)
+        return;                                         /* ((mutable-seq) the port is a host: uh_task owns it) */
+#endif
+    usb_retry_ms = now_ms;
     usb.retries++;
     usb_start();
 }
@@ -1565,6 +1611,11 @@ static void usb_detach(void)
 {
     usb.detached = 1;
     usb.up = 0;
+#if SKIFF_USB_HOST && !defined(FELUCCA_LOADER)
+    uh.run = 0;                                         /* ((mutable-seq) an update: the port a device, no host */
+    uh_out = 0;
+    uh.on = uh.want = 0;
+#endif
     fm1_usb_off();
 }
 

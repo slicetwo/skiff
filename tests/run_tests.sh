@@ -286,6 +286,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "1.3: Felucca's fixes (PAN +100, AUTOMATION KNOB 3 keeps its row)" "$OUT/fixes13_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/feat13_test" tests/feat13_test.c -lm
     run "1.3: Felucca's features (LFO 2, SEQ TOOLS, FOLLOW, MOMENTARY, LANE MUTES, STEP PREVIEW, PROGRAM CHANGE)" "$OUT/feat13_test"
+    $CC -O1 -w -fsanitize=address,undefined -o "$OUT/usb_host_test" tests/usb_host_test.c
+    run "(mutable-seq) USB HOST (from Melodee): enumeration, hubs, input, MIDI OUT as due with ACK ownership, faults" "$OUT/usb_host_test"
+    for c in 0 1; do
+        $CC -O1 -w -DT_CDC=$c -DHALF_FRAMES=$HALF -o "$OUT/usb_host_fm1_test" tests/usb_host_fm1_test.c -lm
+        run "(mutable-seq) USB HOST: another FM-1's descriptors (console $c) walked to its MIDI IN and OUT" "$OUT/usb_host_fm1_test"
+    done
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/gen_test" tests/gen_test.c -lm
     run "(mutable-seq) generators: EUCLID rings and polymeters, GRIDS' map, MARBLES' X / T / DEJA VU, pages, PRINT, stored ids" "$OUT/gen_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/insert_test" tests/insert_test.c -lm

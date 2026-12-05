@@ -388,6 +388,13 @@ static int pages(void)
         go_page(GR_MARBLES); frame();
         d = page_desc(cur_page(), 3, &vp);
         ok = d && str_eq(d->label, "DEJA VU") && vp == &t->p[P_MBDEJA];
+        {                                               /* 0..127, LOOP at the middle (the loop exact) */
+            char v[16];
+            const char *u;
+            param_format(d, 64, v, &u); ok &= str_eq(v, "LOOP");
+            param_format(d, 63, v, &u); ok &= str_eq(v, "63") && !u[0];
+            param_format(d, 127, v, &u); ok &= str_eq(v, "127");
+        }
         t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
         go_page(GR_EUCLID); frame();
         ui.lane = 2;

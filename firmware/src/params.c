@@ -287,7 +287,8 @@ static const param_desc_t GR_DESC[6] = {PD("MAP X", F_PCT, 0, 127, 64), PD("MAP 
 static const param_desc_t MB_DESC[10] = {
     PD("SPREAD", F_PCT, 0, 127, 64), PD("BIAS", F_PCT, 0, 127, 64),
     PD("STEPS", F_PCT, 0, 127, 64),              /* chromatic .. the SCALE .. its strongest notes */
-    PD("DEJA VU", F_PCT, 0, 127, 0),             /* new each step .. a loop (half) .. the loop shuffled */
+    PD("DEJA VU", F_INT, 0, 127, 0),             /* new each step .. a loop (64: LOOP, param_format) .. the loop
+                                                  * shuffled */
     PD("LENGTH", F_INT, 1, 16, 8), PD("RANGE", F_INT, 1, 4, 2),   /* (RANGE: octaves) */
     PE("T MODE", N_MBT, MBT_ALL), PD("T BIAS", F_PCT, 0, 127, 64),
     PE("T LOCK", N_ONOFF, 0), PE("X LOCK", N_ONOFF, 0)};   /* (SEQ TOOLS' black keys 1, 2: no page) */
@@ -428,6 +429,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 {
     *unit = "";
     fmt_named = d->fmt == F_ENUM;
+    if (d == &MB_DESC[3] && v == 64) {               /* ((mutable-seq) MARBLES' DEJA VU at its middle: the loop exact */
+        str_cpy(val, "LOOP", 8);                     /* (gen.c mb_step: no new value, ever); 0..127 elsewhere) */
+        fmt_named = 1;
+        return;
+    }
     switch (d->fmt) {
     case F_PCT:                                     /* a 0..100 range (SWG) is its value, others a share of 127 */
         fmt_int(val, d->max == 100 ? v : (v * 100 + 63) / 127);

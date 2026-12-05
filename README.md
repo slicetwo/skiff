@@ -570,6 +570,21 @@ Turn GENERATE to OFF and the pattern plays as it was.
 
 The generator's settings are saved with the project and kept when you load a sound.
 
+On a MARBLES track, SEQ held + the first two black keys latch **T LOCK** and **X LOCK**, as Marbles' DEJA VU
+buttons pressed into a locked loop: that section loops exactly, whatever DEJA VU says. The MOD page's DEST has
+**G1..G8**: the generator's values (MARBLES' SPREAD .. T BIAS, GRIDS' MAP X .. HAT, EUCLID's lanes' HITS) at each
+step, from any source (LFO, ENV, MODW, S&H, ..).
+
+### USB HOST (mutable-seq)
+
+MENU › MIDI › **USB HOST** ON makes the USB-C port the host of a USB-MIDI device, typically a second FM-1 on a
+plain USB-C to USB-C cable (both on their batteries: the FM-1 gives the port no power, so a keyboard or hub needs
+its own). What the FM-1 sends over USB goes to that device instead of a computer, as it plays: CLOCK OUT's clock
+and start / stop, NOTES OUT, CC OUT. What the device sends comes in as USB MIDI does (CLOCK USB follows its clock).
+On the second FM-1: MENU › MIDI › CLOCK USB to follow. One device at a time (a hub: the first MIDI one found).
+While ON there is no computer on the port (no USB audio, editor or updates); it is never saved: every power-on
+the port is a normal USB device again. The line shows ON: LOOKING until the device answers, then ON: LINKED.
+
 ## Controls
 
 ![FM-1 controls in Skiff](docs/controls.jpg)

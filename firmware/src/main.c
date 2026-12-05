@@ -54,6 +54,10 @@ void fm1_timer5_irq(void)
 #endif
         if (usb_due && usb.up && usb.config)
             ep1_tx();                           /* ((2.2) MIDI OUT as its audio plays, the render or not) */
+#if SKIFF_USB_HOST
+        else if (usb_due && uh_out)
+            uh_tx();                            /* ((mutable-seq) USB HOST: to the device the same way) */
+#endif
         t5_nested_ticks += fm1_ticks() - t0;
         return;
     }
@@ -297,6 +301,16 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
+#if SKIFF_USB_HOST
+        uh_task(fm1_ms);                                /* ((mutable-seq) before usb_retry: a host port is not retried as
+                                                         * a device) */
+        if (uh.msg) {
+            static const char *const UH_TEXT[] = {"HOST ON", "HOST ON", "HOST OFF", "DEVICE READY", "NO MIDI DEVICE",
+                                                  "LOW SPEED", "DEVICE GONE"};
+            ui_say("USB ", UH_TEXT[uh.msg % NELEM(UH_TEXT)]);
+            uh.msg = 0;
+        }
+#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
