@@ -49,7 +49,8 @@
 enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_ENV2, MS_SH, MS_SLEW,
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_N };   /* (append only: the stored values keep their meaning) */
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_N = MD_G1 + 8 };   /* (append only: the stored values keep
+                                                         * their meaning; (mutable-seq) G1..G8: mod_gen) */
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
 #define NMSLOT 4u
@@ -129,6 +130,30 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
     default:
         return (127 - t->ex_off) * 258;
     }
+}
+
+/* (mutable-seq) G1..G8: the generator's value id (its block's first 8: MARBLES' SPREAD .. T BIAS, GRIDS' MAP X .. HAT,
+ * EUCLID's lanes' HITS) as a step reads it (gen.c), with every slot routed to it: the source now (the track's: its
+ * latest note's ENV VEL KEY RAND ENV2; a UNI LFO one-sided), AMT 64 the whole range lo..hi, as a per-block destination.
+ * The sequencer runs outside mod_begin .. mod_end, so the generator asks here; any other id: its stored value */
+static int32_t mod_gen(const track_t *t, uint32_t id, int32_t lo, int32_t hi)
+{
+    const int16_t *p = t->p;
+    int32_t v = p[id], off = 0;
+    uint32_t k;
+    if (id < P_G0 || id >= P_G0 + 8u)
+        return clamp(v, lo, hi);
+    for (k = 0; k < NMSLOT; k++) {
+        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
+        int32_t a = p[P_M1AMT + 3u * k], x;
+        if (d != MD_G1 + id - P_G0 || !s || !a || s >= MS_N)
+            continue;
+        x = mod_tsrc(t, s, mulq15(t->lfo_val, t->lfo_fade));
+        if (s == MS_LFO && p[P_LPOL])
+            x = (x + 32767) >> 1;
+        off += (((x * a) >> 6) * (hi - lo)) >> 15;
+    }
+    return clamp(v + off, lo, hi);
 }
 
 /* AMP: the gain (Q15, 0..32767) of source x (bipolar: as 0..1) at amount a */
@@ -362,6 +387,15 @@ static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t
 static const char *mod_dst_name(const track_t *t, int32_t v)
 {
     v = clamp(v, 0, MD_N - 1);
+    if (v >= MD_G1 && t->p[P_GOWN]) {                   /* ((mutable-seq) G1..G8: the generator's names; EUCLID's */
+        static char b[10];                              /* the lane's too: "BD HITS") */
+        const char *l = track_desc(t, P_G0 + (uint32_t)(v - MD_G1))->label;
+        if (t->p[P_GOWN] != GEN_EUCLID || !drum_engine(eng_idx(t->eng_req)))
+            return l;
+        str_cpy(b, drum_lane_abbr(t, (uint32_t)(v - MD_G1)), sizeof b);
+        str_cpy(b + str_len(b), " HITS", sizeof b - str_len(b));
+        return b;
+    }
     if (MD_ENGINE(v)) {
         const char *l = track_desc(t, P_E0 + (uint32_t)(v - MD_E1))->label;
         if (l && l[0] && l[0] != '-')

@@ -282,6 +282,9 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
     d = clamp(d, 0, MD_N - 1);
     if (d < MD_E1)
         return I[d];
+    if (d >= MD_G1)                                     /* ((mutable-seq) G1..G8: the generator's value's) */
+        return t->p[P_GOWN] ? param_icon(track_desc(t, P_G0 + (uint32_t)(d - MD_G1)), t->p[P_G0 + (uint32_t)(d - MD_G1)])
+                            : ICON_MOD;
     id = P_E0 + (uint32_t)(d - MD_E1);
     return param_icon(track_desc(t, id), t->p[id]);
 }

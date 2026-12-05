@@ -11,6 +11,8 @@
  *              loop of LENGTH; a RATCH step's parts at the generated pitch.
  *   LOCKS      T LOCK / X LOCK (SEQ TOOLS' black keys 1, 2): that section's loop exactly, DEJA VU at 0 or past the
  *              middle; the other free; the keys latch them (a kit's black keys still pick lanes).
+ *   MOD        the matrix's G1..G8 at each step: MOD WHEEL on MARBLES' BIAS (G2) takes the notes up, on EUCLID's
+ *              KICK HITS (G1) brings the lane in; the DEST named by the generator.
  *   PAGES      EUCLID / GRIDS / MARBLES shown with GENERATE on them, only where the engine can play it; the block
  *              takes a generator's defaults when it changes (gen_adopt).
  *   PRINT      KNOB 4 + OCT+ writes the generator into steps 1..LEN (DEJA VU's loop as it plays), GENERATE OFF, one undo.
@@ -313,6 +315,44 @@ static int locks(void)
     return bad;
 }
 
+static int modg(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i;
+    track_t *t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    t->p[P_ROOT] = 2; t->p[P_SCALE] = 0; t->p[P_MBSTEPS] = 0;
+    t->p[P_MBSPRD] = 0; t->p[P_MBBIAS] = 0;
+    play_steps(t, 8);
+    for (i = 0; i < 8u; i++)
+        ok &= played[i][1] == 50u;                      /* (BIAS 0: the range's bottom, D3) */
+    t->p[P_M1SRC] = MS_MODW; t->p[P_M1DST] = MD_G1 + 1; t->p[P_M1AMT] = 64;
+    t->mw = 127;
+    play_steps(t, 8);
+    for (i = 0; i < 8u; i++)
+        ok &= played[i][1] >= 73u;
+    ok &= str_eq(mod_dst_name(t, MD_G1 + 1), "BIAS") && str_eq(mod_dst_name(t, MD_G1 + 3), "DEJA VU");
+    t->mw = 0;
+    bad += check("gen: MOD WHEEL -> G2 (MARBLES' BIAS) at AMT 64: the notes from D3 to the top; DEST named BIAS", ok);
+    t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
+    play_steps(t, 16);
+    for (ok = 1, i = 0; i < 16u; i++)
+        ok &= !(lanes_of(i) & 1u);
+    t->p[P_M1SRC] = MS_MODW; t->p[P_M1DST] = MD_G1; t->p[P_M1AMT] = 64;
+    t->mw = 127;
+    play_steps(t, 16);
+    for (i = 0; i < 16u; i++)
+        ok &= (lanes_of(i) & 1u) == 1u;
+    {
+        char want[12];
+        str_cpy(want, drum_lane_abbr(t, 0), sizeof want);
+        str_cpy(want + str_len(want), " HITS", sizeof want - str_len(want));
+        ok &= str_eq(mod_dst_name(t, MD_G1), want);
+    }
+    t->mw = 0;
+    bad += check("gen: MOD WHEEL -> G1 (EUCLID's KICK HITS): the lane in, every step at full; DEST named by its lane", ok);
+    return bad;
+}
+
 static int pages(void)
 {
     int bad = 0, ok = 1;
@@ -410,6 +450,7 @@ int main(void)
     bad += grids();
     bad += marbles();
     bad += locks();
+    bad += modg();
     bad += pages();
     bad += print();
     bad += stored();

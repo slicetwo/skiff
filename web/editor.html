@@ -891,7 +891,7 @@ const parse = {
   [CMD.DESC](a) {
     const r = new Reader(a);
     const o = { ...widIn(r.b(), r.b()), fmt: r.b(), min: r.v(), max: r.v(), def: r.v(), label: r.s(), unit: r.s(), names: [] };
-    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 24; i++) o.names.push(r.s());
+    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 40; i++) o.names.push(r.s());   /* ((mutable-seq) up to 40: editor.c ED_DESC) */
     return o;
   },
   [CMD.STEP_GET](a) {
@@ -2355,7 +2355,8 @@ function makeMockDevice(opt = {}) {
   const MSRC = ["OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2", "S&H", "SLEW"];   /* ((Skiff phase 9) ENV2;
                                                        (1.3) S&H SLEW) */
   const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
-    "DEPTH", "VEL", "TIME"];                       /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
+    "DEPTH", "VEL", "TIME",                        /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
+    "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"];   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
   const TP = [
     D("LEVEL", F.DB, 0, 127, 104),
     D("ATTACK", F.TIME, 0, 127, 10), D("DECAY", F.TIME, 0, 127, 70), D("SUSTAIN", F.PCT, 0, 127, 90), D("RELEASE", F.TIME, 0, 127, 60),
@@ -3211,7 +3212,7 @@ function makeMockDevice(opt = {}) {
         const d = desc(...wid(a[0], a[1]));
         if (!d) return null;
         b(a[0]); b(a[1]); b(d.fmt); v(d.min); v(d.max); v(d.def); s(d.label); s(d.unit || "");
-        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 24; i++) s(d.names[i]);
+        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 40; i++) s(d.names[i]);   /* ((mutable-seq) up to 40, as editor.c */
         break;
       }
       case CMD.STEP_GET: case CMD.STEP_SET: {

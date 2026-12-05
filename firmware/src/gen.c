@@ -57,8 +57,8 @@ static uint32_t gen_mode(const track_t *t)
 /* lane l's ring plays at step pos: HITS of STEPS, the first on the ring's step ROTATE */
 static int eu_hit_at(const track_t *t, uint32_t l, uint32_t pos)
 {
-    uint32_t h = (uint32_t)clamp(t->p[P_EUHIT0 + l], 0, 32), n = (uint32_t)clamp(t->p[P_EUSTP0 + l], 1, 32);
-    uint32_t r = (uint32_t)clamp(t->p[P_EUROT0 + l], 0, 31) % n, i = (pos % n + n - r) % n;
+    uint32_t h = (uint32_t)mod_gen(t, P_EUHIT0 + l, 0, 32), n = (uint32_t)mod_gen(t, P_EUSTP0 + l, 1, 32);
+    uint32_t r = (uint32_t)mod_gen(t, P_EUROT0 + l, 0, 31) % n, i = (pos % n + n - r) % n;
     if (h > n)
         h = n;
     return (i * h) % n < h;                     /* (Bresenham: hits on 0, then every n / h steps, rounded) */
@@ -78,12 +78,12 @@ static uint32_t gr_level(uint32_t i, uint32_t s, uint32_t x, uint32_t y)
 static uint32_t gr_hits(const track_t *t, gen_rt_t *r, uint32_t pos, uint32_t *acc)
 {
     uint32_t s = pos % GRD_STEPS, i, hit = 0, a = 0;
-    uint32_t x = (uint32_t)clamp(t->p[P_GRX], 0, 127) * 2u, y = (uint32_t)clamp(t->p[P_GRY], 0, 127) * 2u;
+    uint32_t x = (uint32_t)mod_gen(t, P_GRX, 0, 127) * 2u, y = (uint32_t)mod_gen(t, P_GRY, 0, 127) * 2u;
     if (s == 0u)
         for (i = 0; i < 3u; i++)
-            r->perturb[i] = (uint8_t)(((rng() & 255u) * ((uint32_t)clamp(t->p[P_GRCHAOS], 0, 127) >> 1)) >> 8);
+            r->perturb[i] = (uint8_t)(((rng() & 255u) * ((uint32_t)mod_gen(t, P_GRCHAOS, 0, 127) >> 1)) >> 8);
     for (i = 0; i < 3u; i++) {
-        uint32_t lv = gr_level(i, s, x, y), th = 255u - (uint32_t)clamp(t->p[P_GRDK + i], 0, 127) * 2u;
+        uint32_t lv = gr_level(i, s, x, y), th = 255u - (uint32_t)mod_gen(t, P_GRDK + i, 0, 127) * 2u;
         lv = lv < 255u - r->perturb[i] ? lv + r->perturb[i] : 255u;
         if (lv > th) {
             hit |= 1u << GRD_LANE[i];
@@ -135,9 +135,9 @@ static const uint8_t MB_RANK[12] = {0, 7, 4, 3, 10, 11, 5, 2, 9, 8, 6, 1};
 /* X's value u as a note of t's range, STEPS applied */
 static uint32_t mb_note(const track_t *t, uint32_t u)
 {
-    int32_t sp = clamp(t->p[P_MBSPRD], 0, 127), c = clamp(t->p[P_MBBIAS], 0, 127) * 65535 / 127;
-    int32_t tri = (int32_t)(((u & 0xFFFFu) + (u >> 16)) >> 1) - 32768, x, n, d, root = clamp(t->p[P_ROOT], 0, 11);
-    uint32_t r = (uint32_t)clamp(t->p[P_MBRANGE], 1, 4), st = (uint32_t)clamp(t->p[P_MBSTEPS], 0, 127), set, k, i;
+    int32_t sp = mod_gen(t, P_MBSPRD, 0, 127), c = mod_gen(t, P_MBBIAS, 0, 127) * 65535 / 127;
+    int32_t tri = (int32_t)(((u & 0xFFFFu) + (u >> 16)) >> 1) - 32768, x, n, d, root = mod_gen(t, P_ROOT, 0, 11);
+    uint32_t r = (uint32_t)mod_gen(t, P_MBRANGE, 1, 4), st = (uint32_t)mod_gen(t, P_MBSTEPS, 0, 127), set, k, i;
     x = clamp(c + tri * sp / 48, 0, 65535);     /* SPREAD 48: the whole range; past it the ends catch what overflows */
     n = 60 + root - 12 * (int32_t)(r / 2u) + (int32_t)(((uint32_t)x * (r * 12u + 1u)) >> 16);
     if (st < 43u)
@@ -184,16 +184,16 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
         return s;
     gen_adopt((track_t *)t);                    /* (GENERATE set from the editor or MIDI: its values) */
     if (m == GEN_MARBLES) {
-        uint32_t mode = (uint32_t)t->p[P_MBT], fire, note, k;
+        uint32_t mode = (uint32_t)mod_gen(t, P_MBT, 0, 2), fire, note, k;
         if (!r->seeded)
             mb_seed(r);
-        len = (uint32_t)clamp(t->p[P_MBLEN], 1, 16);
-        d = (uint32_t)clamp(t->p[P_MBDEJA], 0, 127);
+        len = (uint32_t)mod_gen(t, P_MBLEN, 1, 16);
+        d = (uint32_t)mod_gen(t, P_MBDEJA, 0, 127);
         if (mode == MBT_PATTERN)
             fire = s->time == ST_NOTE && s->n && !step_ties(s);
         else if (mode == MBT_COIN)
             fire = mb_t(r, len, t->p[P_MBTLOCK] ? 64u : d) * 127u <
-                   (uint32_t)clamp(t->p[P_MBTBIAS], 0, 127) * 65536u;
+                   (uint32_t)mod_gen(t, P_MBTBIAS, 0, 127) * 65536u;
         else
             fire = 1;
         r->fired = (uint8_t)fire;
@@ -216,7 +216,7 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
     }
     if (m == GEN_EUCLID) {
         for (l = 0; l < NLANE; l++)
-            if (t->p[P_EUHIT0 + l] > 0) {
+            if (mod_gen(t, P_EUHIT0 + l, 0, 32) > 0) {
                 gm |= 1u << l;
                 gh |= (uint32_t)eu_hit_at(t, l, pos) << l;
             }
