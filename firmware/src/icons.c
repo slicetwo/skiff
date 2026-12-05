@@ -271,7 +271,8 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
 static uint32_t mod_src_icon(int32_t s)
 {
     static const uint8_t I[MS_N] = {ICON_MOD, ICON_LFO_WAVE, ICON_ENV, ICON_ACCENT, ICON_KEYTRACK, ICON_PROB,
-                                    ICON_MOD, ICON_MIDI, ICON_LEVEL, ICON_ENV};   /* ((Skiff phase 9) ENV2: ENV's) */
+                                    ICON_MOD, ICON_MIDI, ICON_LEVEL, ICON_ENV,   /* ((Skiff phase 9) ENV2: ENV's) */
+                                    [MS_LFOB] = ICON_LFO_WAVE, ICON_LFO_WAVE, ICON_LFO_WAVE};   /* ((mutable-seq) B..D) */
     return I[clamp(s, 0, MS_N - 1)];
 }
 static uint32_t mod_dst_icon(const track_t *t, int32_t d)
@@ -282,6 +283,8 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
     d = clamp(d, 0, MD_N - 1);
     if (d < MD_E1)
         return I[d];
+    if (d >= MD_LX)                                     /* ((mutable-seq) LFO B..D's RATE SHAPE SLOPE) */
+        return ICON_LFO_WAVE;
     if (d >= MD_G1)                                     /* ((mutable-seq) G1..G8: the generator's value's) */
         return t->p[P_GOWN] ? param_icon(track_desc(t, P_G0 + (uint32_t)(d - MD_G1)), t->p[P_G0 + (uint32_t)(d - MD_G1)])
                             : ICON_MOD;

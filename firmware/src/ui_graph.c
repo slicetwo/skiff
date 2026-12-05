@@ -1202,9 +1202,10 @@ static void graph_mod(const track_t *t, uint16_t c)
                    sel ? T_INK : !v || mod_dead(t, q) ? T_DIM : c, sel ? T_THEME : T_SURF);
     }
     cv_rect(8, 64, 224, 1, T_LINE);
-    for (k = 0; k < NMSLOT; k++) {
-        const int16_t *p = &t->p[P_M1SRC + 3u * k];
-        int32_t y = 67 + 18 * (int32_t)k, on = p[0] && p[1] && p[2], sel = MOD_SLOT0 + k == mod_ui_route, n;
+    for (q = mod_ui_route >= MOD_SLOT0 + 4u ? 4u : 0u, k = q; k < q + 4u; k++) {   /* ((mutable-seq) 8 slots: the
+                                                         * four the route is among, 1..4 or 5..8) */
+        const int16_t p[3] = {t->p[MSL(k, 0)], t->p[MSL(k, 1)], t->p[MSL(k, 2)]};
+        int32_t y = 67 + 18 * (int32_t)(k - q), on = p[0] && p[1] && p[2], sel = MOD_SLOT0 + k == mod_ui_route, n;
         uint16_t bg = sel ? T_THEME : T_SURF, col = sel ? T_INK : on ? c : T_DIM, ar = sel ? T_INK : on ? T_TEXT : T_DIM;
         if (sel)
             cv_rrect(6, y, 228, 17, 4, T_THEME, T_SURF);
@@ -1215,11 +1216,74 @@ static void graph_mod(const track_t *t, uint16_t c)
         cv_line(91, y + 4, 95, y + 8, ar);
         cv_line(91, y + 12, 95, y + 8, ar);
         cv_text_on(102, y + 13 - AF_S.asc, &AF_S, mod_dst_name(t, p[1]), col, bg);
-        param_format(&TP[P_M1AMT], p[2], b, &unit);
+        param_format(&TP[MSL(k, 2)], p[2], b, &unit);
         n = (int32_t)str_len(b);
         b[n] = ' ';
         str_cpy(b + n + 1, unit, sizeof b - (uint32_t)n - 1u);
         cv_text_on(204 - text_w(&AF_S, b), y + 13 - AF_S.asc, &AF_S, b, col, bg);
+    }
+}
+
+/* (mutable-seq) LFO B..D (lfox.c): LFO j's shape as set, one cycle across x0 .. x0 + w (RANDOM: four, on example
+ * values), middle cy, a its half height; SMOOTH's lowpass run twice round (its second pass drawn: settled); the dot
+ * where it is now, at its value */
+static void lfox_draw(const track_t *t, uint32_t j, int32_t x0, int32_t w, int32_t cy, int32_t a, uint16_t c)
+{
+    static const int16_t RT[5] = {-22000, 16000, -4000, 27000, -22000};
+    const int16_t *p = &t->p[P_LX(j, 0)];
+    const lfox_t *l = &lfox[(uint32_t)(t - trk) % NTRK][j];
+    uint32_t mode = (uint32_t)p[LXF_MODE] % 3u, cyc = mode == LXM_RANDOM ? 4u : 1u, k, pass = mode == LXM_SHOT ? 1u : 2u;
+    int32_t sm = p[LXF_SMOOTH], lp = mode == LXM_SHOT ? -32767 : 0, py = cy, x, al = lfox_alpha_n((uint32_t)w / cyc, sm), v;
+    cv_rect(x0, cy, w, 1, T_RAISE);
+    for (k = 0; k < pass; k++)
+        for (x = 0; x < w; x++) {
+            uint32_t pos = (uint32_t)x * cyc, seg = pos / (uint32_t)w;
+            uint32_t ph = (pos % (uint32_t)w) * (0xFFFFFFFFu / (uint32_t)w);   /* (no 64-bit divide on the unit) */
+            int32_t y;
+            v = lfox_raw(mode, ph, p[LXF_SHAPE], p[LXF_SLOPE], RT[seg], RT[seg + 1u]);
+            if (sm < 64)
+                v = lp = lp + (((v - lp) * al) >> 15);
+            else if (sm > 64)
+                v = lfox_fold(v, sm - 64);
+            y = cy - v * a / 32768;
+            if (k + 1u == pass && x)
+                cv_line_t(x0 + x - 1, py, x0 + x, y, c, 2);
+            py = y;
+        }
+    v = mode == LXM_SHOT ? 2 * l->out - 32767 : l->out;
+    x = (int32_t)(((uint64_t)l->ph * (uint32_t)w) >> 32) / (int32_t)cyc + (mode == LXM_RANDOM ? w * 3 / 4 : 0);
+    if (mode != LXM_SHOT || l->run)
+        cv_rect(x0 + clamp(x, 1, w - 2) - 2, cy - v * a / 32768 - 2, 5, 5, T_ACCENT);
+}
+/* LFO B, C, D: the page's LFO large, its MODE (and SYNC) over it; LFO MODES, SYNCS: the three side by side, each with
+ * its own value under it */
+static void graph_lfox(const track_t *t, const page_t *pg, uint16_t c)
+{
+    char b[24];
+    uint32_t j;
+    if (pg->id[0] >= P_XBRATE && (pg->id[0] - P_XBRATE) % 6u == LXF_RATE) {
+        const int16_t *p;
+        j = (pg->id[0] - P_XBRATE) / 6u;
+        p = &t->p[P_LX(j, 0)];
+        str_cpy(b, N_LXMODE[(uint32_t)p[LXF_MODE] % 3u], sizeof b);
+        if (p[LXF_SYNC]) {
+            str_cpy(b + str_len(b), "  SYNC ", sizeof b - str_len(b));
+            str_cpy(b + str_len(b), N_LSYNC[(uint32_t)p[LXF_SYNC] % NELEM(N_LSYNC)], sizeof b - str_len(b));
+        }
+        cv_text(PANEL_X0 + 2, 6, &AF_S, b, T_MID);
+        lfox_draw(t, j, PANEL_X0, PANEL_W, graph_ht / 2 + 6, 34 * graph_ht / 100, c);
+        return;
+    }
+    for (j = 0; j < 3u; j++) {
+        int32_t x0 = PANEL_X0 + (int32_t)j * 77, w = 66;
+        uint32_t f = pg->id[0] == P_XBSYNC ? LXF_SYNC : LXF_MODE;
+        int32_t v = t->p[P_LX(j, f)];
+        const char *n = f == LXF_SYNC ? N_LSYNC[(uint32_t)v % NELEM(N_LSYNC)] : N_LXMODE[(uint32_t)v % 3u];
+        b[0] = (char)('B' + j);
+        b[1] = 0;
+        cv_text(x0 + w / 2 - text_w(&AF_S, b) / 2, 4, &AF_S, b, T_TEXT);
+        lfox_draw(t, j, x0, w, graph_ht / 2, 26 * graph_ht / 100, c);
+        cv_text(x0 + w / 2 - text_w(&AF_S, n) / 2, graph_ht - 4 - AF_S.asc, &AF_S, n, T_MID);
     }
 }
 
@@ -1813,6 +1877,11 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_ADSR)                        /* (Skiff) the point (curve) of the knob
                                                       * just turned */
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
+    if (pg->graph == GR_LFOX)                        /* ((mutable-seq) LFO B..D as they run: their dots) */
+        for (i = 0; i < 3u; i++) {
+            const lfox_t *l = &lfox[(uint32_t)(t - trk) % NTRK][i];
+            h = (h ^ (l->ph >> 25) ^ (uint32_t)(l->out >> 9) << 8 ^ (uint32_t)l->run << 16) * 16777619u;
+        }
     if (pg->graph == GR_LFO)                         /* (Skiff) the LFO as it runs: a px of its 2 s (lfo_view_at) */
         h ^= (t->lfo_t / (LFO_WIN / 216u) + 1u) * 2654435761u;
     if (pg->scope == SC_GLOBAL || pg->graph == GR_FXDLY || pg->graph == GR_FXREV)   /* (Skiff U5) GLO's buses and GLOBAL
@@ -2955,6 +3024,12 @@ static void draw_graph(void)
             break;
         case GR_MARBLES:
             graph_marbles(t, c);
+            break;
+        case GR_LFOX:                                /* ((mutable-seq) as LFO's) */
+            cv_oy = GOY;
+            graph_ht = 100 + 2 * pad;
+            graph_lfox(t, pg, c);
+            graph_ht = 100;
             break;
         case GR_DRIVE:                               /* (Skiff phase 9; U5, V1: ui_pgraph.c, from the panel's top) */
             cv_oy = 0;

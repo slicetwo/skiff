@@ -48,6 +48,12 @@
  * DIGITAL's conversion are built with FELUCCA_LEGACY alone (the converter, web/conv). Such a record keeps its bytes and
  * shows OLD FORMAT (up_old).
  *
+ * (mutable-seq) Version 7 (UP_VER_MAP), what SAVE > USER and UP_PUT write now: the sound alone (core.h sound_kept: not
+ * the arp, the scale, the pattern, the generators, level, pan ..). sid[0 .. UP_MAPB - 1] a bitmap of the stored ids it
+ * holds (bit s of byte s / 8), then their values in that order (value + 64): np of them. Ids it lacks load at their
+ * defaults. A version 6 record still loads, but not its values in the ids reclaimed for LFO B..D and slot 5 (they were
+ * DIGITAL's): their defaults. Firmware before shows a version 7 record as empty.
+ *
  * With -DUP_HOST (host test) only the part above #ifndef UP_HOST is built;
  * it needs nothing but core.h. */
 #define UP_PER_BANK 16u
@@ -57,6 +63,8 @@
 #define UP_VER_GRID 5u                           /* 2 with a drum grid as the pattern (see the top) */
 #define UP_VER_SID 6u                            /* ((2.0) by stored id, no pattern: see the top) */
 #define UP_SIDS (UP_PMAX * 2u + 32u)             /* (.. its room: the parameters' and the pattern's bytes) */
+#define UP_VER_MAP 7u                            /* ((mutable-seq) the sound's ids alone, a bitmap: see the top) */
+#define UP_MAPB 24u                              /* (its bitmap's bytes: 192 stored ids) */
 #define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
 typedef struct {
     uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored ((2.0) v6: the ids) */
@@ -76,7 +84,7 @@ typedef struct {
     up_rec_t r[UP_PER_BANK];
 } up_bank_t;
 _Static_assert(sizeof(up_rec_t) == 192, "user preset record layout");
-_Static_assert(SID_COUNT <= UP_SIDS, "user preset record: the SIDs");
+_Static_assert(SID_COUNT <= UP_MAPB * 8u, "user preset record v7: the SIDs' bitmap");
 /* (Skiff) packed[132..143] held the pattern's NUDGE (see the top); (phase 5) a user preset holds no pattern and nothing
  * reads one, so (1.3) the parameters may pass 132 into it: firmware before maps them by count, as any np. (2.1) Past
  * UP_PMAX * 2 (P_COUNT 146) only version 6 holds them all: SAVE and UP_PUT write nothing else */
@@ -86,9 +94,18 @@ static up_rec_t *up_rec(uint32_t k) { return &up_bank[k / UP_PER_BANK].r[k % UP_
 
 static int up_valid(const up_rec_t *r)
 {
-    if (!(r->used == UP_USED && r->ver >= (FELUCCA_LEGACY ? 1u : 4u) && r->ver <= UP_VER_SID && r->engine < NENGINES &&
+    if (!(r->used == UP_USED && r->ver >= (FELUCCA_LEGACY ? 1u : 4u) && r->engine < NENGINES &&
           (FELUCCA_LEGACY || FELUCCA_FM4 || r->engine != ENGI_DIGITAL) && r->np >= 8u &&
-          r->np <= (r->ver >= UP_VER_SID ? UP_SIDS : r->ver >= 4u ? UP_PMAX * 2u : UP_PMAX) && r->name[0])) return 0;
+          r->np <= (r->ver >= UP_VER_MAP ? UP_SIDS - UP_MAPB : r->ver >= UP_VER_SID ? UP_SIDS : r->ver >= 4u ? UP_PMAX * 2u
+                                                                                                          : UP_PMAX) &&
+          r->ver <= UP_VER_MAP && r->name[0])) return 0;
+    if (r->ver >= UP_VER_MAP) {                          /* ((mutable-seq) as many values as the bitmap has ids) */
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < UP_MAPB * 8u; i++) n += (r->sid[i >> 3] >> (i & 7u)) & 1u;
+        if (n != r->np) return 0;
+        for (uint32_t i = 0; i < r->np; i++) if (r->sid[UP_MAPB + i] > 191u) return 0;
+        return 1;
+    }
     if (r->ver >= 4u) for (uint32_t i = 0; i < r->np; i++) if (r->sid[i] > 191u) return 0;
     return 1;
 }
@@ -109,15 +126,38 @@ static void up_set_value(up_rec_t *r, uint32_t k, int16_t v)
 {
     if (r->ver >= 4u) r->sid[k] = (uint8_t)(v + 64); else r->p[k] = v;
 }
-/* (2.0) r as a version 6 record of the sound v (today's P_* order, each value inside its range): no pattern */
+/* (mutable-seq) r as a version 7 record of the sound v (today's P_* order, each value inside its range): the sound's ids
+ * alone (core.h sound_kept), no pattern */
 static void up_set_sound(up_rec_t *r, const int16_t *v)
 {
-    uint32_t s;
-    r->ver = UP_VER_SID;
-    r->np = (uint8_t)SID_COUNT;
+    uint32_t s, n = 0;
+    r->ver = UP_VER_MAP;
     memset(r->sid, 0, sizeof r->sid);
     for (s = 0; s < SID_COUNT; s++)
-        r->sid[s] = (uint8_t)(v[sid_p(s)] + 64);
+        if (!sound_kept(sid_p(s))) {
+            r->sid[s >> 3] |= (uint8_t)(1u << (s & 7u));
+            r->sid[UP_MAPB + n++] = (uint8_t)(v[sid_p(s)] + 64);
+        }
+    r->np = (uint8_t)n;
+}
+_Static_assert(UP_MAPB * 8u >= SID_COUNT, "v7: the bitmap");
+static int16_t up_param(const up_rec_t *r, uint32_t id)   /* (the stored value of parameter id; -999: none there) */
+{
+    uint32_t s = p_sid(id), i, n = 0;
+    if (r->ver < UP_VER_MAP)
+        return r->ver >= UP_VER_SID ? (s < r->np ? up_value(r, s) : -999) : -999;
+    if (s >= UP_MAPB * 8u || !((r->sid[s >> 3] >> (s & 7u)) & 1u))
+        return -999;
+    for (i = 0; i < s; i++)
+        n += (r->sid[i >> 3] >> (i & 7u)) & 1u;
+    return (int16_t)((int32_t)r->sid[UP_MAPB + n] - 64);
+}
+static uint32_t up_nsound(void)                  /* (the values a version 7 record holds today) */
+{
+    uint32_t s, n = 0;
+    for (s = 0; s < SID_COUNT; s++)
+        n += !sound_kept(sid_p(s));
+    return n;
 }
 #if FELUCCA_LEGACY
 /* Legacy PHYS drums map through decoded parameters, not their disk representation. */
@@ -163,12 +203,24 @@ static void up_params(const up_rec_t *r, int16_t *out, const int16_t *def)
 {
     int16_t values[UP_SIDS];                     /* (a record by count's np: up_valid keeps it below) */
     uint32_t i;
+    if (r->ver >= UP_VER_MAP) {                          /* ((mutable-seq) by the bitmap) */
+        uint32_t n = 0;
+        for (i = 0; i < P_COUNT; i++)
+            out[i] = def[i];
+        for (i = 0; i < UP_MAPB * 8u && n < r->np; i++)
+            if ((r->sid[i >> 3] >> (i & 7u)) & 1u) {
+                if (sid_p(i) < P_COUNT)
+                    out[sid_p(i)] = (int16_t)((int32_t)r->sid[UP_MAPB + n] - 64);
+                n++;
+            }
+        return;
+    }
     if (r->ver >= UP_VER_SID) {
         for (i = 0; i < P_COUNT; i++)
             out[i] = def[i];
         for (i = 0; i < r->np; i++)
-            if (sid_p(i) < P_COUNT)
-                out[sid_p(i)] = up_value(r, i);
+            if (sid_p(i) < P_COUNT && !P_RECLAIMED(sid_p(i)))
+                out[sid_p(i)] = up_value(r, i);   /* ((mutable-seq) not the reclaimed ids: DIGITAL's, before) */
         return;
     }
     for (i = 0; i < r->np && i < NELEM(values); i++) values[i] = up_value(r, i);
@@ -257,6 +309,13 @@ static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and clamped for
 #if FELUCCA_LEGACY
     if (r->ver == 1u && ENGINES[r->engine] == &ENG_PHYS)   /* (before 1.0: MODEL 2 was DUST) */
         phys_legacy(&v[P_E0]);
+#endif
+#if FELUCCA_LEGACY
+    if (r->ver < UP_VER_SID && r->engine != ENGI_DIGITAL)   /* ((mutable-seq) by count, not DIGITAL's (its load converts
+                                                         * them): no LFO B..D or slot 5 there, their defaults */
+        for (i = 0; i < P_COUNT; i++)
+            if (P_RECLAIMED(i))
+                v[i] = def[i];
 #endif
     for (i = 0; i < P_COUNT; i++)
         v[i] = (int16_t)param_fit(param_desc_of(r->engine, i), v[i]);   /* (a retired KIT: the kit it plays) */

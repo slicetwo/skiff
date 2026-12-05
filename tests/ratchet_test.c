@@ -239,7 +239,7 @@ static int presets(void)
 {
     int bad = 0;
     up_rec_t r;
-    uint8_t a[400];
+    uint8_t a[512];
     uint32_t slot, i, k, n;
     track_t *t;
     ui_power_on();
@@ -263,7 +263,7 @@ static int presets(void)
     n = k;
     memset(&r, 0, sizeof r);
     bad += check("UP_PUT takes a pattern's ratchets (the editor's format; (2.1) the pattern passed over)",
-                 !up_parse(a, n, &r, &slot) && r.ver == UP_VER_SID && !up_pat(&r));
+                 !up_parse(a, n, &r, &slot) && r.ver == UP_VER_MAP && !up_pat(&r));
     up_store(4, "SOUND");
     bad += check("  (Skiff) SAVE > USER stores the sound only: no pattern, no grid", up_used(4) && !up_grid(up_rec(4)) &&
                  !up_pat(up_rec(4)));          /* ((2.5) v6, by stored id: since P_COUNT 148 its ids reach the old

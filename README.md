@@ -575,6 +575,22 @@ buttons pressed into a locked loop: that section loops exactly, whatever DEJA VU
 **G1..G8**: the generator's values (MARBLES' SPREAD .. T BIAS, GRIDS' MAP X .. HAT, EUCLID's lanes' HITS) at each
 step, from any source (LFO, ENV, MODW, S&H, ..).
 
+### LFO B, C, D and the 8-slot matrix (mutable-seq)
+
+Each track has three more LFOs after Mutable Instruments' Tides (its ideas; none of its code), on LFO › **LFO B**,
+**LFO C**, **LFO D**: RATE, SHAPE (exponential › linear › sine › logarithmic › steps), SLOPE (ramp down › triangle ›
+ramp up: where the rise ends) and SMOOTH (below the middle a lowpass that rounds it alike at any rate; above it a
+wavefolder). **LFO MODES**: CYCLE (free, bipolar), SHOT (one cycle from each note, 0..+1 and resting at its end: an
+attack-decay envelope) or RANDOM (a new value each cycle, glided to along SHAPE's curve; SHAPE at its top: sample and
+hold). **LFO SYNCS**: as LFO 2's SYNC, a note value of the tempo (RATE then does nothing). Each LFO has its own random
+generator. They are the matrix's sources **LFO B**, **LFO C**, **LFO D**, and their RATE, SHAPE and SLOPE are its
+destinations (**B RATE** .. **D SLOPE**): an LFO can sweep another, or itself.
+
+The MOD page has 8 slots (routes 8..15; the graph shows the four the picked route is among). A user preset is the
+sound alone (record version 7): the engine and its values, the envelopes, the LFOs, the matrix, the FX sends and
+SLICER; not the arp, the scale, the pattern, the generators, LEVEL, PAN or MUTE, which stay the track's when one
+loads. Presets of ms4 and before still load (their DIGITAL-era ids at defaults); projects too.
+
 ### USB HOST (mutable-seq)
 
 MENU › MIDI › **USB HOST** ON makes the USB-C port the host of a USB-MIDI device, typically a second FM-1 on a

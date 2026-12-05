@@ -452,9 +452,9 @@ static int stored(void)
     ok &= sid_get(q, b, sizeof b) != 0;
     for (i = P_GEN; i <= P_G23; i++)
         ok &= q[i] == p[i];
-    ok &= SID_COUNT <= UP_SIDS;
-    bad += check("gen: stored: GENERATE RESET and the block by SID 148..174, back as they were; a user preset holds "
-                 "every SID", ok);
+    ok &= SID_COUNT <= UP_MAPB * 8u && !sound_kept(P_SLCR) && sound_kept(P_GEN) && sound_kept(P_G23) && sound_kept(P_AMODE);
+    bad += check("gen: stored: GENERATE RESET and the block by SID 148..174, back as they were; a user preset's bitmap "
+                 "reaches every SID, holds SLICER, not the generators or the arp", ok);
     return bad;
 }
 

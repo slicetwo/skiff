@@ -1056,10 +1056,10 @@ static void draw_columns(void)
                                                           * AMOUNT alone turns) */
         static const uint8_t FDST[MOD_SLOT0] = {MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PITCH, MD_CUT, MD_SHP};
         const track_t *t = TSEL;
-        uint32_t r = mod_ui_route, fx = r < MOD_SLOT0, id = fx ? MOD_FIXED[r] : P_M1SRC + 3u * (r - MOD_SLOT0) + 2u;
-        int32_t s = fx ? (r < 4u ? MS_LFO : MS_ENV) : t->p[id - 2u], d = fx ? FDST[r] : t->p[id - 1u], a = t->p[id];
+        uint32_t r = mod_ui_route, fx = r < MOD_SLOT0, k = (r - MOD_SLOT0) % NMSLOT, id = fx ? MOD_FIXED[r] : MSL(k, 2);
+        int32_t s = fx ? (r < 4u ? MS_LFO : MS_ENV) : t->p[MSL(k, 0)], d = fx ? FDST[r] : t->p[MSL(k, 1)], a = t->p[id];
         fmt_int(val, (int32_t)r + 1);
-        draw_column(0, "ROUTE", val, "/11", VR_LIVE, (int32_t)r * 1000 / (MOD_ROUTES - 1u), mod_src_icon(MS_OFF));   /* (the
+        draw_column(0, "ROUTE", val, NMSLOT == 8u ? "/15" : "/11", VR_LIVE, (int32_t)r * 1000 / (MOD_ROUTES - 1u), mod_src_icon(MS_OFF));   /* (the
                                                                                                     * mod icon) */
         card_span_by(span_names, N_MSRC, 0, MS_N - 1);
         draw_column(1, "SOURCE", N_MSRC[clamp(s, 0, MS_N - 1)], "", s && !fx ? VR_LIVE : VR_DIM, -1, mod_src_icon(s));

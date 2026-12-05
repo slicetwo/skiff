@@ -357,7 +357,7 @@ static void proj_trk_from(proj_trk_t *d, const int16_t *p, uint32_t np, uint8_t 
     int16_t def[P_E0];
     uint32_t k;
     for (k = 0; k < P_E0; k++)
-        def[k] = TP[k].def;
+        def[k] = param_desc_of(engine, k)->def;         /* ((mutable-seq) DIGITAL's: its op ENV's, as TP's were) */
     params_by_count(d->p, p, np, def);
     d->engine = engine;                         /* (indices 0..7 of formats 1 and 2 as they were) */
     d->preset = preset;
@@ -403,6 +403,15 @@ static void proj_drums_to_part(project_t *q)
 }
 #endif
 
+/* (mutable-seq) a track's sound from a record of before the reclaimed ids (fewer than SID_NEW stored ids): what it held
+ * there (DIGITAL's op envelopes; P_ED_FX, never used) is no LFO B..D or slot 5: their defaults */
+static void sid_reclaim(int16_t *p, uint32_t engine)
+{
+    uint32_t i;
+    for (i = 0; i < P_E0; i++)
+        if (P_RECLAIMED(i))
+            p[i] = param_desc_of(engine, i)->def;
+}
 /* (Skiff phase 6) tracks from .. NTRK - 1 as at power-on, for a format holding fewer: the engine's defaults, its
  * power-on sound (PROJ_DEF_SOUND: project_restore_runtime loads it), no steps, the init patch, no list */
 static void proj_power_on_trk(project_t *q, uint32_t i)
@@ -467,6 +476,7 @@ static void proj_fm4(project_t *q)
         pr = fm4_convert(d->p, v);
         fm6_pack(v, q->fm6[k]);
         d->engine = ENGI_FM6;
+        sid_reclaim(d->p, ENGI_FM6);                    /* ((mutable-seq) its op values read: LFO B..D's now) */
         if (d->preset < PROJ_DEF_KEEP)
             d->preset = (uint8_t)pr;
         hit |= 1u << k;
@@ -1081,6 +1091,8 @@ static int proj_unpack4(project_t *q, const uint8_t *b)
         for (e = 0; e < P_COUNT; e++)
             q->t[t].p[e] = param_desc_of(q->t[t].engine, e)->def;
         if (!(n = sid_get(q->t[t].p, b + pos, end - pos))) return 0;
+        if (b[pos] < SID_NEW && q->t[t].engine != ENGI_DIGITAL)   /* ((mutable-seq) DIGITAL: proj_fm4 reads them first) */
+            sid_reclaim(q->t[t].p, q->t[t].engine);
         pos += n;
 #if FELUCCA_LEGACY
         for (e = 0; e < NSTEP; e++)

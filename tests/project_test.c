@@ -227,11 +227,11 @@ int main(void)
                  P_SLCR == P_DETUNE + 1 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD && P_VOIC + 1 == P_LN0 &&
                  P_LN7 + 1 == P_DIR && P_DIR + 1 == P_DKSRC && P_DKREL + 1 == P_DTYPE && P_LDECAY7 + 1 == P_LSYNC &&
                  P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_GEN &&
-                 P_GOWN + 1 == P_G0 && P_G23 + 1 == P_E0 &&
-                 P_E0 == 167 &&                /* ((1.3) LFO SYNC .. ENV SYNC: P_COUNT past 127; (2.0, #36) the lane pans;
+                 P_GOWN + 1 == P_G0 && P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_E0 &&
+                 P_E0 == 176 &&                /* ((1.3) LFO SYNC .. ENV SYNC: P_COUNT past 127; (2.0, #36) the lane pans;
                                                * (2.1) the chord follow; (2.5) STRUM, DIR; (mutable-seq) GENERATE RESET,
                                                * the block's owner, its 24 values) */
-                 P_COUNT == PROJ_NP_V3 + 118u && PROJ_NP == 103u && PROJ_NX == 32u && PROJ_NX == PROJ_PX_MAX &&
+                 P_COUNT == PROJ_NP_V3 + 127u && PROJ_NP == 103u && PROJ_NX == 32u && PROJ_NX == PROJ_PX_MAX &&
                  PROJ_NP_V3 == PROJ_NP_V2 + 4u);
     bad += check("SKF1 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
                  sizeof(project_store_t) == 3840u && 0xC8u + 4u * sizeof(project_store_t) <= 0x3D50u);
@@ -751,6 +751,9 @@ int main(void)
         memcpy(p, a.t[1].p, sizeof p);
         fm4_convert(p, v);
         fm6_pack(v, pk);
+        for (i = P_XBRATE; i <= P_M5DST; i++)           /* ((mutable-seq) its op values read, the ids LFO B..D's: */
+            p[i] = TP[i].def;                           /* their defaults, project.c sid_reclaim) */
+        p[P_M5AMT] = TP[P_M5AMT].def;
         a.motion.count = 5;
         a.motion.event[0] = (motion_event_t){.place = 1u << 6 | 3u, .id = P_E4, .value = 20};          /* track 2: INDEX */
         a.motion.event[1] = (motion_event_t){.place = 1u << 6 | 4u, .id = P_FM1_LEVEL, .value = 50};   /* track 2: OP LEVEL */
@@ -782,9 +785,12 @@ int main(void)
         memcpy(&buf, &w4, sizeof w4);
         memcpy(p, a.t[1].p, sizeof p);                  /* (FUN4 had no OP ENV values: they load as defaults) */
         for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
-            p[i] = TP[i].def;
+            p[i] = param_desc_of(ENGI_DIGITAL, i)->def;   /* ((mutable-seq) DIGITAL's, not LFO B..D's) */
         fm4_convert(p, v);
         fm6_pack(v, pk);
+        for (i = P_XBRATE; i <= P_M5DST; i++)
+            p[i] = TP[i].def;
+        p[P_M5AMT] = TP[P_M5AMT].def;
         ok = proj_import(&c, &buf, (int)sizeof w4) && FM4_OK(c);
         bad += check("FUN4 with a DIGITAL track (no OP ENV then: their defaults): FM6, converted", ok);
         memset(&w1, 0, sizeof w1);
@@ -1029,7 +1035,9 @@ int main(void)
         ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(c.t[0].p, a.t[0].p, sizeof a.t[0].p) &&
              !memcmp(c.t[2].p, a.t[2].p, sizeof a.t[2].p) && c.t[2].engine == a.t[2].engine;
         for (i = 0; i < P_COUNT; i++)
-            ok &= c.t[1].p[i] == (i < 100u ? a.t[1].p[i] : param_desc_of(a.t[1].engine, i)->def);
+            ok &= c.t[1].p[i] == (i < 100u && !(i >= P_XBRATE && i <= P_M5DST) && i != P_M5AMT ? a.t[1].p[i]
+                                                     : param_desc_of(a.t[1].engine, i)->def);   /* ((mutable-seq) the
+                                                     * reclaimed ids of a record of before: defaults) */
         for (i = 0; i < G_COUNT; i++)
             ok &= c.g[i] == (i < 20u ? a.g[i] : i == G_DMODE ? DM_MONO : GP[i].def);
         bad += check("  an older record (20 globals, 100 parameters on T2): the rest at their defaults (the delay MONO)", ok);

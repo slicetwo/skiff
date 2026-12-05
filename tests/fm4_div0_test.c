@@ -278,6 +278,9 @@ int main(void)
             memcpy(ref, full[t], sizeof ref);
             pr = fm4_convert_ref(ref, v);
             fm6_pack(v, pk);
+            for (i = 0; i < P_E0; i++)                 /* ((mutable-seq) its op values read: the ids LFO B..D's, at */
+                if (P_RECLAIMED(i))                    /* their defaults (project.c sid_reclaim) */
+                    ref[i] = TP[i].def;
             ok = q.t[t].engine == ENGI_FM6 && q.t[t].preset == pr && pr == FM4_TO_FM6[(k + t + 4u) % FM4_NPRESETS] &&
                  !memcmp(q.fm6[t], pk, FM6_PACKED) && !memcmp(q.t[t].p, ref, sizeof ref);
         }

@@ -68,10 +68,11 @@ int main(void)
                                       up_valid(&r) && !memcmp(r.name, "Bass One", 8) && !r.name[8]);
     ok = 1;
     for (i = 0; i < P_COUNT; i++)
-        ok &= up_value(&r, p_sid(i)) == (int16_t)(-40 + (int32_t)(i % 100u));
-    bad += check("UP_PUT values (negative v14 too)", ok);
-    bad += check("(2.1) a version 6 record, the pattern passed over",   /* (P_COUNT past UP_PMAX * 2: the pattern's */
-                 r.ver == UP_VER_SID && r.np == SID_COUNT && !up_pat(&r) && !r.sid[SID_COUNT]);   /* bytes were E6 E7) */
+        ok &= up_param(&r, i) == (sound_kept(i) ? -999 : (int16_t)(-40 + (int32_t)(i % 100u)));
+    bad += check("UP_PUT values (negative v14 too); (mutable-seq) the sound's alone", ok);
+    bad += check("(mutable-seq) a version 7 record: the bitmap, the sound's values, the pattern passed over",
+                 r.ver == UP_VER_MAP && r.np == up_nsound() && up_nsound() + UP_MAPB <= UP_SIDS && !up_pat(&r) &&
+                 !r.sid[UP_MAPB + r.np]);
     bad += check("UP_PUT short frame -> args", up_parse(a, n - 1u, &r, &slot) == 1);
     {
         up_rec_t keep = r;
@@ -93,7 +94,7 @@ int main(void)
                                                         r.engine == ENGI_DIGITAL && up_valid(&r));
     up_migrate(&r);
     bad += check("  a bank read keeps it engine 1 (its values DIGITAL's)", r.engine == ENGI_DIGITAL &&
-                                                                       up_value(&r, p_sid(P_E4)) == (int16_t)(P_E4 % 100u));
+                                                                       up_param(&r, P_E4) == (int16_t)(P_E4 % 100u));
 #else
     {   /* (2.0) no DIGITAL record: UP_PUT refuses one; a bank's (and versions 1..3) are OLD FORMAT, their bytes kept */
         up_rec_t keep = r;
@@ -102,6 +103,7 @@ int main(void)
         *up_rec(30) = r;
         up_rec(30)->ver = UP_VER;                           /* ((2.1) a record by count: UP_PUT's are version 6) */
         up_rec(30)->np = (uint8_t)(UP_PMAX * 2u);
+        memset(up_rec(30)->sid, 64, UP_PMAX * 2u);         /* ((mutable-seq) values, not a v7 bitmap's bytes) */
         up_rec(30)->engine = ENGI_DIGITAL;
         ok = !up_used(30) && up_old(30);
         up_rec(30)->engine = 2;
@@ -157,10 +159,11 @@ int main(void)
     up_bank[1].rsize = sizeof(up_rec_t);
     up_bank[1].nslot = UP_PER_BANK;
     *up_rec(17) = r;
-    up_rec(17)->ver = UP_VER_SID + 1u;
+    up_rec(17)->ver = UP_VER_MAP + 1u;
     bad += check("record with another version -> empty", !up_used(17));
     up_rec(17)->ver = UP_VER_GRID;
     up_rec(17)->np = (uint8_t)(UP_PMAX * 2u);               /* ((2.1) a record by count: at most UP_PMAX * 2) */
+    memset(up_rec(17)->sid, 64, UP_PMAX * 2u);             /* ((mutable-seq) values, not a v7 bitmap's bytes) */
     bad += check("a version 3 record (a drum grid) is used", up_used(17));
 
     /* a drum grid by UP_PUT: kind 1, then bit 7 of each step's hits (bit 0) and accents (bit 1) */
@@ -174,11 +177,11 @@ int main(void)
         g[m++] = 1;
         for (k = 0; k < 16u; k++)
             g[m++] = (uint8_t)(k == 2u ? 3u : k == 5u ? 2u : 0u);  /* step 3: BELL hit + accent; 6: an accent alone */
-        ok = up_parse(g, m, &got, &slot) == 0 && slot == 9u && got.ver == UP_VER_SID && up_valid(&got) &&
+        ok = up_parse(g, m, &got, &slot) == 0 && slot == 9u && got.ver == UP_VER_MAP && up_valid(&got) &&
              !up_grid(&got) && got.engine == ENGI_DRUM;
         bad += check("UP_PUT kind 1 (a grid): taken, (2.1) passed over", ok);
         g[m - 17u] = 0;                                     /* kind 0: the notes and flags as before */
-        ok = up_parse(g, m, &got, &slot) == 0 && got.ver == UP_VER_SID && up_valid(&got) && !up_pat(&got);
+        ok = up_parse(g, m, &got, &slot) == 0 && got.ver == UP_VER_MAP && up_valid(&got) && !up_pat(&got);
         bad += check("UP_PUT kind 0 (a note pattern): taken, passed over", ok);
         g[m - 17u] = 1;
         {
@@ -239,7 +242,7 @@ int main(void)
         }
         ok = up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_DRUM;
         for (k = 0; k < 8u; k++)
-            ok &= up_value(&got, p_sid(P_E0 + k)) == NEW[k];
+            ok &= up_param(&got, P_E0 + k) == NEW[k];
         bad += check("UP_PUT of PHYS DRUM -> DRUM engine", ok);
     }
 
@@ -286,7 +289,7 @@ int main(void)
         }
         ok = up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_DRUM;
         for (k = 0; k < 8u; k++)
-            ok &= up_value(&got, p_sid(P_E0 + k)) == KIT[k];
+            ok &= up_param(&got, P_E0 + k) == KIT[k];
         bad += check("UP_PUT of SAMPLE PERC -> DRUM kit", ok);
     }
 #endif
@@ -295,16 +298,16 @@ int main(void)
     for (i = 0; i < P_COUNT; i++)
         def[i] = (int16_t)(1000 + i);
     r.ver = UP_VER;                                         /* ((2.1) UP_PUT's records are version 6) */
-    r.np = P_COUNT - 2u;
-    for (i = 0; i < P_COUNT; i++)
+    r.np = (uint8_t)(UP_PMAX * 2u);                         /* ((mutable-seq) the most one holds) */
+    for (i = 0; i < r.np; i++)
         up_set_value(&r, i, (int16_t)(i % 100u));
     up_params(&r, v, def);
     ok = 1;
     for (i = 0; i < P_E0; i++)
-        ok &= v[i] == (i < P_E0 - 2u ? (int16_t)(i % 100u) : def[i]);
+        ok &= v[i] == (i < r.np - 8u && (FELUCCA_LEGACY || !P_RECLAIMED(i)) ? (int16_t)(i % 100u) : def[i]);
     for (i = 0; i < 8u; i++)
-        ok &= v[P_E0 + i] == (int16_t)((P_E0 - 2u + i) % 100u);
-    bad += check("np < P_COUNT: mapped by count", ok);
+        ok &= v[P_E0 + i] == (int16_t)((r.np - 8u + i) % 100u);
+    bad += check("np < P_COUNT: mapped by count ((mutable-seq) the reclaimed ids: defaults)", ok);
 #if FELUCCA_LEGACY                                          /* ((2.0) versions 1..3: the converter's) */
     /* a record saved before the SLICER (P_COUNT 53, P_E0 45): the four SLICER parameters (just
      * before P_E0) take their defaults, everything else keeps its id */
@@ -316,7 +319,7 @@ int main(void)
     ok = P_SLCR == 45 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD &&
          P_VOIC + 1 == P_LN0 && P_LN7 + 1 == P_DIR && P_DKREL + 1 == P_DTYPE && P_LDECAY7 + 1 == P_LSYNC &&
          P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_GEN &&
-         P_G23 + 1 == P_E0 && P_E0 == 167 && P_COUNT == 175;  /* ((Skiff) DIR, the ducking; phase 9: DRIVE, ENV 2, the
+         P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_E0 && P_E0 == 176 && P_COUNT == 184;  /* ((Skiff) DIR, the ducking; phase 9: DRIVE, ENV 2, the
                                                               * lanes; 1.3: LFO SYNC TRIG POL, SPREAD, INSERT, ENV SYNC;
                                                               * (2.0, #36) the lane pans; (2.1) the chord follow; (2.5)
                                                               * STRUM, DIR; (mutable-seq) the generators) */
@@ -362,7 +365,7 @@ int main(void)
                 ok &= up_valid(&o);
                 up_params(&o, v, def);
                 for (i = 0; i < np - 8u; i++)
-                    ok &= v[i] == (int16_t)(i % 100u - 30);
+                    ok &= v[i] == (FELUCCA_LEGACY || !P_RECLAIMED(i) ? (int16_t)(i % 100u - 30) : def[i]);
                 for (i = np - 8u; i < P_E0; i++)
                     ok &= v[i] == def[i];
                 for (i = 0; i < 8u; i++)
@@ -370,59 +373,76 @@ int main(void)
             }
         bad += check("v4 / v5 records of 91, 89 and 69 parameters: E0..E7 at P_E0, lane levels and chord keys defaults", ok);
     }
-    r.ver = UP_VER;
-    r.np = P_COUNT;
-    for (i = 0; i < P_COUNT; i++)
-        up_set_value(&r, i, (int16_t)i);
-    up_params(&r, v, def);
-    ok = 1;
-    for (i = 0; i < P_COUNT; i++)
-        ok &= v[i] == (int16_t)i;
-    bad += check("np == P_COUNT: as stored", ok);
-    {   /* (2.0, Tier B 7) version 6: the sound by stored id over the parameters' and the pattern's bytes, no pattern; a
-         * newer record's ids passed over, an older one's missing ones at their defaults */
+    {   /* (mutable-seq) version 7: the sound's ids alone (core.h sound_kept), a bitmap of them, their values; a newer
+         * record's ids past ours passed over, ids it lacks at their defaults. Version 6 (2.0 .. ms4): by stored id, all of
+         * them, still read, but not in the ids reclaimed for LFO B..D and slot 5 (DIGITAL's then) */
         static int16_t s[P_COUNT];
-        up_rec_t six;
+        up_rec_t sev, six;
         uint32_t k;
         for (i = 0; i < P_COUNT; i++)
             s[i] = (int16_t)((int32_t)(i * 7u % 192u) - 64);
-        memset(&six, 0, sizeof six);
-        six.used = UP_USED; six.engine = 2; memcpy(six.name, "SIX", 3);
-        up_set_sound(&six, s);
-        up_params(&six, v, def);
-        ok = six.ver == UP_VER_SID && six.np == SID_COUNT && up_valid(&six) && !up_pat(&six) && !up_grid(&six) &&
-             !memcmp(v, s, sizeof s) && UP_SIDS == 176u;
-        for (k = SID_COUNT; k < UP_SIDS; k++)
-            ok &= !six.sid[k];
-        bad += check("v6: by stored id, round trip, the rest 0", ok);
-        got = six;
-        got.np = (uint8_t)(SID_COUNT + (UP_SIDS - SID_COUNT < 5u ? UP_SIDS - SID_COUNT : 5u));   /* a newer firmware's: five
-                                                            * more ids ((mutable-seq) or the room the record has left) */
-        memset(got.sid + SID_COUNT, 64 + 9, got.np - SID_COUNT);
+        memset(&sev, 0, sizeof sev);
+        sev.used = UP_USED; sev.engine = 2; memcpy(sev.name, "SEVEN", 5);
+        up_set_sound(&sev, s);
+        up_params(&sev, v, def);
+        ok = sev.ver == UP_VER_MAP && sev.np == up_nsound() && up_valid(&sev) && !up_pat(&sev) && !up_grid(&sev);
+        for (i = 0; i < P_COUNT; i++)
+            ok &= v[i] == (sound_kept(i) ? def[i] : s[i]);
+        for (k = UP_MAPB + sev.np; k < UP_SIDS; k++)
+            ok &= !sev.sid[k];
+        ok &= !sound_kept(P_SLCR) && !sound_kept(P_XBRATE) && !sound_kept(P_M8AMT) && sound_kept(P_AMODE) &&
+              sound_kept(P_GEN) && sound_kept(P_LEVEL);
+        bad += check("v7: the sound by bitmap (SLICER, LFO B..D, slots 5..8; not the arp, generators, level), round "
+                     "trip, the rest 0", ok);
+        got = sev;                                          /* a newer firmware's: an id past ours */
+        got.sid[(UP_MAPB * 8u - 1u) >> 3] |= 0x80u;
+        got.sid[UP_MAPB + got.np] = 64 + 9;
+        got.np++;
         up_params(&got, v, def);
-        ok = up_valid(&got) && !memcmp(v, s, sizeof s);
-        got.np = 100;                                       /* an older one's: the first 100 */
+        ok = up_valid(&got);
+        for (i = 0; i < P_COUNT; i++)
+            ok &= v[i] == (sound_kept(i) ? def[i] : s[i]);
+        got = sev;                                          /* an older one's: an id it lacks */
+        got.sid[p_sid(P_XCRATE) >> 3] &= (uint8_t)~(1u << (p_sid(P_XCRATE) & 7u));
+        {   /* (its values without that one) */
+            uint32_t n = 0, m = 0;
+            uint8_t val[UP_SIDS];
+            for (k = 0; k < SID_COUNT; k++)
+                if ((sev.sid[k >> 3] >> (k & 7u)) & 1u) {
+                    if (k != p_sid(P_XCRATE))
+                        val[m++] = sev.sid[UP_MAPB + n];
+                    n++;
+                }
+            memset(got.sid + UP_MAPB, 0, UP_SIDS - UP_MAPB);
+            memcpy(got.sid + UP_MAPB, val, m);
+            got.np = (uint8_t)m;
+        }
         up_params(&got, v, def);
-        ok &= up_valid(&got) && !memcmp(v, s, 100u * sizeof v[0]) && v[100] == def[100] &&
-              v[P_COUNT - 1u] == def[P_COUNT - 1u];
-        bad += check("v6: a newer record's ids passed over, an older one's defaults", ok);
-        got = six; got.sid[3] = 192u;
+        ok &= up_valid(&got) && v[P_XCRATE] == def[P_XCRATE] && v[P_XCSHAPE] == s[P_XCSHAPE] && v[P_E7] == s[P_E7];
+        bad += check("v7: a newer record's ids passed over, an older one's defaults", ok);
+        got = sev; got.sid[UP_MAPB + 3u] = 192u;
         ok = !up_valid(&got);
-        got = six; got.np = (uint8_t)(UP_SIDS + 1u);
+        got = sev; got.np++;
         ok &= !up_valid(&got);
-        bad += check("v6 refused: a byte past 191, more ids than its room", ok);
-        got = six;                                          /* (ids into the old pattern's bytes; MODEL 4 where a */
-        got.np = (uint8_t)UP_SIDS;                          /* record by count has PHYS's E0: neither touched) */
-        for (k = SID_COUNT; k < UP_SIDS; k++)
-            got.sid[k] = (uint8_t)(64u + k % 50u);
-        got.sid[UP_SIDS - 8u] = 64u + 4u;
-        got.engine = ENGI_PHYS;
-        *up_rec(22) = got;
+        bad += check("v7 refused: a byte past 191, a count not the bitmap's", ok);
+        memset(&six, 0, sizeof six);                        /* version 6, as 2.0 .. ms4 wrote it: 175 ids by SID */
+        six.used = UP_USED; six.engine = 2; six.ver = UP_VER_SID; six.np = 175u; memcpy(six.name, "SIX", 3);
+        for (k = 0; k < 175u; k++)
+            six.sid[k] = (uint8_t)(s[sid_p(k) < P_COUNT ? sid_p(k) : 0] + 64);
+        up_params(&six, v, def);
+        ok = up_valid(&six) && !up_pat(&six);
+        for (k = 0; k < 175u; k++) {
+            uint32_t id = sid_p(k);
+            ok &= v[id] == (P_RECLAIMED(id) ? def[id] : s[id]);
+        }
+        ok &= v[P_M6SRC] == def[P_M6SRC] && v[P_M8AMT] == def[P_M8AMT];
+        bad += check("v6 of before: read, its reclaimed ids (DIGITAL's then) and slots 6..8 at their defaults", ok);
+        *up_rec(22) = sev;
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        bad += check("v6: a bank round trip leaves its bytes as they are",
-                     up_used(22) && !memcmp(up_rec(22), &got, sizeof got) && up_rec(22)->engine == ENGI_PHYS);
+        bad += check("v7: a bank round trip leaves its bytes as they are",
+                     up_used(22) && !memcmp(up_rec(22), &sev, sizeof sev));
     }
     printf("%s\n", bad ? "USER PRESET TEST FAILED" : "user preset test passed");
     return bad != 0;

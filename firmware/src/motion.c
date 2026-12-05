@@ -35,9 +35,15 @@ static int motion_param(uint32_t id)
 {
     /* Sound only: transport, routing, voice allocation and discrete engine
      * changes never become automation. FX sends and continuous mix are safe. */
+    if (id == P_M5AMT || (id >= P_M6SRC && id <= P_M8AMT))   /* ((mutable-seq) the matrix's slots 5..8: as 1..4, never) */
+        return 0;
+    if (id >= P_XBRATE && id <= P_M5DST)                /* ((mutable-seq) LFO B..D: RATE SHAPE SLOPE SMOOTH, not MODE SYNC
+                                                         * or slot 5; the converter's build: DIGITAL's op values, as
+                                                         * before (proj_fm4 drops a converted track's)) */
+        return FELUCCA_LEGACY || FELUCCA_FM4 || (id < P_M5SRC && (id - P_XBRATE) % 6u < LXF_MODE);
     return id < P_COUNT && (id <= P_REL || (id >= P_ED_FLT && id <= P_LD_AMP) ||
         (id >= P_DIST && id <= P_REV) || id == P_GLIDE || id == P_PAN ||
-        id == P_DETUNE || (id >= P_FM1_ATK && id <= P_FM4_LEVEL) || (id >= P_LN0 && id != P_DIR && id != P_DKSRC &&
+        id == P_DETUNE || (id >= P_LN0 && id != P_DIR && id != P_DKSRC &&
         (id < P_LSYNC || id > P_LPOL) && id != P_ESYNC && (id < P_FOLLOW || id > P_FNOTE) && (id < P_GEN || id > P_GOWN)) || id == P_SGATE);
     /* (not the chord keys; the DRUM lane levels, E0..E7; (Skiff) not DIR: the pattern's; ducking's DEPTH and RELEASE,
      * not the track it ducks under: routing; GATE, the note length: a step's own as a lock, SEQ > NOTES' LENGTH; (1.3)

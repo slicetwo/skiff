@@ -57,17 +57,21 @@ static uint32_t div_samples(uint32_t div);         /* (fx.c) */
 /* (2.2, #94) a whole number of the track's own steps when it divides into them (4BAR on a 1/16 track: 64 of its
  * steps, each div_samples rounded as the sequencer's): the cycle stays with the steps however long it plays; else its
  * own length (drifting a sample or so a cycle against them, as before) */
-static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (not inlined: its divides stay out of
-                                                                           * the audio ISR's loop over the tracks) */
+static __attribute__((noinline)) uint32_t lfo_sync_v(const track_t *t, uint32_t sync)   /* (not inlined: its divides
+                                                                           * stay out of the audio ISR's loop over the
+                                                                           * tracks; (mutable-seq) sync: an N_LSYNC
+                                                                           * value, LFO B..D's too) */
 {
-    uint32_t c = LSYNC_DIV[(uint32_t)t->p[P_LSYNC] % NELEM(LSYNC_DIV)], s = (uint32_t)t->p[P_SDIV] % 10u, cyc, q, r;
+    uint32_t c = LSYNC_DIV[sync % NELEM(LSYNC_DIV)], s = (uint32_t)t->p[P_SDIV] % 10u, cyc, q, r;
     cyc = DIV_48[c] % DIV_48[s] ? div_samples(c) : DIV_48[c] / DIV_48[s] * div_samples(s);
     cyc = cyc ? cyc : 1u;
     q = 0xFFFFFFFFu / cyc;
     r = 0xFFFFFFFFu % cyc;
     return q * CTL + (r * CTL + CTL) / cyc;
 }
+static uint32_t lfo_sync_inc(const track_t *t) { return lfo_sync_v(t, (uint32_t)t->p[P_LSYNC]); }
 static uint32_t lfo_inc(const track_t *t) { return t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127]; }
+#include "lfox.c"                                       /* (mutable-seq) LFO B, C, D */
 
 #if FELUCCA_CPU2
 /* (Skiff 1.3, as Felucca 1.6.1) the LFO's block in two: its phase on the track's own core, in track_render (at the
@@ -576,6 +580,7 @@ static void trk_sound_on(track_t *t, uint32_t note, uint32_t vel)
         any |= t->v[i].gate;
     if (!any)                                           /* fresh phrase: LFO retrigger and fade */
         lfo_restart(t);
+    lfox_note(t);                                       /* ((mutable-seq) ONE-SHOT LFO B..D: every note) */
     if (mode == V_POLY) {
         voice_t *v = voice_alloc(t, note);
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
@@ -907,6 +912,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #else
     track_lfo_tick(t);
 #endif
+    AUDIO_FAR(lfox_tick)(t);                            /* ((mutable-seq) LFO B..D: own state, own generator; XIP) */
     if (MOD(t).on && MOD(t).ldep < 32767)               /* ((1.3) the matrix's DEPTH, mod.c) */
         lfo = mulq15(lfo, MOD(t).ldep);
     lfo_pitch(lfo, p[P_LD_PIT], &lpit, &lfine);         /* ((Skiff 1.3.2) the vibrato: one for every voice) */

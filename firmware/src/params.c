@@ -45,6 +45,7 @@ static const char *const N_DTYPE[] = {"SOFT", "HARD", "FOLD", "CRUSH", "FUZZ"}; 
 static const char *const N_ORDER[] = {"NOTE", "PLAYED"};
 /* (Skiff 1.3, from Felucca 1.2 / 1.5; append-only, as every list a project stores) */
 static const char *const N_LSYNC[] = {"OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"};
+static const char *const N_LXMODE[] = {"CYCLE", "SHOT", "RANDOM"};   /* ((mutable-seq) LFO B..D: LXM_*) */
 static const char *const N_LTRIG[] = {"NOTE", "FREE"};
 static const char *const N_LPOL[] = {"BI", "UNI"};
 static const char *const N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR",
@@ -87,11 +88,14 @@ static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_O
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
 static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2",
-                                    "S&H", "SLEW"};   /* ((phase 9) ENV2; (1.3) S&H SLEW) */
+                                    "S&H", "SLEW", "LFO B", "LFO C", "LFO D"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
+                                                         * (mutable-seq) LFO B..D) */
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
                                      "DEPTH", "VEL", "TIME",   /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
-                                     "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"};   /* ((mutable-seq) the generator's
+                                     "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
+                                     "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE",
+                                     "D RATE", "D SHAPE", "D SLOPE"};   /* ((mutable-seq) the generator's
                                                          * block P_G0..P_G7 at each step (mod.c mod_gen): its names */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6",
@@ -115,7 +119,6 @@ static const param_desc_t TP[P_COUNT] = {
     [P_ED_FLT] = PD("CUTOFF", F_BIPCT, -64, 63, 0),
     [P_ED_PIT] = PD("PITCH", F_BIPCT, -64, 63, 0),
     [P_ED_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
-    [P_ED_FX] = PD("FX", F_BIPCT, -64, 63, 0),
     [P_LRATE] = PD("RATE", F_LFOHZ, 0, 127, 60),
     [P_LWAVE] = PE("WAVE", N_LWAVE, 0),
     [P_LPHASE] = PD("PHASE", F_INT, 0, 127, 0),
@@ -159,10 +162,10 @@ static const param_desc_t TP[P_COUNT] = {
 #define MSLOT(k) [P_M##k##SRC] = PE("SRC" #k, N_MSRC, 0), [P_M##k##DST] = PE("DEST" #k, N_MDST, 0), \
                  [P_M##k##AMT] = PD("AMT" #k, F_BIPCT, -64, 63, 0)
     MSLOT(1), MSLOT(2), MSLOT(3), MSLOT(4),
-#undef MSLOT
-/* the OP ENV / OP LEVEL values of DIGITAL (ids 61..80): with FELUCCA_FM4 its operator envelopes; without it
- * inert, on no page and in no editor layout, read only when a DIGITAL sound converts (fm4_convert.c). Their labels
- * stay: the editor's library files key parameters by label ("ATK#2" ..), so an old file's values still find them */
+
+#if FELUCCA_FM4
+/* the OP ENV / OP LEVEL values of DIGITAL (a build with it, the tests' alone: (mutable-seq) its ids are LFO B..D's and
+ * slot 5's in every other) */
 #define FMOP(k) [P_FM##k##_ATK] = PD("ATK", F_TIME, 0, 127, 0), \
                 [P_FM##k##_DEC] = PD("DEC", F_TIME, 0, 127, 0), \
                 [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
@@ -170,6 +173,19 @@ static const param_desc_t TP[P_COUNT] = {
                 [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
 #undef FMOP
+    [P_ED_FX] = PD("FX", F_BIPCT, -64, 63, 0),
+#else
+/* (mutable-seq) LFO B, C, D (lfox.c) in DIGITAL's reclaimed ids: RATE as LFO's, SHAPE (exponential .. linear .. sine
+ * .. logarithmic .. steps), SLOPE (ramp down .. triangle .. ramp up), SMOOTH (rounded .. as drawn .. folded), MODE,
+ * SYNC as LFO 2's */
+#define LFOX(k) [P_X##k##RATE] = PD(#k " RATE", F_INT, 0, 127, 40), [P_X##k##SHAPE] = PD(#k " SHAPE", F_INT, 0, 127, 64), \
+                [P_X##k##SLOPE] = PD(#k " SLOPE", F_INT, 0, 127, 64), [P_X##k##SMOOTH] = PD(#k " SMOOTH", F_INT, 0, 127, 64), \
+                [P_X##k##MODE] = PE(#k " MODE", N_LXMODE, 0), [P_X##k##SYNC] = PE(#k " SYNC", N_LSYNC, 0)
+    LFOX(B), LFOX(C), LFOX(D),
+#undef LFOX
+    MSLOT(5), MSLOT(6), MSLOT(7), MSLOT(8),               /* ((mutable-seq) slots 5..8) */
+#endif
+#undef MSLOT
     [P_CHRD] = PE("CHORD", N_CHRD, 0),
     [P_VOIC] = PE("VOICING", N_VOIC, 0),
 /* the DRUM engine's lane levels (eng_drum.c, #97): 100 % = the kit as designed (the sound before 1.1) */
@@ -332,8 +348,20 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 
 /* the descriptor of parameter id for engine e without the engine's desc hook (the device display
  * only; range and default are the same): what the editor protocol, user presets and projects use */
+#if !FELUCCA_FM4
+/* (mutable-seq) DIGITAL's op ENV, OP LEVEL and FX in the ids LFO B..D and slot 5 reclaimed: what a DIGITAL sound of
+ * before holds there, as its conversion reads it (fm4_convert.c; the converter's build) */
+static const param_desc_t FMOP_OLD[5] = {PD("ATK", F_TIME, 0, 127, 0), PD("DEC", F_TIME, 0, 127, 0),
+                                         PD("SUS", F_PCT, 0, 127, 127), PD("REL", F_TIME, 0, 127, 0),
+                                         PD("LVL", F_PCT, 0, 127, 127)};
+static const param_desc_t EDFX_OLD = PD("FX", F_BIPCT, -64, 63, 0);
+#endif
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
+#if !FELUCCA_FM4
+    if (e == ENGI_DIGITAL && P_RECLAIMED(id))
+        return id == P_ED_FX ? &EDFX_OLD : &FMOP_OLD[(id - P_FM1_ATK) % 5u];
+#endif
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 
@@ -373,11 +401,7 @@ static int param_kept(uint32_t i)
 {
     if ((i == P_CHOR || i == P_DLY || i == P_REV) && ks_io && (*ks_io & 32u))
         return 1;
-    return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) ||
-           (i >= P_SLCR && i <= P_SLDEPTH) || i == P_CHRD || i == P_VOIC || i == P_DIR ||   /* ((Skiff) DIR: the pattern's; */
-           (i >= P_DKSRC && i <= P_DKREL) ||         /* the ducking: the mix's; */
-           (i >= P_FOLLOW && i <= P_SDIR) ||         /* (2.1) the chord follow, (2.5) STRUM and DIR: SCL's; */
-           (i >= P_GEN && i <= P_G23);               /* (mutable-seq) the generators: the pattern's) */
+    return sound_kept(i);                               /* ((mutable-seq) core.h: SLICER is the sound's now) */
 }
 
 /* a knob moved an F_ENUM from `from` to v: past any alias in that direction (back to `from` at the end) */
@@ -594,7 +618,8 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_GEN,                     /* (mutable-seq) SEQ > GENERATE: the generator, RESET; PRINT on KNOB 4 (gen.c) */
        GR_EUCLID,                  /* (mutable-seq) SEQ > EUCLID: LANE, its HITS STEPS ROTATE (page_desc), the rings */
        GR_GRIDS,                   /* (mutable-seq) SEQ > GRIDS, DENSITY: the generated bar */
-       GR_MARBLES };               /* (mutable-seq) SEQ > MARBLES, MARBLES 2: the loop's notes */       /* (2.5) FX > DELAY, REVERB: the track's send beside the bus's own (page_desc) */
+       GR_MARBLES,                 /* (mutable-seq) SEQ > MARBLES, MARBLES 2: the loop's notes */
+       GR_LFOX };                  /* (mutable-seq) LFO B, C, D, MODES, SYNCS: the shapes (lfox.c) */
 
 typedef struct {
     const char *title;
@@ -612,6 +637,14 @@ static const page_t PAGES[] = {
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, P_ESYNC}},   /* (1.3, #16) SYNC TRIG POLARITY; (2.0)
                                                                                * ENV SYNC, ENV DEST's of before */
+    /* (mutable-seq) LFO B, C, D (lfox.c): each its RATE SHAPE SLOPE SMOOTH, then the three's MODE and SYNC */
+#if !FELUCCA_FM4
+    {"LFO B", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBRATE, P_XBSHAPE, P_XBSLOPE, P_XBSMOOTH}},
+    {"LFO C", FAM_LFO, SC_TRACK, GR_LFOX, {P_XCRATE, P_XCSHAPE, P_XCSLOPE, P_XCSMOOTH}},
+    {"LFO D", FAM_LFO, SC_TRACK, GR_LFOX, {P_XDRATE, P_XDSHAPE, P_XDSLOPE, P_XDSMOOTH}},
+    {"LFO MODES", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBMODE, P_XCMODE, P_XDMODE, 0xFF}},
+    {"LFO SYNCS", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBSYNC, P_XCSYNC, P_XDSYNC, 0xFF}},
+#endif
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},   /* KNOB 1: the route (mod_ui_route; (2.0,
                                                                          * D 1A) LFO DEST and ENV DEST are its first 7) */
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
@@ -641,11 +674,13 @@ static const page_t PAGES[] = {
     {"SAMPLES", FAM_EDIT, SC_GLOBAL, GR_SMIX, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (#21) SAMPLE on a USR set only: KNOB 1 the
                                                                          * sample, 2..4 its LEVEL REVERB DELAY (page_desc;
                                                                          * SC_GLOBAL: no lock, no automation) */
+#if FELUCCA_FM4
     {"OP1 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}},
     {"OP2 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}},
     {"OP3 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL}},
     {"OP4 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL}},
     {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
+#endif
     {"VOICE", FAM_EDIT, SC_TRACK, GR_VOICE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_VOICE2, {P_ALLOC, P_DETUNE, P_SPRD, 0xFF}},   /* ((U3, R4) PAN MUTE: MIXER's;
                                                                                      * (1.3) SPREAD) */
@@ -680,8 +715,8 @@ static const page_t PAGES[] = {
 /* (2.0, D 1A) the MOD page: the route KNOB 1 picks (0..10): the seven fixed routings (LFO DEST's and ENV DEST's of
  * before: the LFO to PITCH CUT SHAPE AMP, the ENV to PITCH CUT SHAPE), whose AMOUNT alone turns, then the matrix's
  * four slots (MOD_SLOT0 on), their SOURCE DEST AMOUNT */
-#define MOD_ROUTES 11u
 #define MOD_SLOT0 7u
+#define MOD_ROUTES (MOD_SLOT0 + NMSLOT)          /* ((mutable-seq) 8 slots: routes 8..15) */
 static const uint8_t MOD_FIXED[MOD_SLOT0] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP, P_ED_PIT, P_ED_FLT, P_ED_SHP};
 static uint8_t mod_ui_route;
 static uint32_t page_lane(void);   /* (Skiff U3, R6) EDIT > LANES, (2.0) LANE MIX: the lane KNOB 1 picked (ui.c) */
@@ -736,7 +771,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
             *valp = 0;
             return 0;
         }
-        id = mod_ui_route < MOD_SLOT0 ? MOD_FIXED[mod_ui_route] : id + 3u * (mod_ui_route - MOD_SLOT0);
+        id = mod_ui_route < MOD_SLOT0 ? MOD_FIXED[mod_ui_route] : MSL((mod_ui_route - MOD_SLOT0) % NMSLOT, slot - 1u);   /*
+                                                         * ((mutable-seq) core.h MSL: slots 5..8 apart) */
     }
     *valp = &TSEL->p[id];
     return track_desc(TSEL, id);

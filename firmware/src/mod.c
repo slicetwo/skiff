@@ -47,16 +47,21 @@
  * and the engines read t->p as before. An engine reads its parameters in note_on (events_block) unmodulated.
  * Nothing active (every slot with SRC, DST or AMT at 0): no work, and the sound is bit-identical. */
 enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_ENV2, MS_SH, MS_SLEW,
+       MS_LFOB, MS_LFOC, MS_LFOD,   /* ((mutable-seq) LFO B, C, D: lfox.c) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_N = MD_G1 + 8 };   /* (append only: the stored values keep
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_N = MD_LX + 9 };   /* ((mutable-seq) LX: LFO
+                                                         * B, C, D's RATE SHAPE SLOPE, lfox.c lfox_tick) */   /* (append only: the stored values keep
                                                          * their meaning; (mutable-seq) G1..G8: mod_gen) */
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
-_Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
-#define NMSLOT 4u
+_Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P_M6SRC + 3 && P_M8AMT == P_M6SRC + 8,
+               "matrix slots: 3 ids each (mod.c MSL)");
 #define MS_VOICE(s) ((1u << (s)) & (1u << MS_ENV | 1u << MS_VEL | 1u << MS_KEY | 1u << MS_RAND | 1u << MS_ENV2))   /* a
                                                                   * value per voice */
 #define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || (s) >= MS_SH)
+/* (#16) a UNI LFO is one-sided, as ENV; ((mutable-seq) so is a ONE-SHOT LFO B..D) */
+#define MS_ONESIDED(t, s) (((s) == MS_LFO && (t)->p[P_LPOL]) || \
+                           ((s) >= MS_LFOB && (s) <= MS_LFOD && (t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT))
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
 
 /* the track parameter of a per-block destination */
@@ -100,6 +105,16 @@ static int16_t mod_rand(void)    /* RAND of a note-on: xorshift32, bipolar */
 
 static int32_t mod_key(uint32_t note) { return clamp(((int32_t)note - 60) * 512, -32767, 32767); }
 
+/* (mutable-seq) LFO B, C, D's state (lfox.c, ticked in track_render on the track's own core; .bss, not the pool): its
+ * phase, own generator (never the shared rng: the golden renders), the value the matrix reads (Q15, bipolar; ONE-SHOT
+ * 0..32767), SMOOTH's lowpass, RANDOM's cycle from .. to, ONE-SHOT running */
+typedef struct {
+    uint32_t ph, rs;
+    int16_t out, lp, from, to;
+    uint8_t run, pad[3];
+} lfox_t;
+static lfox_t lfox[NTRK][3];
+
 /* (1.3) S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar */
 static int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
 
@@ -113,6 +128,10 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return t->lfo_prev + (((mod_sh(t) - t->lfo_prev) * (int32_t)(t->lfo_ph >> 17)) >> 15);
     case MS_LFO:
         return lfo;
+    case MS_LFOB:
+    case MS_LFOC:
+    case MS_LFOD:
+        return lfox[(uint32_t)(t - trk) % NTRK][s - MS_LFOB].out;
     case MS_ENV:
         return t->m_env;
     case MS_VEL:
@@ -136,24 +155,28 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
  * EUCLID's lanes' HITS) as a step reads it (gen.c), with every slot routed to it: the source now (the track's: its
  * latest note's ENV VEL KEY RAND ENV2; a UNI LFO one-sided), AMT 64 the whole range lo..hi, as a per-block destination.
  * The sequencer runs outside mod_begin .. mod_end, so the generator asks here; any other id: its stored value */
-static int32_t mod_gen(const track_t *t, uint32_t id, int32_t lo, int32_t hi)
+static int32_t mod_dsum(const track_t *t, uint32_t dst, int32_t range)   /* ((mutable-seq) every slot on dst: the offset,
+                                                         * AMT 64 = range (G1..G8, LFO B..D's LX) */
 {
     const int16_t *p = t->p;
-    int32_t v = p[id], off = 0;
+    int32_t off = 0;
     uint32_t k;
+    for (k = 0; k < NMSLOT; k++) {
+        uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)];
+        int32_t a = p[MSL(k, 2)], x;
+        if (d != dst || !s || !a || s >= MS_N)
+            continue;
+        x = mod_tsrc(t, s, mulq15(t->lfo_val, t->lfo_fade));   /* (a UNI LFO: 0..+1 already, voice.c) */
+        off += (((x * a) >> 6) * range) >> 15;
+    }
+    return off;
+}
+static int32_t mod_gen(const track_t *t, uint32_t id, int32_t lo, int32_t hi)
+{
+    int32_t v = t->p[id];
     if (id < P_G0 || id >= P_G0 + 8u)
         return clamp(v, lo, hi);
-    for (k = 0; k < NMSLOT; k++) {
-        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
-        int32_t a = p[P_M1AMT + 3u * k], x;
-        if (d != MD_G1 + id - P_G0 || !s || !a || s >= MS_N)
-            continue;
-        x = mod_tsrc(t, s, mulq15(t->lfo_val, t->lfo_fade));
-        if (s == MS_LFO && p[P_LPOL])
-            x = (x + 32767) >> 1;
-        off += (((x * a) >> 6) * (hi - lo)) >> 15;
-    }
-    return clamp(v + off, lo, hi);
+    return clamp(v + mod_dsum(t, MD_G1 + id - P_G0, hi - lo), lo, hi);
 }
 
 /* AMP: the gain (Q15, 0..32767) of source x (bipolar: as 0..1) at amount a */
@@ -185,9 +208,9 @@ static __attribute__((noinline)) int32_t mod_depth(const track_t *t, int32_t lfo
     int32_t g = 32767;
     uint32_t k;
     for (k = 0; k < NMSLOT; k++) {
-        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k];
-        if (p[P_M1DST + 3u * k] == MD_DEPTH && p[P_M1AMT + 3u * k] && s && s < MS_N)
-            g = mulq15(g, AUDIO_FAR(mod_gain)(s == MS_LFO && p[P_LPOL] ? MS_ENV : s, mod_tsrc(t, s, lfo), p[P_M1AMT + 3u * k]));
+        uint32_t s = (uint32_t)p[MSL(k, 0)];
+        if (p[MSL(k, 1)] == MD_DEPTH && p[MSL(k, 2)] && s && s < MS_N)
+            g = mulq15(g, AUDIO_FAR(mod_gain)(MS_ONESIDED(t, s) ? MS_ENV : s, mod_tsrc(t, s, lfo), p[MSL(k, 2)]));
     }
     return g;
 }
@@ -202,15 +225,16 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     uint32_t k, j;
     mw->on = 0;
     for (k = 0; k < NMSLOT; k++)                        /* ((1.3) VEL and TIME: at the notes, not here) */
-        if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k] && p[P_M1DST + 3u * k] < MD_VEL)
+        if (p[MSL(k, 0)] && p[MSL(k, 1)] && p[MSL(k, 2)] && p[MSL(k, 1)] < MD_VEL)
             break;
     if (k == NMSLOT)
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     mw->on = 1;
     mw->amp = 0;
-    mw->env2 = p[P_M1SRC] == MS_ENV2 || p[P_M2SRC] == MS_ENV2 || p[P_M3SRC] == MS_ENV2 || p[P_M4SRC] == MS_ENV2;   /* (a
-                                                         * slot off too: a tick for nothing, the loop below as it was) */
+    for (j = 0, mw->env2 = 0; j < NMSLOT; j++)           /* (a slot off too: a tick for nothing, the loop below as it
+                                                         * was) */
+        mw->env2 |= p[MSL(j, 0)] == MS_ENV2;
     mw->nv = mw->nk = 0;
     mw->pit = mw->cut = mw->shp = 0;
     mw->gain = 32767;
@@ -219,8 +243,8 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     if (mw->ldep < 32767)
         lfo = mulq15(lfo, mw->ldep);
     for (; k < NMSLOT; k++) {
-        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
-        int32_t a = p[P_M1AMT + 3u * k], x;
+        uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)];
+        int32_t a = p[MSL(k, 2)], x;
         if (!s || !d || !a || s >= MS_N || d >= MD_DEPTH)
             continue;
         if (d <= MD_AMP) {                              /* per voice */
@@ -230,7 +254,7 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
                 mw->vdst[mw->nv] = (uint8_t)d;
                 mw->vamt[mw->nv++] = (int8_t)a;
             } else {
-                mod_voice_add(s == MS_LFO && p[P_LPOL] ? MS_ENV : s, d, mod_tsrc(t, s, lfo), a, &mw->pit, &mw->cut,
+                mod_voice_add(MS_ONESIDED(t, s) ? MS_ENV : s, d, mod_tsrc(t, s, lfo), a, &mw->pit, &mw->cut,
                               &mw->shp, &mw->gain);   /* ((#16) a UNI LFO is one-sided, as ENV) */
             }
             continue;
@@ -306,8 +330,8 @@ static __attribute__((noinline)) int mod_has(const track_t *t, uint32_t d)
     const int16_t *p = t->p;
     uint32_t k;
     for (k = 0; k < NMSLOT; k++)
-        if (p[P_M1DST + 3u * k] == (int16_t)d && p[P_M1AMT + 3u * k] && p[P_M1SRC + 3u * k] > 0 &&
-            p[P_M1SRC + 3u * k] < MS_N)
+        if (p[MSL(k, 1)] == (int16_t)d && p[MSL(k, 2)] && p[MSL(k, 0)] > 0 &&
+            p[MSL(k, 0)] < MS_N)
             return 1;
     return 0;
 }
@@ -324,15 +348,15 @@ static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, uint32_t 
     if (g < 32767)
         lfo = mulq15(lfo, g);
     for (k = 0; k < NMSLOT; k++) {
-        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k];
-        int32_t a = p[P_M1AMT + 3u * k], x;
-        if (p[P_M1DST + 3u * k] != (int16_t)d || !a || !s || s >= MS_N)
+        uint32_t s = (uint32_t)p[MSL(k, 0)];
+        int32_t a = p[MSL(k, 2)], x;
+        if (p[MSL(k, 1)] != (int16_t)d || !a || !s || s >= MS_N)
             continue;
         x = s == MS_VEL ? (int32_t)vel * 258 : s == MS_KEY ? mod_key(note) : s == MS_RAND ? rnd : mod_tsrc(t, s, lfo);
         if (d == MD_VEL) {
             sum += (((x * a) >> 6) * 127) >> 15;
         } else {
-            int32_t u = MS_BIPOLAR(s) && !(s == MS_LFO && p[P_LPOL]) ? (x + 32768) >> 1 : x;
+            int32_t u = MS_BIPOLAR(s) && !MS_ONESIDED(t, s) ? (x + 32768) >> 1 : x;
             u = clamp(u, 0, 32767);
             sum += a > 0 ? (u * a) >> 6 : ((32767 - u) * -a) >> 6;
         }
@@ -387,7 +411,7 @@ static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t
 static const char *mod_dst_name(const track_t *t, int32_t v)
 {
     v = clamp(v, 0, MD_N - 1);
-    if (v >= MD_G1 && t->p[P_GOWN]) {                   /* ((mutable-seq) G1..G8: the generator's names; EUCLID's */
+    if (v >= MD_G1 && v < MD_LX && t->p[P_GOWN]) {                   /* ((mutable-seq) G1..G8: the generator's names; EUCLID's */
         static char b[10];                              /* the lane's too: "BD HITS") */
         const char *l = track_desc(t, P_G0 + (uint32_t)(v - MD_G1))->label;
         if (t->p[P_GOWN] != GEN_EUCLID || !drum_engine(eng_idx(t->eng_req)))

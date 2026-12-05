@@ -94,7 +94,7 @@ enum { U_NONE, U_CT, U_ST, U_HZ, U_MS };     /* ((2.5) U_MS: STRUM's; 0 reads OF
 enum {                          /* per-track parameters */
     P_LEVEL,
     P_ATK, P_DEC, P_SUS, P_REL,
-    P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ED_FX,     /* P_ED_FX: unused, kept for the formats / protocol */
+    P_ED_FLT, P_ED_PIT, P_ED_SHP, P_M5AMT,     /* ((mutable-seq) was P_ED_FX, never used: matrix slot 5's AMT) */
     P_LRATE, P_LWAVE, P_LPHASE, P_LFADE,
     P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP,
     P_AMODE, P_ARATE, P_AOCT, P_AGATE,
@@ -109,10 +109,13 @@ enum {                          /* per-track parameters */
     P_M2SRC, P_M2DST, P_M2AMT,                 /* new common parameters go just before P_E0 (user presets */
     P_M3SRC, P_M3DST, P_M3AMT,                 /* and projects map by count) */
     P_M4SRC, P_M4DST, P_M4AMT,
-    P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL, P_FM1_LEVEL,
-    P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL, P_FM2_LEVEL,
-    P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL, P_FM3_LEVEL,
-    P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FM4_LEVEL,
+    /* (mutable-seq) DIGITAL's op envelopes (P_FM1_ATK .. P_FM4_LEVEL, retired with it) reclaimed: LFO B, C, D (lfox.c)
+     * six each, then matrix slot 5's SRC DST. A record of before (fewer than SID_NEW stored ids) reads them as
+     * DIGITAL's, converted if it was one (project.c proj_fm4), then their defaults (sid_reclaim) */
+    P_XBRATE, P_XBSHAPE, P_XBSLOPE, P_XBSMOOTH, P_XBMODE, P_XBSYNC,
+    P_XCRATE, P_XCSHAPE, P_XCSLOPE, P_XCSMOOTH, P_XCMODE, P_XCSYNC,
+    P_XDRATE, P_XDSHAPE, P_XDSLOPE, P_XDSMOOTH, P_XDMODE, P_XDSYNC,
+    P_M5SRC, P_M5DST,
     P_CHRD, P_VOIC,                            /* chord keys (chord.c): one key plays a chord; its voicing */
     P_LN0, P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_LN7,   /* DRUM lane levels (eng_drum.c, #97): KICK .. BELL */
     P_DIR,                                     /* (Skiff) play direction (seq.c seq_next): DIR_FWD REV PING RAND */
@@ -137,6 +140,9 @@ enum {                          /* per-track parameters */
                                                 * page: gen_adopt); stored ids 148..150 */
     P_G0, P_G23 = P_G0 + 23,                   /* (mutable-seq) the generator's 24 values, one block the three share (a
                                                 * track plays one; gen.c gen_desc names them): stored ids 151..174 */
+    P_M6SRC, P_M6DST, P_M6AMT,                 /* (mutable-seq) matrix slots 6..8 (slot 5: the reclaimed ids above; */
+    P_M7SRC, P_M7DST, P_M7AMT,                 /* mod.c MSL): stored ids 175..183 */
+    P_M8SRC, P_M8DST, P_M8AMT,
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
@@ -163,6 +169,7 @@ enum {                          /* global parameters */
 };
 enum { DM_MONO, DM_STEREO, DM_PING };   /* G_DMODE */
 
+#define P_RECLAIMED(i) (((i) >= P_XBRATE && (i) <= P_M5DST) || (i) == P_M5AMT)   /* (one of the 21 reclaimed ids) */
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was
  * written with; common parameters are only ever added just before P_E0, so the first np - 8 are
  * P_LEVEL.. in order and the last 8 are P_E0..P_E7; the parameters a store does not have take def[]
@@ -174,8 +181,55 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
         out[i] = i < nc ? in[i] : def[i];
     for (i = 0; i < 8u; i++)
         out[P_E0 + i] = in[nc + i];
+#if !FELUCCA_LEGACY
+    for (i = 0; i < P_E0; i++)                          /* ((mutable-seq) a record by count is of before the reclaimed */
+        if (P_RECLAIMED(i))                             /* ids (SID_NEW): what it held there is no LFO B..D or slot 5; */
+            out[i] = def[i];                            /* the converter's build: project.c, upreset.c after DIGITAL's) */
+#endif
 }
 
+/* (mutable-seq) DIGITAL's retired names for its reclaimed ids: fm4_convert.c reads a record of before through them
+ * (sid_reclaim); nothing else may */
+#define P_FMOP(k, f) (P_XBRATE + 5 * ((k) - 1) + (f))   /* (op k 1..4; f: ATK DEC SUS REL LEVEL) */
+#define P_FM1_ATK P_FMOP(1, 0)
+#define P_FM1_DEC P_FMOP(1, 1)
+#define P_FM1_SUS P_FMOP(1, 2)
+#define P_FM1_REL P_FMOP(1, 3)
+#define P_FM1_LEVEL P_FMOP(1, 4)
+#define P_FM2_ATK P_FMOP(2, 0)
+#define P_FM2_DEC P_FMOP(2, 1)
+#define P_FM2_SUS P_FMOP(2, 2)
+#define P_FM2_REL P_FMOP(2, 3)
+#define P_FM2_LEVEL P_FMOP(2, 4)
+#define P_FM3_ATK P_FMOP(3, 0)
+#define P_FM3_DEC P_FMOP(3, 1)
+#define P_FM3_SUS P_FMOP(3, 2)
+#define P_FM3_REL P_FMOP(3, 3)
+#define P_FM3_LEVEL P_FMOP(3, 4)
+#define P_FM4_ATK P_FMOP(4, 0)
+#define P_FM4_DEC P_FMOP(4, 1)
+#define P_FM4_SUS P_FMOP(4, 2)
+#define P_FM4_REL P_FMOP(4, 3)
+#define P_FM4_LEVEL P_FMOP(4, 4)
+#define P_ED_FX P_M5AMT
+_Static_assert(P_FM4_LEVEL == P_M5DST, "DIGITAL's 20 ids: LFO B..D's 18, slot 5's SRC DST");
+#define P_LX(j, f) (P_XBRATE + 6u * (j) + (f))         /* LFO B + j's field f (LXF_*) */
+enum { LXF_RATE, LXF_SHAPE, LXF_SLOPE, LXF_SMOOTH, LXF_MODE, LXF_SYNC };
+enum { LXM_CYCLE, LXM_SHOT, LXM_RANDOM };            /* LFO B..D's MODE */
+/* (mutable-seq) the matrix's 8 slots: slot k's SRC DST AMT (f 0..2). 1..4 as ever, 5 in reclaimed ids, 6..8 appended */
+#define NMSLOT (FELUCCA_FM4 ? 4u : 8u)                /* (a build with DIGITAL (tests alone): its ids, the 4 slots) */
+#define MSL(k, f) ((k) < 4u ? P_M1SRC + 3u * (k) + (f) : (k) == 4u ? ((f) == 2u ? (uint32_t)P_M5AMT : P_M5SRC + (f)) \
+                                                                  : P_M6SRC + 3u * ((k) - 5u) + (f))
+#define SID_NEW 184u                                  /* (mutable-seq) stored ids a record of this layout holds at least */
+/* (mutable-seq) the track's, not its sound's: what loading a sound or a user preset leaves alone (params.c param_kept)
+ * and a user preset does not store (upreset.c, version 7): LEVEL PAN MUTE, the arp, the scale and the pattern, the chord
+ * keys, DIR, the ducking, the chord follow and STRUM, the generators. The sound, its envelopes, the LFOs, the matrix,
+ * the FX sends and SLICER are the preset */
+static int sound_kept(uint32_t i)
+{
+    return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) || i == P_CHRD || i == P_VOIC ||
+           i == P_DIR || (i >= P_DKSRC && i <= P_DKREL) || (i >= P_FOLLOW && i <= P_SDIR) || (i >= P_GEN && i <= P_G23);
+}
 /* (Skiff 2.0, Tier B: design/TIER_B.md 4) stored parameter ids (SID): a parameter's number in a record, fixed for good.
  * One added later takes the next free number wherever it goes in the enum; one removed keeps its own, retired; 0..254.
  * 2.0's first records had the P_* positions (P_LEVEL 0 .. P_E7 134). (#36) The lane pans came before P_E0 (P_LPAN0 127):
@@ -205,6 +259,7 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL };                       /* MARBLES' T MOD
 #define P_MBTLOCK (P_G0 + 8)                   /* .. T LOCK, X LOCK (SEQ TOOLS' black keys 1, 2: Marbles' DEJA VU buttons) */
 #define P_MBXLOCK (P_G0 + 9)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
+_Static_assert(P_COUNT == SID_NEW, "(mutable-seq) SID_NEW: this layout's stored ids");
 #define GSID_COUNT ((uint32_t)G_COUNT)
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */
 _Static_assert(P_LPAN0 == SID_E0 && P_COUNT == P_E0 + 8u, "sid_p: the lane pans and those after them, then E0..E7");

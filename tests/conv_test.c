@@ -365,14 +365,16 @@ int main(int argc, char **argv)
         ok = out[6].len == sizeof *b;
         for (k = 0; k < 5u; k++)
             ok &= up_valid(&b->r[k]) && !memcmp(b->r[k].name, a->r[k].name, 12);
-        ok &= b->r[0].ver == UP_VER_SID && b->r[1].ver == UP_VER_SID && b->r[2].ver == UP_VER_SID &&
-              b->r[4].ver == UP_VER_SID && !memcmp(&b->r[3], &a->r[3], sizeof b->r[3]) &&
+        ok &= b->r[0].ver == UP_VER_MAP && b->r[1].ver == UP_VER_MAP && b->r[2].ver == UP_VER_MAP &&
+              b->r[4].ver == UP_VER_MAP && !memcmp(&b->r[3], &a->r[3], sizeof b->r[3]) &&
               b->r[2].engine == ENGI_FM6 && b->r[4].engine == ENGI_FM6;
-        up_values(&a->r[0], va); up_values(&b->r[0], vb);
-        ok &= !memcmp(va, vb, sizeof va);
-        up_values(&a->r[1], va); up_values(&b->r[1], vb);
-        ok &= !memcmp(va, vb, sizeof va);
-        bad += check("presets: v2, v3 grid, DIGITAL, v2 FM6 -> v6 (the same values), v5 kept byte for byte", ok);
+        for (k = 0; k < 2u; k++) {                 /* ((mutable-seq) v7: the sound's alone, the track's at defaults) */
+            uint32_t i;
+            up_values(&a->r[k], va); up_values(&b->r[k], vb);
+            for (i = 0; i < P_COUNT; i++)
+                ok &= sound_kept(i) || va[i] == vb[i];
+        }
+        bad += check("presets: v2, v3 grid, DIGITAL, v2 FM6 -> v7 (the same sound), v5 kept byte for byte", ok);
     }
 
     /* 3. the converted objects onto a fresh unit: the same music and sounds */
@@ -396,7 +398,7 @@ int main(int argc, char **argv)
         uint8_t pk[FM6_PACKED], want[FM6_PACKED];
         memcpy(want, FM6_FACTORY[2], sizeof want);
         want[7] ^= 0x15u;
-        ok = up_used(4) && up_rec(4)->ver == UP_VER_SID && !upf_get(4, pk) && !memcmp(pk, want, sizeof pk) &&
+        ok = up_used(4) && up_rec(4)->ver == UP_VER_MAP && !upf_get(4, pk) && !memcmp(pk, want, sizeof pk) &&
              up_used(2) && up_rec(2)->engine == ENGI_FM6 && !upf_get(2, pk);
         bad += check("  presets: the v2 FM6 sound keeps its patch, the DIGITAL one has its own", ok);
     }
@@ -567,7 +569,7 @@ int main(int argc, char **argv)
         bad += check("  slots 1 and 2 (FUNA of 111 and 104): sounds by name, notes, slot 1's song", ok);
         ok = 1;
         for (k = 0; k < 5u; k++)
-            ok &= up_used(k) && up_rec(k)->ver == UP_VER_SID && !memcmp(up_rec(k)->name, b.r[k].name, 12);
+            ok &= up_used(k) && up_rec(k)->ver == UP_VER_MAP && !memcmp(up_rec(k)->name, b.r[k].name, 12);
         up_values(up_rec(0), v);
         ok &= v[P_LSYNC] == 4 && v[P_SPRD] == 30 && v[P_M1SRC] == 11 && v[P_E0 + 1] == 20 && !v[P_ITYPE];
         up_values(up_rec(1), v);
@@ -577,7 +579,7 @@ int main(int argc, char **argv)
         up_values(up_rec(4), v);
         ok &= v[P_LSYNC] == 1 && v[P_LTRIG] == 1 && v[P_LPOL] == 1 && v[P_E0 + 5] == 77 && !v[P_SPRD];
         ok &= !upf_get(1, pk) && !memcmp(pk, fpk, sizeof pk);
-        bad += check("  presets of np 104, 111 (a grid), 103 -> v6 by name; the FM6 one keeps its patch", ok);
+        bad += check("  presets of np 104, 111 (a grid), 103 -> v7 by name; the FM6 one keeps its patch", ok);
     }
     printf("%s\n", bad ? "CONVERTER TEST FAILED" : "converter test passed");
     return bad != 0;

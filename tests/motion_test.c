@@ -74,7 +74,7 @@ static int compact_project(void)
 {
     int bad = 0; ui_power_on(); track_t *t = &trk[0];
     t->step[3] = (step_t){{60, 67}, 2, ST_NOTE, SF_ACCENT, 110, 0x81, 0x80, 0};
-    step_set_chance(&t->step[3], 25); t->p[P_FM1_LEVEL] = 80; t->p[P_ED_FLT] = -50;
+    step_set_chance(&t->step[3], 25); t->p[P_XBSMOOTH] = 80; t->p[P_ED_FLT] = -50;
     motion_set_event(t, 3, P_REV, 110);
     project_t before, after; project_store_t packed, corrupt;
     project_capture(&before);
@@ -103,19 +103,19 @@ static int compact_project(void)
     old.chain = before.chain; old.sum = proj_hash(&old, sizeof old - 4u);
     bad += check("real FUN6 disk image migrates with FM defaults/100% chance/no motion", proj_import(&after, &old, sizeof old) &&
         after.t[0].p[P_E0] == before.t[0].p[P_E0] && after.t[0].p[P_ED_FLT] == -50 &&
-        after.t[0].p[P_FM1_LEVEL] == 127 && !after.motion.count && step_chance(&after.t[0].step[3]) == 100u);
+        after.t[0].p[P_XBSMOOTH] == TP[P_XBSMOOTH].def && !after.motion.count && step_chance(&after.t[0].step[3]) == 100u);
     bad += check("migrated FUN6 can be written as fixed-size FUN7", proj_pack(&packed, &after));
-    project_save(1); motion_clear(t); t->p[P_FM1_LEVEL] = 127; step_set_chance(&t->step[3], 100);
+    project_save(1); motion_clear(t); t->p[P_XBSMOOTH] = 64; step_set_chance(&t->step[3], 100);
     project_load(1);
     bad += check("(phase 5) a project load: its sound (operator settings); the pattern as it is (edits since: kept)",
-        t->p[P_FM1_LEVEL] == 80 && !motion_count(t) && step_chance(&t->step[3]) == 100u);
+        t->p[P_XBSMOOTH] == 80 && !motion_count(t) && step_chance(&t->step[3]) == 100u);
     step_set_chance(&t->step[3], 25); motion_set_event(t, 3, P_REV, 110);
     project_save(1);
     bank_put(0, 1, 0);                                   /* (T1 onto a copy, B: the edits its) */
-    motion_clear(t); t->p[P_FM1_LEVEL] = 127; step_set_chance(&t->step[3], 100);
+    motion_clear(t); t->p[P_XBSMOOTH] = 64; step_set_chance(&t->step[3], 100);
     project_load(1);
     bad += check("actual project save/load restores motion, chance and operator settings (its pattern, as saved)",
-        motion_count(t) == 1u && step_chance(&t->step[3]) == 25u && t->p[P_FM1_LEVEL] == 80);
+        motion_count(t) == 1u && step_chance(&t->step[3]) == 25u && t->p[P_XBSMOOTH] == 80);
     return bad;
 }
 /* a project of 89 parameters (before the chord keys P_CHRD / P_VOIC; in a FUN9 frame): the engine's values at
@@ -867,7 +867,7 @@ static int auto_list(void)
         str_eq(ui.msg, "AUTOMATION FULL") && !act_ready());
     motion_clear(&trk[1]);
     for (i = 0; i < P_COUNT; i++)                        /* names: an id each, none of DIGITAL's, lanes on DRUM only */
-        if (ev_id_ok(t, i) && ((i >= P_FM1_ATK && i <= P_FM4_LEVEL) || (i >= P_LN0 && i <= P_LN7) || !motion_param(i)))
+        if (ev_id_ok(t, i) && ((i >= P_LN0 && i <= P_LN7) || !motion_param(i)))
             break;
     bad += check("  KNOB 3's list: what motion records and the sound has (no OP ENV, no DRUM lanes off DRUM)", i == P_COUNT &&
         ev_id_ok(&trk[3], P_LN0));

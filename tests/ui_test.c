@@ -416,8 +416,9 @@ static int test_sound_loads(void)
     turn(EN_PRESET, 1);                           /* HOME: the next preset */
     bad += check("PRESETS on HOME loads the sound: steps, LEN, DIV untouched", t->preset == (uint8_t)((before.preset + 1u) % ENGINES[0]->npresets) &&
                  !memcmp(t->step, before.step, sizeof t->step) && t->p[P_SLEN] == 32 && t->p[P_SDIV] == 1);
-    bad += check("..ARP, SCL, the SLICER and the mix stay the track's", t->p[P_AMODE] == 2 && t->p[P_AOCT] == 3 && t->p[P_SCALE] == 2 &&
-                 t->p[P_TRANS] == 5 && t->p[P_SLCR] == SL_GATE && t->p[P_SLPAT] == 4 && t->p[P_LEVEL] == 90);
+    bad += check("..ARP, SCL and the mix stay the track's; (mutable-seq) the SLICER is the sound's", t->p[P_AMODE] == 2 &&
+                 t->p[P_AOCT] == 3 && t->p[P_SCALE] == 2 && t->p[P_TRANS] == 5 && t->p[P_SLCR] == TP[P_SLCR].def &&
+                 t->p[P_SLPAT] == TP[P_SLPAT].def && t->p[P_LEVEL] == 90);
     bad += check("..and no warning about the sequence", !msg_is("T1 SEQ REPLACED"));
     for (i = 0; i < ENGINES[0]->npresets; i++)
         if (str_eq(ENGINES[0]->presets[i].name, "RAVE"))
@@ -456,14 +457,14 @@ static int test_sound_loads(void)
     before = trk[1];
     track_select(1);
     set_engine(trk[1].eng_req);                   /* TOOLS INIT */
-    bad += check("TOOLS INIT: the sound only (steps and SLICER kept), a copy of T2", undo.trk == 2u &&
-                 !memcmp(trk[1].step, before.step, sizeof before.step) && trk[1].p[P_SLCR] == SL_STUT);
+    bad += check("TOOLS INIT: the sound only (steps kept; (mutable-seq) the SLICER the sound's: off), a copy of T2",
+                 undo.trk == 2u && !memcmp(trk[1].step, before.step, sizeof before.step) && trk[1].p[P_SLCR] == TP[P_SLCR].def);
     track_select(0);
     my_steps(&trk[0]);
     trk[0].p[P_SDIV] = 2;
     up_store(3, "MINE");
     bad += check("(Skiff) a user preset is the sound: no pattern in the record ((2.0) version 6: by stored id)",
-                 up_used(3) && !up_pat(up_rec(3)) && up_rec(3)->ver == UP_VER_SID && up_rec(3)->np == SID_COUNT);
+                 up_used(3) && !up_pat(up_rec(3)) && up_rec(3)->ver == UP_VER_MAP && up_rec(3)->np == up_nsound());
     trk[0].p[P_SDIV] = 0;
     trk[0].user = 0;                              /* ((2.0) a store puts the track on the slot: off it again, so the */
     track_defaults_steps(&trk[0]);                /* load's undo has a slot to take back) */
@@ -801,7 +802,7 @@ static int test_save(void)
         up_name(0, nmb);
         up_auto_name(au, trk[0].eng_req, 0);
         bad += check("..OCT+ again stores the edited sound with that name (SAVE, OCT+, OCT+)",
-                     !name_on() && up_used(0) && up_value(up_rec(0), p_sid(P_E0)) == 5 && ui.act == 0u && str_eq(nmb, au));
+                     !name_on() && up_used(0) && up_param(up_rec(0), P_E0) == 5 && ui.act == 0u && str_eq(nmb, au));
     }
     press(B_SAVE);
     bad += check("SAVE again cycles to (Skiff) PATTERNS, then PROJECT", cur_page()->graph == GR_BANK &&
@@ -816,7 +817,7 @@ static int test_save(void)
                  ok && cur_page()->graph == GR_USER && ui.act == 4u);
     press(B_OCTUP);
     bad += check("direct SAVE still asks before overwriting an occupied slot",
-                 ui.confirm == CF_OVR_USER && up_value(up_rec(0), p_sid(P_E0)) == 5);
+                 ui.confirm == CF_OVR_USER && up_param(up_rec(0), P_E0) == 5);
     press(B_OCTDN);
     ui_power_on();
     song.playing = 1;
@@ -2854,7 +2855,7 @@ static int test_name(void)
     press(B_OCTUP);
     up_name(2, b);
     bad += check("  OCT+: renamed (CB W), the sound stored there unchanged", !name_on() && str_eq(b, "CB W") &&
-                 up_value(up_rec(2), p_sid(P_E0)) != 33 && msg_is("RENAMED UNTIL POWER OFF"));
+                 up_param(up_rec(2), P_E0) != 33 && msg_is("RENAMED UNTIL POWER OFF"));
     user_rename();
     for (i = 0; i < 12u; i++) nm_tap(nm_black_key(NB_DEL, 0));
     press(B_OCTUP);
@@ -3225,9 +3226,11 @@ static int test_edit_cycle(void)
         }
         memcpy(dx_kit, keep, sizeof keep);
     }
+#if FELUCCA_FM4                                         /* ((mutable-seq) the OP pages: a build with DIGITAL alone) */
     go_title("OP2 ENV"); ui.fam_last[FAM_EDIT] = ui.page;
     set_engine_of(TSEL, 0); frame();
     bad += check("an OP page of a track no longer DIGITAL falls back to EDIT 1", str_eq(cur_page()->title, "EDIT 1"));
+#endif
     go_title("EDIT 2"); ui.fam_last[FAM_EDIT] = ui.page;
     go_home(); press(B_EDIT);
     bad += check("EDIT remembers its last page (as every family)", str_eq(cur_page()->title, "EDIT 2"));
@@ -3716,9 +3719,9 @@ static int test_quick_layers(void)
     key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
     ok &= TSEL->eng_req == ENGI_DRUMX;                  /* (the last key: (Skiff) DRUM-X) */
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
-          TSEL->p[P_SLCR] == SL_STUT;
+          TSEL->p[P_SLCR] == TP[P_SLCR].def;   /* ((mutable-seq) SLICER: the sound's) */
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DRUM-X last), while playing; steps, LEN, SLICER stay", ok);
+    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DRUM-X last), while playing; steps, LEN stay; (mutable-seq) SLICER the sound's", ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
                  TSEL->eng_req == 0u && TSEL->preset == before.preset && !memcmp(TSEL->step, before.step, sizeof before.step));
@@ -4605,7 +4608,7 @@ static int test_fm4_retired(void)
         uint8_t pk[FM6_PACKED], w[FP_SIZE + 1u], f[FP_SIZE + 1u];
         char an[16];
         bad += check("  saved again: an FM6 user preset with SLOT OWN and the converted patch beside it, named AGAIN",
-                     up_rec(8)->engine == ENGI_FM6 && up_value(up_rec(8), p_sid(P_E7)) == FM6_OWN && !upf_get(8, pk) &&
+                     up_rec(8)->engine == ENGI_FM6 && up_param(up_rec(8), P_E7) == FM6_OWN && !upf_get(8, pk) &&
                      (fm6_unpack(pk, w), !memcmp(w, v, FP_NAME)) && !memcmp(w + FP_NAME, "AGAIN     ", 10));
         fm6_load_slot(song.sel, 2);                    /* another patch on the track, then the preset again */
         up_load(8);
@@ -8166,11 +8169,19 @@ static int test_mod_routes(void)
     was = t->p[P_M1SRC];
     turn(EN_K2, 1);
     ok = mod_ui_route == MOD_SLOT0 && t->p[P_M1SRC] == was + 1 && lock_id(3) == 0xFFu;
-    for (i = 0; i < 6u; i++)
+#if !FELUCCA_FM4
+    for (i = 0; i < 4u; i++)
+        turn(EN_K1, 1);                                 /* ((mutable-seq) route 12: slot 5, its ids apart) */
+    was = t->p[P_M5SRC];
+    turn(EN_K2, 1);
+    turn(EN_K4, 2);
+    ok &= mod_ui_route == MOD_SLOT0 + 4u && t->p[P_M5SRC] == was + 1 && t->p[P_M5AMT] == 2 && MOD_ROUTES == 15u;
+#endif
+    for (i = 0; i < 10u; i++)
         turn(EN_K1, 1);
-    ok &= mod_ui_route == MOD_ROUTES - 1u;              /* (the last, 11: no further) */
-    bad += check("  MOD: routes 8 .. 11 the slots (SOURCE as before; their AMOUNT no lock, as before), 11 the last", ok);
-    for (i = 0; i < 12u; i++)
+    ok &= mod_ui_route == MOD_ROUTES - 1u;              /* (the last, 15: no further; a build with DIGITAL: 11) */
+    bad += check("  MOD: routes 8 .. 15 the slots (SOURCE as before; their AMOUNT no lock, as before), 15 the last", ok);
+    for (i = 0; i < 16u; i++)
         turn(EN_K1, -1);
     for (i = 0; i < 3u; i++)
         turn(EN_K1, 1);                                 /* route 4: the LFO to AMP, its cell lit */
