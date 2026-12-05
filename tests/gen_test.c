@@ -300,10 +300,18 @@ static int locks(void)
     ok = t->p[P_MBTLOCK] == 1 && t->p[P_MBXLOCK] == 0 && msg_is("T LOCK ON");
     bkey(1);
     ok &= t->p[P_MBXLOCK] == 1 && msg_is("X LOCK ON");
+    {                                                   /* the keys: X LOCK on lit, T LOCK off breathing */
+        uint32_t br, lit = layer_leds(&br), kt = key_at(1, 0), kx = key_at(1, 1);
+        ok &= ((lit >> kx) & 1u) && ((lit >> kt) & 1u) && !((br >> kt) & 1u);   /* (both on here) */
+    }
     bkey(0);
     ok &= t->p[P_MBTLOCK] == 0 && msg_is("T LOCK OFF");
+    {
+        uint32_t br, lit = layer_leds(&br), kt = key_at(1, 0), kx = key_at(1, 1);
+        ok &= ((lit >> kx) & 1u) && !((lit >> kt) & 1u) && ((br >> kt) & 1u) && !((br >> key_at(1, 2)) & 1u);
+    }
     btn_up(B_SEQ); frame();
-    bad += check("gen: SEQ TOOLS black keys 1, 2 latch T LOCK, X LOCK on MARBLES", ok);
+    bad += check("gen: SEQ TOOLS black keys 1, 2 latch T LOCK, X LOCK on MARBLES; their keys lit on, breathing off", ok);
     t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
     go_page(GR_STEPS); frame();
     ui.lane = 0;

@@ -832,6 +832,9 @@ static uint32_t layer_leds(uint32_t *br)
                                                          * breathe, as GLO's track mutes) */
             on = !((drum_mute[song.sel] >> p) & 1u);
             can = 1;
+        } else if (l == LAYER_SEQ && b && p < 2u && gen_mode(TSEL) == GEN_MARBLES) {   /* ((mutable-seq) MARBLES: */
+            on = TSEL->p[p ? P_MBXLOCK : P_MBTLOCK] != 0;   /* T LOCK, X LOCK on lit, off breathe) */
+            can = 1;
         } else if (l == LAYER_SEQ) {                    /* the tools breathe; DRUM: the lane */
             on = (b && p < NLANE && drum_track(TSEL) && p == ui.lane) || (!b && p == TL_EUCLID && eu.on);   /* lit,
                                                          * the other lanes breathe ((1.3) EUCLID open: lit) */
