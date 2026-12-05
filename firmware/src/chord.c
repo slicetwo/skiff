@@ -59,8 +59,9 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
                     at = c;
                 deg[c++] = i;
             }
-        for (i = 0; i < (mode == CH_DIA7 ? 4u : 3u); i++) {   /* every other note of the scale */
-            uint32_t k = at + 2u * i;
+        for (i = 0; i < (mode == CH_DIA7 ? 4u : 3u); i++) {   /* every other note of the scale ((mutable-seq) of a
+                                                         * chord's or fifths' scale, MAJ3 .. 5TH: every note) */
+            uint32_t k = at + (c >= 5u ? 2u : 1u) * i;
             iv[n++] = (int32_t)deg[k % c] + 12 * (int32_t)(k / c) - (int32_t)deg[at];
         }
         return n;

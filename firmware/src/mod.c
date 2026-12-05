@@ -50,7 +50,8 @@ enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR,
        MS_LFOB, MS_LFOC, MS_LFOD,   /* ((mutable-seq) LFO B, C, D: lfox.c) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_N = MD_LX + 9 };   /* ((mutable-seq) LX: LFO
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_N = MD_INS + 4 };   /*
+                                                         * ((mutable-seq) INS: the INSERT's A B C MIX, per block) */   /* ((mutable-seq) LX: LFO
                                                          * B, C, D's RATE SHAPE SLOPE, lfox.c lfox_tick) */   /* (append only: the stored values keep
                                                          * their meaning; (mutable-seq) G1..G8: mod_gen) */
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
@@ -63,13 +64,15 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P
 #define MS_ONESIDED(t, s) (((s) == MS_LFO && (t)->p[P_LPOL]) || \
                            ((s) >= MS_LFOB && (s) <= MS_LFOD && (t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT))
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
+#define MD_BLOCK(d) ((d) < MD_DEPTH || ((d) >= MD_INS && (d) < MD_INS + 4u))   /* (set into t->p for the block) */
+_Static_assert(P_IB == P_IA + 1 && P_IC == P_IA + 2 && P_IMIX == P_IA + 3, "the INSERT's A B C MIX in a row");
 
 /* the track parameter of a per-block destination */
 static uint32_t mod_param(uint32_t d)
 {
     static const uint8_t ID[MD_E1] = {[MD_PAN] = P_PAN, [MD_DIST] = P_DIST, [MD_CHO] = P_CHOR, [MD_DLY] = P_DLY,
                                       [MD_REV] = P_REV, [MD_RATE] = P_LRATE, [MD_VIB] = P_LD_PIT};
-    return MD_ENGINE(d) ? P_E0 + d - MD_E1 : ID[d];
+    return MD_ENGINE(d) ? P_E0 + d - MD_E1 : d >= MD_INS ? P_IA + d - MD_INS : ID[d];
 }
 
 typedef struct {                 /* a track's, while mix_part renders it ((Skiff 1.3) one per track: two cores render at once,
@@ -225,7 +228,8 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     uint32_t k, j;
     mw->on = 0;
     for (k = 0; k < NMSLOT; k++)                        /* ((1.3) VEL and TIME: at the notes, not here) */
-        if (p[MSL(k, 0)] && p[MSL(k, 1)] && p[MSL(k, 2)] && p[MSL(k, 1)] < MD_VEL)
+        if (p[MSL(k, 0)] && p[MSL(k, 1)] && p[MSL(k, 2)] && (p[MSL(k, 1)] < MD_VEL ||   /* ((mutable-seq) and the */
+                                                              (p[MSL(k, 1)] >= MD_INS && p[MSL(k, 1)] < MD_N)))   /* INSERT's) */
             break;
     if (k == NMSLOT)
         return 0;
@@ -245,7 +249,7 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     for (; k < NMSLOT; k++) {
         uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)];
         int32_t a = p[MSL(k, 2)], x;
-        if (!s || !d || !a || s >= MS_N || d >= MD_DEPTH)
+        if (!s || !d || !a || s >= MS_N || d >= MD_N || !MD_BLOCK(d))
             continue;
         if (d <= MD_AMP) {                              /* per voice */
             mw->amp |= d == MD_AMP;
@@ -420,6 +424,8 @@ static const char *mod_dst_name(const track_t *t, int32_t v)
         str_cpy(b + str_len(b), " HITS", sizeof b - str_len(b));
         return b;
     }
+    if (v >= MD_INS && v < MD_INS + 3 && t->p[P_ITYPE])   /* ((mutable-seq) the INSERT's A B C by its TYPE's labels) */
+        return track_desc(t, P_IA + (uint32_t)(v - MD_INS))->label;
     if (MD_ENGINE(v)) {
         const char *l = track_desc(t, P_E0 + (uint32_t)(v - MD_E1))->label;
         if (l && l[0] && l[0] != '-')

@@ -97,10 +97,10 @@ async function editorMock() {
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DEST1,AMT1,SRC2,DEST2,AMT2,SRC3,DEST3,AMT3,SRC4,DEST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO B,LFO C,LFO D" && md[1].names.length === 40
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO B,LFO C,LFO D" && md[1].names.length === 44
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[22] === "TIME" && md[1].names[23] === "G1"
-      && md[1].names[30] === "G8" && md[1].names[31] === "B RATE" && md[1].names[39] === "D SLOPE" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
-      "editor: matrix parameters 49..60 over DESC (40 DST names: (1.3) DEPTH VEL TIME; (mutable-seq) G1..G8, LFO B..D's)");
+      && md[1].names[30] === "G8" && md[1].names[31] === "B RATE" && md[1].names[39] === "D SLOPE" && md[1].names[43] === "INS MIX" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
+      "editor: matrix parameters 49..60 over DESC (44 DST names: (1.3) DEPTH VEL TIME; (mutable-seq) G1..G8, LFO B..D's, the INSERT's)");
     await rq(E.req.set(0, 52, 1));
     await rq(E.req.set(0, 53, 12));
     await rq(E.req.set(0, 54, -30));
@@ -322,10 +322,11 @@ async function editorMock() {
   }
   await rq(E.req.uiSet(3, 0));
   const scale = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 26)));
-  const scaleNames = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
-  ok(scale.label === "SCALE" && scale.max === 15 && eq(scale.names, scaleNames), "editor: all 16 scale names exposed");
-  const scaleSet = E.parse[E.CMD.SET](await rq(E.req.set(0, scale.id, 15)));
-  ok(scaleSet.value === 15, "editor: new scale selection is not clamped to the old range");
+  const scaleNames = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH",
+    "HMAJ", "PHDOM", "LYDOM", "ALT", "HUNG", "DBHRM", "NEAP", "BEBOP", "MBLUE", "HIRA", "INSEN", "IWATO", "YO", "PELOG", "EGYPT", "PROM", "MAJ3", "MIN3", "MAJ7", "MIN7", "DOM7", "5TH"];
+  ok(scale.label === "SCALE" && scale.max === 37 && eq(scale.names, scaleNames), "editor: all 38 scale names exposed ((mutable-seq) 22 appended)");
+  const scaleSet = E.parse[E.CMD.SET](await rq(E.req.set(0, scale.id, 37)));
+  ok(scaleSet.value === 37, "editor: new scale selection is not clamped to the old range");
   const dump = E.parse[E.CMD.DUMP](await rq(E.req.dump()), info);
   ok(dump.p.length === info.pcount && dump.g.length === info.gcount, "editor: DUMP");
   const set = E.parse[E.CMD.SET](await rq(E.req.set(0, 3, 500)));

@@ -283,6 +283,8 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
     d = clamp(d, 0, MD_N - 1);
     if (d < MD_E1)
         return I[d];
+    if (d >= MD_INS)                                    /* ((mutable-seq) the INSERT's A B C MIX) */
+        return d == MD_INS + 3 ? ICON_MIX : ICON_DRIVE;
     if (d >= MD_LX)                                     /* ((mutable-seq) LFO B..D's RATE SHAPE SLOPE) */
         return ICON_LFO_WAVE;
     if (d >= MD_G1)                                     /* ((mutable-seq) G1..G8: the generator's value's) */

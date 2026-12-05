@@ -586,6 +586,13 @@ hold). **LFO SYNCS**: as LFO 2's SYNC, a note value of the tempo (RATE then does
 generator. They are the matrix's sources **LFO B**, **LFO C**, **LFO D**, and their RATE, SHAPE and SLOPE are its
 destinations (**B RATE** .. **D SLOPE**): an LFO can sweep another, or itself.
 
+The matrix also reaches the track's INSERT (**INS A**, **INS B**, **INS C**, **INS MIX**; A..C named by its TYPE once
+one is on, e.g. CUTOFF RES SHAPE for FILTR), for the block, as DIST and the sends.
+
+SCALE has 38 scales (16 more after DIMWH): HMAJ PHDOM LYDOM ALT HUNG DBHRM NEAP BEBOP MBLUE HIRA INSEN IWATO YO PELOG
+EGYPT PROM, and chords to quantize to, MAJ3 MIN3 MAJ7 MIN7 DOM7 5TH (CHRD's DIA3 / DIA7 stack every note of these).
+Holding SCL shows the 16 the scale is among.
+
 The MOD page has 8 slots (routes 8..15; the graph shows the four the picked route is among). A user preset is the
 sound alone (record version 7): the engine and its values, the envelopes, the LFOs, the matrix, the FX sends and
 SLICER; not the arp, the scale, the pattern, the generators, LEVEL, PAN or MUTE, which stay the track's when one

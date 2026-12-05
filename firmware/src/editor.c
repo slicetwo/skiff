@@ -679,8 +679,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_v(d->def);
         ed_str(d->label, 8);
         ed_str(PD_UNIT_OF(d), 8);
-        if (d->fmt == F_ENUM && d->names)                  /* up to 40 (the matrix DST has 31: (mutable-seq) G1..G8; */
-            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 40u; i++)   /* 40 x 9 bytes fit ed_out) */
+        if (d->fmt == F_ENUM && d->names)                  /* up to 48 ((mutable-seq) the matrix DST has 44, SCALE 38; */
+            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 48u; i++)   /* 48 x 9 bytes fit ed_out) */
                 ed_str(d->names[i], 8);
         break;
     case ED_STEP_GET:

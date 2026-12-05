@@ -1037,15 +1037,16 @@ static void layer_glo(void)
     l6_wide(1, "F", ICON_DRUM, "FILL", seq_fill ? LS_HELD : LS_OFF);
     l6_wide(2, "G", ICON_TEMPO, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF);
 }
-static void layer_scl(void)                             /* KNOB 2's scales, 4 x 4, the one now selected */
+static void layer_scl(void)                             /* KNOB 2's scales, 4 x 4, the one now selected ((mutable-seq)
+                                                         * more than 16: the 16 it is among, KNOB 2 turning the page) */
 {
-    uint32_t i, sc = (uint32_t)TSEL->p[P_SCALE];
-    for (i = 0; i < 16u && i <= (uint32_t)TP[P_SCALE].max; i++) {
+    uint32_t i, sc = (uint32_t)TSEL->p[P_SCALE], b = sc / 16u * 16u;
+    for (i = 0; i < 16u && b + i <= (uint32_t)TP[P_SCALE].max; i++) {
         int32_t x = LC_X(i % 4u), y = 4 + 29 * (int32_t)(i / 4u);
-        uint16_t ink, fill = lc_fill(i == sc ? LS_SEL : LS_OFF, &ink);
+        uint16_t ink, fill = lc_fill(b + i == sc ? LS_SEL : LS_OFF, &ink);
         fill = lc_box(x, y, LC_W, 25, fill);
         GFX_HOOK_ALIGN(x, y, x + LC_W, y + 25, AL_HV, "scale cell name centred");
-        cv_text_in(x, y + CAP_IN(S, 25), LC_W, &AF_S, TP[P_SCALE].names[i], ink, fill);
+        cv_text_in(x, y + CAP_IN(S, 25), LC_W, &AF_S, TP[P_SCALE].names[b + i], ink, fill);
     }
 }
 /* (Skiff) PERFORM, as the chosen mockup draws it (design/mock.py, B perform): a row per track, its number in its

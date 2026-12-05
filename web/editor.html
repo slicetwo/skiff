@@ -891,7 +891,7 @@ const parse = {
   [CMD.DESC](a) {
     const r = new Reader(a);
     const o = { ...widIn(r.b(), r.b()), fmt: r.b(), min: r.v(), max: r.v(), def: r.v(), label: r.s(), unit: r.s(), names: [] };
-    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 40; i++) o.names.push(r.s());   /* ((mutable-seq) up to 40: editor.c ED_DESC) */
+    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 48; i++) o.names.push(r.s());   /* ((mutable-seq) up to 48: editor.c ED_DESC) */
     return o;
   },
   [CMD.STEP_GET](a) {
@@ -2357,7 +2357,7 @@ function makeMockDevice(opt = {}) {
   const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
     "DEPTH", "VEL", "TIME",                        /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
     "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
-    "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE", "D RATE", "D SHAPE", "D SLOPE"];   /* ((mutable-seq) LFO B..D) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
+    "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE", "D RATE", "D SHAPE", "D SLOPE", "INS A", "INS B", "INS C", "INS MIX"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
   const TP = [
     D("LEVEL", F.DB, 0, 127, 104),
     D("ATTACK", F.TIME, 0, 127, 10), D("DECAY", F.TIME, 0, 127, 70), D("SUSTAIN", F.PCT, 0, 127, 90), D("RELEASE", F.TIME, 0, 127, 60),
@@ -2366,7 +2366,7 @@ function makeMockDevice(opt = {}) {
     D("PITCH", F.BIPCT, -64, 63, 0), D("CUTOFF", F.BIPCT, -64, 63, 0), D("SHAPE", F.BIPCT, -64, 63, 0), D("AMP", F.PCT, 0, 127, 0),
     E("MODE", ["OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD"], 0), E("RATE", NDIV, 2), D("OCTAVE", F.INT, 1, 4, 1), D("GATE", F.PCT, 1, 127, 64),
     D("SWING", F.PCT, 0, 100, 0), D("CHANCE", F.PCT, 0, 127, 127), E("HOLD", NONOFF, 0), E("ORDER", ["NOTE", "PLAYED"], 0),
-    D("ROOT", F.NOTE, 0, 11, 0), E("SCALE", ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"], 0), E("QUANTIZE", ["OFF", "SNAP", "WHITE", "SEQ", "SEQ+T", "SOLO"], 0), D("TRANSP", F.SEMI, -24, 24, 0),
+    D("ROOT", F.NOTE, 0, 11, 0), E("SCALE", ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH", "HMAJ", "PHDOM", "LYDOM", "ALT", "HUNG", "DBHRM", "NEAP", "BEBOP", "MBLUE", "HIRA", "INSEN", "IWATO", "YO", "PELOG", "EGYPT", "PROM", "MAJ3", "MIN3", "MAJ7", "MIN7", "DOM7", "5TH"], 0), E("QUANTIZE", ["OFF", "SNAP", "WHITE", "SEQ", "SEQ+T", "SOLO"], 0), D("TRANSP", F.SEMI, -24, 24, 0),
     D("LENGTH", F.STEPS, 1, 64, 16), E("DIV", NDIV, 2), D("SWING", F.PCT, 0, 100, 0), D("GATE", F.PCT, 1, 127, 127),   /* ((2.0) 1 STEP) */
     D("DIST", F.PCT, 0, 127, 0), D("CHORUS", F.PCT, 0, 127, 0), D("DELAY", F.PCT, 0, 127, 0), D("REVERB", F.PCT, 0, 127, 0),
     E("VOICE", ["POLY", "MONO", "LEG", "UNI"], 0), D("GLIDE", F.TIME, 0, 127, 0), D("PAN", F.BIPCT, -64, 63, 0), E("MUTE", NONOFF, 0),
@@ -3222,7 +3222,7 @@ function makeMockDevice(opt = {}) {
         const d = desc(...wid(a[0], a[1]));
         if (!d) return null;
         b(a[0]); b(a[1]); b(d.fmt); v(d.min); v(d.max); v(d.def); s(d.label); s(d.unit || "");
-        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 40; i++) s(d.names[i]);   /* ((mutable-seq) up to 40, as editor.c */
+        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 48; i++) s(d.names[i]);   /* ((mutable-seq) up to 48, as editor.c */
         break;
       }
       case CMD.STEP_GET: case CMD.STEP_SET: {

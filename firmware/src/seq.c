@@ -30,7 +30,31 @@ static const uint16_t SCALE_MASK[] = {
     (1 << 0) | (1 << 2) | (1 << 4) | (1 << 6) | (1 << 8) | (1 << 10),              /* WHOLE */
     (1 << 0) | (1 << 1) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 9) | (1 << 10), /* DIMHW */
     (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 6) | (1 << 8) | (1 << 9) | (1 << 11), /* DIMWH */
+    /* (mutable-seq) 16 .. 37, appended: more modes, scales from around the world, chords to quantize to */
+    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 11),     /* HMAJ: harmonic major */
+    (1 << 0) | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 10),     /* PHDOM: phrygian dominant */
+    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 9) | (1 << 10),     /* LYDOM: lydian dominant */
+    (1 << 0) | (1 << 1) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 8) | (1 << 10),     /* ALT: altered (super locrian) */
+    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 11),     /* HUNG: hungarian minor */
+    (1 << 0) | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 11),     /* DBHRM: double harmonic (raag bhairav) */
+    (1 << 0) | (1 << 1) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 11),     /* NEAP: neapolitan minor */
+    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 10) | (1 << 11), /* BEBOP: dominant bebop */
+    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 7) | (1 << 9),                 /* MBLUE: major blues */
+    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 7) | (1 << 8),                            /* HIRA: hirajoshi */
+    (1 << 0) | (1 << 1) | (1 << 5) | (1 << 7) | (1 << 10),                           /* INSEN: in sen */
+    (1 << 0) | (1 << 1) | (1 << 5) | (1 << 6) | (1 << 10),                           /* IWATO: iwato */
+    (1 << 0) | (1 << 2) | (1 << 5) | (1 << 7) | (1 << 9),                            /* YO: yo */
+    (1 << 0) | (1 << 1) | (1 << 3) | (1 << 7) | (1 << 8),                            /* PELOG: pelog (12-TET) */
+    (1 << 0) | (1 << 2) | (1 << 5) | (1 << 7) | (1 << 10),                           /* EGYPT: egyptian (suspended pentatonic) */
+    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 6) | (1 << 9) | (1 << 10),                /* PROM: prometheus */
+    (1 << 0) | (1 << 4) | (1 << 7),                                                  /* MAJ3: major triad */
+    (1 << 0) | (1 << 3) | (1 << 7),                                                  /* MIN3: minor triad */
+    (1 << 0) | (1 << 4) | (1 << 7) | (1 << 11),                                      /* MAJ7: major seventh */
+    (1 << 0) | (1 << 3) | (1 << 7) | (1 << 10),                                      /* MIN7: minor seventh */
+    (1 << 0) | (1 << 4) | (1 << 7) | (1 << 10),                                      /* DOM7: dominant seventh */
+    (1 << 0) | (1 << 7),                                                             /* 5TH: root and fifth */
 };
+_Static_assert(sizeof SCALE_MASK / sizeof SCALE_MASK[0] == sizeof N_SCALE / sizeof N_SCALE[0], "a mask per SCALE name");
 
 #define KB_SILENT 255u
 static uint32_t kb_prev;

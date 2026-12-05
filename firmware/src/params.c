@@ -11,7 +11,9 @@ static const char *const N_DIV[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "
 static const char *const N_DTIME[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR",
                                       "1/8D", "1/16D", "1/4D"};
 static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
-                                    "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"};
+                                    "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH",
+                                    /* (mutable-seq) appended: seq.c SCALE_MASK */
+                                    "HMAJ", "PHDOM", "LYDOM", "ALT", "HUNG", "DBHRM", "NEAP", "BEBOP", "MBLUE", "HIRA", "INSEN", "IWATO", "YO", "PELOG", "EGYPT", "PROM", "MAJ3", "MIN3", "MAJ7", "MIN7", "DOM7", "5TH"};
 static const char *const N_ONOFF[] = {"OFF", "ON"};
 /* seq.c kb_map; 1 = SNAP (stored projects: the former ON); 3 = SEQ: SNAP, and the sequencer's notes snap too as
  * they play (seq.c seq_step; the steps keep what was written). Append-only: older projects hold 0..2. (2.1, #74) SOLO:
@@ -95,7 +97,8 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "DEPTH", "VEL", "TIME",   /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
                                      "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
                                      "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE",
-                                     "D RATE", "D SHAPE", "D SLOPE"};   /* ((mutable-seq) the generator's
+                                     "D RATE", "D SHAPE", "D SLOPE",
+                                     "INS A", "INS B", "INS C", "INS MIX"};   /* ((mutable-seq) the INSERT's) */   /* ((mutable-seq) the generator's
                                                          * block P_G0..P_G7 at each step (mod.c mod_gen): its names */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6",

@@ -817,7 +817,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
        S_GEN_OFF, S_GEN_EUCLID, S_GEN_EUCLID_PLAY, S_GEN_GRIDS, S_GEN_DENSITY, S_GEN_MARBLES,   /* (mutable-seq) */
        S_GEN_MARBLES_COIN, S_GEN_PRINT, S_GEN_TOOLS_LOCK,
-       S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6,   /* (mutable-seq) */
+       S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6, S_SCL_PAGE2, S_SCL_PAGE3,   /* (mutable-seq) */
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -855,7 +855,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
     "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "gen_off", "gen_euclid", "gen_euclid_play", "gen_grids", "gen_density", "gen_marbles",
     "gen_marbles_coin", "gen_print", "gen_tools_lock", "lfox_b", "lfox_shot", "lfox_random", "lfox_modes", "lfox_syncs",
-    "mod_slot6", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "mod_slot6", "scl_page2", "scl_page3", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1415,8 +1415,11 @@ static void setup(int s)
     case S_GEN_OFF: go_title("GENERATE"); break;
 #if FELUCCA_FM4                                         /* ((mutable-seq) a build with DIGITAL: no LFO B..D, 4 slots) */
     case S_LFOX_B: case S_LFOX_SHOT: case S_LFOX_RANDOM: case S_LFOX_MODES: case S_LFOX_SYNCS: case S_MOD_SLOT6:
+    case S_SCL_PAGE2: case S_SCL_PAGE3:
         go_title("LFO"); break;
 #else
+    case S_SCL_PAGE2: case S_SCL_PAGE3:                 /* ((mutable-seq) the SCL layer's 2nd and 3rd 16 scales */
+        go_home(); ui.layer = LAYER_SCL; TSEL->p[P_SCALE] = s == S_SCL_PAGE2 ? 20 : 37; break;
     case S_LFOX_B:                                      /* ((mutable-seq) LFO B: a skewed, rounded cycle, half way */
         TSEL->p[P_XBSLOPE] = 30; TSEL->p[P_XBSHAPE] = 70; TSEL->p[P_XBSMOOTH] = 40; lfox[0][0].ph = 0x80000000u;
         lfox[0][0].out = 9000; go_title("LFO B"); ui.hot_col = 2; ui.hot_t = 30; break;
@@ -1430,7 +1433,10 @@ static void setup(int s)
         TSEL->p[P_XCSYNC] = 1; go_title(s == S_LFOX_MODES ? "LFO MODES" : "LFO SYNCS"); break;
     case S_MOD_SLOT6:                                   /* MOD: slot 6 (route 13), LFO B to CUT; slots 5..8 shown */
         TSEL->p[P_M6SRC] = MS_LFOB; TSEL->p[P_M6DST] = MD_CUT; TSEL->p[P_M6AMT] = 30; TSEL->p[P_M5SRC] = MS_LFOD;
-        TSEL->p[P_M5DST] = MD_LX + 3; TSEL->p[P_M5AMT] = -20; mod_ui_route = MOD_SLOT0 + 5u; go_title("MOD"); break;
+        TSEL->p[P_M5DST] = MD_LX + 3; TSEL->p[P_M5AMT] = -20; mod_ui_route = MOD_SLOT0 + 5u;
+        TSEL->p[P_ITYPE] = 9; TSEL->p[P_M7SRC] = MS_ENV; TSEL->p[P_M7DST] = MD_INS; TSEL->p[P_M7AMT] = 40;   /* (slot 7: the
+                                                         * INSERT's FILTER's CUTOFF) */
+        TSEL->p[P_M8SRC] = MS_LFOC; TSEL->p[P_M8DST] = MD_INS + 3; TSEL->p[P_M8AMT] = 12; go_title("MOD"); break;
 #endif     /* ((mutable-seq) SEQ > GENERATE OFF: the scope */
     case S_GEN_EUCLID: case S_GEN_EUCLID_PLAY: {     /* EUCLID on a kit: KICK 4/16, SNARE 3/8 +2, CL HAT 7/12, OP HAT */
         static const int8_t EU[8][3] = {{4, 16, 0}, {3, 8, 2}, {0, 16, 0}, {7, 12, 0}, {2, 9, 4}, {0, 16, 0},   /* 2/9 +4, */

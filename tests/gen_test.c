@@ -358,6 +358,23 @@ static int modg(void)
     }
     t->mw = 0;
     bad += check("gen: MOD WHEEL -> G1 (EUCLID's KICK HITS): the lane in, every step at full; DEST named by its lane", ok);
+    {   /* (mutable-seq) the INSERT's A B C MIX: per block, in slot 6, back after it; named by the TYPE */
+        t = gen_track(ENGI_FM6, 16, GEN_OFF);
+        t->p[P_ITYPE] = 9; t->p[P_IA] = 20; t->p[P_IMIX] = 30;
+        t->p[P_M6SRC] = MS_MODW; t->p[P_M6DST] = MD_INS; t->p[P_M6AMT] = 32;
+        t->p[P_M7SRC] = MS_MODW; t->p[P_M7DST] = MD_INS + 3; t->p[P_M7AMT] = -64;
+        t->mw = 127;
+        mod_begin(t);
+        ok = t->p[P_IA] >= 20 + 60 && t->p[P_IA] <= 20 + 64 && t->p[P_IMIX] == TP[P_IMIX].min;
+        if (MOD(t).on)
+            mod_end(t);
+        ok &= t->p[P_IA] == 20 && t->p[P_IMIX] == 30 && str_eq(mod_dst_name(t, MD_INS), track_desc(t, P_IA)->label) &&
+              str_eq(mod_dst_name(t, MD_INS + 3), "INS MIX");
+        t->p[P_ITYPE] = 0;
+        ok &= str_eq(mod_dst_name(t, MD_INS + 1), "INS B");
+        t->mw = 0;
+        bad += check("mod: MOD WHEEL -> INS A (+half) and INS MIX (-all) for the block, then back; named CUTOFF .. / INS B", ok);
+    }
     return bad;
 }
 
