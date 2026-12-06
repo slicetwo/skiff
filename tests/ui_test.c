@@ -8177,23 +8177,23 @@ static int test_keep_sends(void)
         ok = MI_KEEPM == MI_KEEPS + 1u && MI_TAB[MI_KEEPM] == MTAB_CONTROL && !menu_get(MI_KEEPM) &&
              str_eq(MI_NAME[MI_KEEPM], "KEEP MOD");
         t->p[P_M2SRC] = MS_LFOB; t->p[P_M2DST] = MD_GATE; t->p[P_M2AMT] = 20;
-        t->p[P_M5SRC] = MS_M1; t->p[P_M5DST] = MD_CUT; t->p[P_M5AMT] = -9;
+        if (NMSLOT > 4u) { t->p[P_M5SRC] = MS_M1; t->p[P_M5DST] = MD_CUT; t->p[P_M5AMT] = -9; }   /* (FM4: 4 slots) */
         turn(EN_PRESET, -1); turn(EN_PRESET, 1);
-        ok &= t->p[P_M2AMT] != 20 && t->p[P_M5AMT] != -9;   /* (OFF: the sound's own) */
+        ok &= t->p[P_M2AMT] != 20 && (NMSLOT <= 4u || t->p[P_M5AMT] != -9);   /* (OFF: the sound's own) */
         menu_put(MI_KEEPM, 1);
         ok &= MIDI_BYTE == (m0 | 64u);
         t->p[P_M2SRC] = MS_LFOB; t->p[P_M2DST] = MD_GATE; t->p[P_M2AMT] = 20;
-        t->p[P_M5SRC] = MS_M1; t->p[P_M5DST] = MD_CUT; t->p[P_M5AMT] = -9;
+        if (NMSLOT > 4u) { t->p[P_M5SRC] = MS_M1; t->p[P_M5DST] = MD_CUT; t->p[P_M5AMT] = -9; }   /* (FM4: 4 slots) */
         turn(EN_PRESET, -1); turn(EN_PRESET, 1);
-        ok &= t->p[P_M2SRC] == MS_LFOB && t->p[P_M2DST] == MD_GATE && t->p[P_M2AMT] == 20 && t->p[P_M5SRC] == MS_M1 &&
-              t->p[P_M5DST] == MD_CUT && t->p[P_M5AMT] == -9;
+        ok &= t->p[P_M2SRC] == MS_LFOB && t->p[P_M2DST] == MD_GATE && t->p[P_M2AMT] == 20 && (NMSLOT <= 4u || t->p[P_M5SRC] == MS_M1) &&
+              (NMSLOT <= 4u || (t->p[P_M5DST] == MD_CUT && t->p[P_M5AMT] == -9));
         bad += check("(mutable-seq) KEEP MOD: a row of CONTROL after KEEP SENDS (bit 6), OFF the default; ON: a load keeps "
                      "the 8 MOD slots (slot 5's too)", ok);
         menu_put(MI_KEEPM, 0);
         for (i = 0; i < 3u; i++) t->p[SEND[i]] = (int16_t)(70 + i);
         t->p[P_GLIDE] = 3; t->p[P_E0] = 99; t->p[P_LEVEL] = 77;
         ok = !engine_init(t, ENGI_DRUMX) && t->eng_req == ENGI_DRUMX && t->p[P_GLIDE] == TP[P_GLIDE].def &&
-             t->p[P_M2AMT] == 20 && t->p[P_M5AMT] == -9 && t->p[P_LEVEL] == 77;
+             t->p[P_M2AMT] == 20 && (NMSLOT <= 4u || t->p[P_M5AMT] == -9) && t->p[P_LEVEL] == 77;
         for (i = 0; i < 3u; i++) ok &= t->p[SEND[i]] == (int16_t)(70 + i);
         for (k = 0; k < 8u; k++) ok &= t->p[P_E0 + k] == ENGINES[ENGI_DRUMX]->edit[k].def;
         ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit) && MIDI_BYTE == m0;
