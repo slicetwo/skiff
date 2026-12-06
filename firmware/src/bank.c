@@ -953,12 +953,12 @@ static int snd_of(uint32_t k, uint8_t *b)
 static void esnd_go(uint32_t k, uint32_t e)
 {
     track_t *t = &trk[k % NTRK];
-    if (!esnd_make(k, lists.snd[k % NTRK][e % NENT], &esnd[k % NTRK]))
+    if (!esnd_make(k, lists.snd[k % NTRK][e % NENT], &ESND(k % NTRK)))
         return;
     mom_back(t);
     motion_restore(t);
     fm1_irq_off();
-    esnd_put(t, &esnd[k % NTRK]);
+    esnd_put(t, &ESND(k % NTRK));
     fm1_irq_on();
     motion_rebase(t);
     if (t == TSEL)
@@ -1205,7 +1205,7 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
     q->adv = (uint8_t)adv;
     q->reps = (uint8_t)reps;
     q->done = 0;
-    q->snd = (uint8_t)(adv != 2u && esnd_make(k, lists.snd[k][e % NENT], &esnd[k]));   /* ((2.0, #30) its sound, made
+    q->snd = (uint8_t)(adv != 2u && esnd_make(k, lists.snd[k][e % NENT], &ESND(k)));   /* ((2.0, #30) its sound, made
                                                                                        * now: in at the swap) */
     q->same = (uint8_t)same;
     q_lsig[k] = list_sig(k);

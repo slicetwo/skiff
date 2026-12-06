@@ -93,7 +93,7 @@ static uint32_t smx_chk(uint32_t k, const smx_rec_t *r)
 /* (#21) what slot k's mix record should hold now */
 static void smx_rec_make(uint32_t k, smx_rec_t *r)
 {
-    memcpy(r->mix, usr_mix[k], sizeof r->mix);
+    memcpy(r->mix, usr_mix[USR_RAM(k)], sizeof r->mix);
     r->chk = smx_chk(k, r);
 }
 
@@ -105,7 +105,7 @@ static void smx_store_load(uint32_t k)
         return;
     memcpy(&c, smp_user_xip(k) + SMX_REC_OFF, sizeof c);
     if (c.chk == smx_chk(k, &c))                     /* (a value out of 0..127: LEVEL full, the sends capped: dsp.c */
-        memcpy(usr_mix[k], c.mix, sizeof c.mix);     /* vmod_level, fx.c smx_render) */
+        memcpy(usr_mix[USR_RAM(k)], c.mix, sizeof c.mix);     /* vmod_level, fx.c smx_render) */
 }
 
 /* write slot k's last sector (SLICE's record, (#21) the mix's) if the flash holds something else: 0 nothing to do,

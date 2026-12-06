@@ -345,6 +345,16 @@ static void test_matrix(void)
         mod_macros();
         check("MACROs: M1 moves T1's DIST (none at 0, bipolar), T2's MOD WHEEL on MACRO 1 moves it too, its route counted; "
               "named", ok && str_eq(N_MSRC[MS_M1], "M1") && str_eq(N_MDST[MD_MAC + 7], "MACRO 8"));
+#if !SKIFF_USMP
+        {   /* (mutable-seq) the unit: no user sample slots (USR1..3 empty, their RAM one dummy copy), one song sound */
+            uint32_t k2;
+            for (k2 = 0; k2 < 3u; k2++)
+                smp_user_scan(k2);
+            check("(mutable-seq) the unit: USR1..3 never filled (one RAM copy), no song sounds (one)",
+                  !usr_nz[0] && !usr_nz[1] && !usr_nz[2] && sizeof usr_zone == sizeof usr_zone[0] &&
+                  sizeof slc_usr == sizeof slc_usr[0] && sizeof esnd == sizeof esnd[0] && !slc_get(1) && !slc_get(3));
+        }
+#endif
     }
     check("matrix: the FX DST named (DLY TIME .. CHO FDBK)", str_eq(N_MDST[MD_FX], "DLY TIME") &&
                                                              str_eq(N_MDST[MD_MAC - 1], "CHO FDBK"));

@@ -564,6 +564,12 @@ typedef struct { uint8_t slot, repeat; } chain_row_t;
 #define NENT 16u
 #define PAT_NONE 0xFFu                 /* no pattern (an entry stores id + 1, 0 = empty: ui.c lists) */
 #define PAT_REST (NPAT + 1u)           /* (#28) what an entry stores for a REST (no pattern: ent_pat says PAT_NONE) */
+#ifndef SKIFF_USMP
+#define SKIFF_USMP 1                            /* ((mutable-seq) felucca.c: the user sample slots (the editor's) */
+#endif
+#define SMP_URAM (SKIFF_USMP ? 3u : 1u)         /* .. their RAM copies (eng_sample.c, eng_slice.c): one, never filled, without */
+#define USR_RAM(k) (SKIFF_USMP ? (k) : 0u)      /* .. a slot's copy */
+#define ESND(k) esnd[SKIFF_SONG ? (k) : 0u]     /* ((mutable-seq) launch.c esnd: one, never made, without the song */
 #ifndef SKIFF_SONG
 #define SKIFF_SONG 1                            /* ((mutable-seq) felucca.c: 0 on the unit; a test built without it: 1) */
 #endif

@@ -133,7 +133,7 @@ static uint32_t drum_user_zone(uint32_t k, uint32_t l)
     uint32_t i, zi = 0, w = 128u, note = DRUM_LANE_NOTE[l & (NLANE - 1u)];
     k %= SMP_USER_SLOTS;
     for (i = 0; i < usr_nz[k]; i++) {
-        const smp_zone_t *z = &usr_zone[k][i];
+        const smp_zone_t *z = &usr_zone[USR_RAM(k)][i];
         if (note >= z->lo && note <= z->hi && (uint32_t)(z->hi - z->lo) <= w) {
             zi = 0x8000u | k << 5 | i;
             w = (uint32_t)(z->hi - z->lo);

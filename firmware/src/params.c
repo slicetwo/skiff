@@ -806,7 +806,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         static const param_desc_t SMX_D[4] = {PD("SAMPLE", F_INT, 1, 16, 1), PD("LEVEL", F_PCT, 0, 127, 127),
                                               PD("REVERB", F_PCT, 0, 127, 0), PD("DELAY", F_PCT, 0, 127, 0)};
         uint32_t k, z = smx_zone(&k);
-        *valp = z == 0xFFu ? 0 : slot ? &usr_mix[k][slot - 1u][z] : &smx_sel;
+        *valp = z == 0xFFu ? 0 : slot ? &usr_mix[USR_RAM(k)][slot - 1u][z] : &smx_sel;
         smx_save = 7u;                                /* (kept once the page is left: slice_store.c, a slot only when it
                                                        * changed) */
         return *valp ? &SMX_D[slot] : 0;

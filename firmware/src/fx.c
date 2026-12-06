@@ -1391,7 +1391,7 @@ static __attribute__((noinline)) void smx_right(int32_t *e, const int32_t *vb, i
 static __attribute__((noinline)) void smx_render(track_t *t, voice_t *v, uint32_t k, int32_t *dst, uint32_t n,
                                                  const vmod_t *m)
 {
-    const int16_t *sx = &usr_mix[((uint32_t)v->s[4] >> 5) & 3u][SMX_REV][v->s[4] & 15];   /* (sx[-16] its LEVEL, sx[16]
+    const int16_t *sx = &usr_mix[USR_RAM(((uint32_t)v->s[4] >> 5) & 3u)][SMX_REV][v->s[4] & 15];   /* (sx[-16] its LEVEL, sx[16]
                                                                                            * its DLY) */
     int32_t vb[CTL], g, fr, fd, fe, *r = VS_R(k), *d = VS_D(k), *e = VS_E(k), pan = t->p[P_PAN];
     uint32_t i;

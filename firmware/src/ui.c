@@ -641,7 +641,7 @@ static uint32_t smx_zone(uint32_t *k)
         return 0xFFu;
     if (last_note != smx_seen)
         for (smx_seen = last_note, i = 0; i < usr_nz[s]; i++)
-            if (last_note >= usr_zone[s][i].lo && last_note <= usr_zone[s][i].hi)
+            if (last_note >= usr_zone[USR_RAM(s)][i].lo && last_note <= usr_zone[USR_RAM(s)][i].hi)
                 smx_sel = (int16_t)(i + 1u);
     smx_sel = (int16_t)clamp(smx_sel, 1, usr_nz[s]);
     *k = s;

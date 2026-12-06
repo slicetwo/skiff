@@ -413,7 +413,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all \
         -o "$OUT/fxmodes_asan" tests/fxmodes_test.c -lm
     run "(mutable-seq) the same under ASan / UBSan" "$OUT/fxmodes_asan"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -DFELUCCA_OTA=1 -DSKIFF_EDITOR=0 -DFELUCCA_CAST=0 -DSKIFF_SONG=0 \
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -DFELUCCA_OTA=1 -DSKIFF_EDITOR=0 -DFELUCCA_CAST=0 -DSKIFF_SONG=0 -DSKIFF_USMP=0 \
         -o "$OUT/fxmodes_unit" tests/fxmodes_test.c -lm
     run "(mutable-seq) the same as the unit builds: no editor, no cast, no song" "$OUT/fxmodes_unit"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

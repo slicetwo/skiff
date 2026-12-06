@@ -72,7 +72,7 @@ typedef struct {
     uint32_t data_len, crc, rsv2[2];
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
-static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
+static smp_zone_t usr_zone[SMP_URAM][16];     /* RAM copy, off rebased onto SMP_DATA */
 static uint8_t usr_nz[SMP_USER_SLOTS];
 /* (Skiff, #21) each sound of a user slot (a zone) has its own LEVEL, and sends more to the REVERB and the DELAY than
  * its track does by its REV and DLY: usr_mix[slot][0 LEVEL, 1 REV, 2 DLY][zone], 0..127. LEVEL 127 plays the sound as
@@ -80,7 +80,7 @@ static uint8_t usr_nz[SMP_USER_SLOTS];
  * the unit, by the editor (SMP_MIX) and by tools/fm1_sample_upload.py; kept with the slot (slice_store.c: a record
  * after SLICE's in the slot's last sector, for this header only). A slot of before, or a new upload: 127, 0, 0 */
 enum { SMX_LVL, SMX_REV, SMX_DLY };
-static int16_t usr_mix[SMP_USER_SLOTS][3][16];   /* (int16: the page's knobs turn them, params.c page_desc) */
+static int16_t usr_mix[SMP_URAM][3][16];   /* (int16: the page's knobs turn them, params.c page_desc) */
 static void (*smx_load)(uint32_t k) __attribute__((section(".pool")));   /* slice_store.c: the slot's stored ones (a
                                                                           * scan) */
 static uint8_t smx_save __attribute__((section(".pool")));   /* bit k: slot k's changed, to flash (slice_store.c) */
@@ -108,7 +108,7 @@ static void smp_user_scan(uint32_t k)
     smp_user_gen++;
     usr_nz[k] = 0;
     slc_user_scan(k, 0);
-    if (SMP_USER_HAS(k) && h->magic == SMP_USER_MAGIC && h->version == 1 && h->nz && h->nz <= 16u &&
+    if (SKIFF_USMP && SMP_USER_HAS(k) && h->magic == SMP_USER_MAGIC && h->version == 1 && h->nz && h->nz <= 16u &&
         h->data_len <= SMP_USER_SIZE - SMP_USER_DATA) {
         base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
         for (nz = h->nz, i = 0; i < nz; i++) {
@@ -123,9 +123,9 @@ static void smp_user_scan(uint32_t k)
         }
     }
     for (i = 0; i < 16u; i++) {
-        usr_zone[k][i] = i < nz ? zt[i] : (smp_zone_t){0};
-        usr_mix[k][SMX_LVL][i] = 127;               /* ((#21) every sound as uploaded, then the stored: smx_load) */
-        usr_mix[k][SMX_REV][i] = usr_mix[k][SMX_DLY][i] = 0;
+        usr_zone[USR_RAM(k)][i] = i < nz ? zt[i] : (smp_zone_t){0};
+        usr_mix[USR_RAM(k)][SMX_LVL][i] = 127;               /* ((#21) every sound as uploaded, then the stored: smx_load) */
+        usr_mix[USR_RAM(k)][SMX_REV][i] = usr_mix[USR_RAM(k)][SMX_DLY][i] = 0;
     }
     if (!nz)
         return;
@@ -171,7 +171,7 @@ static int smp_set_missing(uint32_t si)
 /* zone index in a voice: < 0x8000 built-in, else 0x8000 | slot << 5 | zone */
 static inline const smp_zone_t *smp_zone(uint32_t zi)
 {
-    return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[(zi >> 5) & 3u][zi & 31u];
+    return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[USR_RAM((zi >> 5) & 3u)][zi & 31u];
 }
 
 /* zone z's IMA ADPCM code at *pos decoded: ps[0] the predictor (the sample), ps[1] the step index; *pos on by one.
@@ -222,7 +222,7 @@ static void sample_note_on(track_t *t, voice_t *v)
     } else {                                        /* user slot: silent if empty; the narrowest zone plays */
         uint32_t k = si - SMP_NSETS;
         for (i = 0; i < usr_nz[k]; i++) {
-            const smp_zone_t *z = &usr_zone[k][i];
+            const smp_zone_t *z = &usr_zone[USR_RAM(k)][i];
             if (v->note >= z->lo && v->note <= z->hi && z->hi - z->lo <= width) {
                 zi = 0x8000u | k << 5 | i;
                 width = z->hi - z->lo;

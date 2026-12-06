@@ -54,7 +54,7 @@ typedef struct {
     uint8_t f6[FP_SIZE + 1u];
     uint8_t eng, preset, user, kit, fm6;
 } esnd_t;
-static esnd_t esnd[NTRK];
+static esnd_t esnd[SKIFF_SONG ? NTRK : 1];   /* ((mutable-seq) ESND) */
 static __attribute__((noinline)) void esnd_put(track_t *t, const esnd_t *s)
 {
     uint32_t k = trk_index(t), i;
@@ -161,7 +161,7 @@ static __attribute__((noinline)) void launch_swap(track_t *t)
         }
     }
     if (q->snd)
-        esnd_put(t, &esnd[k]);                     /* ((2.0, #30) the entry's sound) */
+        esnd_put(t, &ESND(k));                     /* ((2.0, #30) the entry's sound) */
     t->rat_left = 0;
     t->nud = 0;
     t->rskip_n = 0;

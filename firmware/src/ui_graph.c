@@ -1435,7 +1435,7 @@ static uint32_t sample_wave_zone(const track_t *t)
     } else {
         uint32_t k = si - SMP_NSETS;
         for (i = 0; i < usr_nz[k]; i++)
-            if (last_note >= usr_zone[k][i].lo && last_note <= usr_zone[k][i].hi) zi = 0x8000u | k << 5 | i;
+            if (last_note >= usr_zone[USR_RAM(k)][i].lo && last_note <= usr_zone[USR_RAM(k)][i].hi) zi = 0x8000u | k << 5 | i;
         if (zi == 0xFFFFu && usr_nz[k]) zi = 0x8000u | k << 5;
     }
     return zi;

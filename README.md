@@ -645,7 +645,8 @@ records of before load with every CURVE at 0 and ENV 3 at its defaults), user so
 ### Removed on the unit (mutable-seq)
 
 No browser editor (Skiff Studio, USB SysEx editing, user sample upload, backups) and no cast; no song (SONG ON / ONCE,
-an entry's own sound): the pattern lists A..P stay, with REPS and CHAIN. The firmware updater over USB stays.
+an entry's own sound): the pattern lists A..P stay, with REPS and CHAIN. The firmware updater over USB stays. No user
+sample slots either (only the editor fills USR1..3: they show, empty). Main RAM freed by both: about 7.5 KB.
 
 ### USB HOST (mutable-seq)
 

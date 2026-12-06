@@ -63,7 +63,7 @@ typedef struct {
 static const slc_src_t SLC_BREAK = SLC_BREAK_INIT;
 static const slc_src_t SLC_PIANO = SLC_PIANO_INIT;
 static const slc_src_t SLC_FUNK = SLC_FUNK_INIT;     /* (Skiff phase 9) */
-static slc_src_t slc_usr[SMP_USER_SLOTS];
+static slc_src_t slc_usr[SMP_URAM];
 /* append-only: stored sounds keep their SRC numbers (1.0.4 added PIANO, Skiff phase 9 FUNK) */
 static const char *const N_SLC_SRC[] = {"BREAK", "USR1", "USR2", "USR3", "PIANO", "FUNK"};
 #define SLC_SRC_PIANO 4u
@@ -87,7 +87,7 @@ typedef struct {
     uint32_t end;                    /* where the last slice ends (0 = the material's end) */
     uint32_t pos[SLC_AUTO], st[SLC_AUTO];     /* slice starts and their decoder states (as ast) */
 } slc_man_t;
-static slc_man_t slc_man[SMP_USER_SLOTS][2];
+static slc_man_t slc_man[SMP_URAM][2];
 static volatile uint8_t slc_man_cur[SMP_USER_SLOTS];
 static void (*slc_man_load)(uint32_t k);        /* slice_store.c: a slot was read (smp_user_scan): its stored slices */
 static uint8_t slc_man_save;                     /* bit k: slot k's slices changed, to flash (slice_store.c) */
@@ -105,7 +105,7 @@ static const slc_src_t *slc_get(uint32_t src)
     if (src == SLC_SRC_FUNK)
         return SLC_FUNK.len ? &SLC_FUNK : 0;
     src--;
-    return src < SMP_USER_SLOTS && usr_nz[src] && slc_usr[src].len ? &slc_usr[src] : 0;
+    return src < SMP_USER_SLOTS && usr_nz[src] && slc_usr[USR_RAM(src)].len ? &slc_usr[USR_RAM(src)] : 0;
 }
 
 /* ---- the ADPCM decoder over the material (segments one after the other, each from 0 / 0) */
@@ -157,7 +157,7 @@ static inline uint32_t slc_gpos(const slc_src_t *s, uint32_t k) { return (k * s-
 /* the user slot of s (0..2), SMP_USER_SLOTS for BREAK / PIANO; its MAN slices in use, 0 = none (BREAK, PIANO: none) */
 static uint32_t slc_slot_of(const slc_src_t *s)
 {
-    return s >= slc_usr && s < slc_usr + SMP_USER_SLOTS ? (uint32_t)(s - slc_usr) : SMP_USER_SLOTS;
+    return s >= slc_usr && s < slc_usr + SMP_URAM ? (uint32_t)(s - slc_usr) : SMP_USER_SLOTS;
 }
 static const slc_man_t *slc_man_of(const slc_src_t *s)
 {
@@ -165,7 +165,7 @@ static const slc_man_t *slc_man_of(const slc_src_t *s)
     const slc_man_t *m;
     if (k >= SMP_USER_SLOTS)
         return 0;
-    m = &slc_man[k][slc_man_cur[k] & 1u];
+    m = &slc_man[USR_RAM(k)][slc_man_cur[k] & 1u];
     return m->n ? m : 0;
 }
 static uint32_t slc_man_end(const slc_src_t *s, const slc_man_t *m) { return m->end && m->end < s->len ? m->end : s->len; }
@@ -267,17 +267,17 @@ static void slc_scan(slc_src_t *s, uint32_t len)
 #define SLC_USR_MAX (2u * (SMP_USER_SIZE - SMP_USER_DATA))
 static void slc_user_scan(uint32_t k, int valid)
 {
-    slc_src_t *s = &slc_usr[k];
+    slc_src_t *s = &slc_usr[USR_RAM(k)];
     uint32_t i, j, at = 0;
     s->len = 0;
     RING_PUBLISH();
-    slc_man[k][0].n = slc_man[k][1].n = 0;          /* new material: its MAN slices are gone (slc_man_load: the stored) */
+    slc_man[USR_RAM(k)][0].n = slc_man[USR_RAM(k)][1].n = 0;          /* new material: its MAN slices are gone (slc_man_load: the stored) */
     if (!valid)
         return;
     s->nseg = 0;
     for (i = 0; i < usr_nz[k] && i < SLC_SEGS; i++) {
-        const smp_zone_t *z = &usr_zone[k][i];
-        for (j = 0; j < i && usr_zone[k][j].off != z->off; j++)
+        const smp_zone_t *z = &usr_zone[USR_RAM(k)][i];
+        for (j = 0; j < i && usr_zone[USR_RAM(k)][j].off != z->off; j++)
             ;
         if (j < i || !z->n)
             continue;                                   /* the same data under another key range: once */
@@ -290,7 +290,7 @@ static void slc_user_scan(uint32_t k, int valid)
     }
     if (!s->nseg)
         return;
-    s->rate = usr_zone[k][0].rate;
+    s->rate = usr_zone[USR_RAM(k)][0].rate;
     slc_scan(s, at);
     RING_PUBLISH();
     s->len = at;
@@ -326,8 +326,8 @@ static slc_man_t *slc_man_begin(uint32_t k)
     uint32_t i;
     if (!s)
         return 0;
-    cur = &slc_man[k][slc_man_cur[k] & 1u];
-    m = &slc_man[k][(slc_man_cur[k] & 1u) ^ 1u];
+    cur = &slc_man[USR_RAM(k)][slc_man_cur[k] & 1u];
+    m = &slc_man[USR_RAM(k)][(slc_man_cur[k] & 1u) ^ 1u];
     if (cur->n) {
         *m = *cur;
         return m;
