@@ -2225,13 +2225,15 @@ static int test_product_ux(void)
     turn(EN_K3, 1);
     bad += check("MIXER K3 edits reverb, never sequence length", TSEL->p[P_SLEN] == len && TSEL->p[P_REV] == send + 1);
     frames(320);                                       /* (taps further apart than a double tap: #83) */
-    press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "DELAY");
+    press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "MACRO A");   /* ((mutable-seq) */
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "MACRO B");
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DELAY");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY SENDS");   /* ((mutable-seq) DELAY 2: a MODE's own */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REVERB");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "CHORUS");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "GLOBAL");
     press(B_GLO); ok &= cur_page()->graph == GR_TRK;
-    bad += check("(U3) GLO cycles MIXER > DELAY > (mutable-seq) DLY SENDS > REVERB > CHORUS > GLOBAL > MIXER", ok);
+    bad += check("(U3) GLO cycles MIXER > (mutable-seq) MACRO A > MACRO B > DELAY > DLY SENDS > REVERB > CHORUS > GLOBAL > MIXER", ok);
     go_home(); hold(B_SEQ);
     bad += check("(U2) long SEQ anywhere: the SEQ TOOLS map (a peek), no page", ui.home && !ui.layer);
     ui_power_on(); open_family(FAM_EDIT);
@@ -6371,11 +6373,11 @@ static int test_layer_lock(void)
     ui_power_on();
     go_page(GR_TRK); frame();
     press(B_GLO); frames(400);
-    ok = str_eq(cur_page()->title, "DELAY") && !ui.lock;
+    ok = str_eq(cur_page()->title, "MACRO A") && !ui.lock;   /* ((mutable-seq)) */
     press(B_GLO); frames(400);
-    ok &= str_eq(cur_page()->title, "DLY SENDS") && !ui.lock && !ui.layer;   /* ((mutable-seq)) */
-    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO);   /* (REVERB, CHORUS,
-                                                                                                      * GLOBAL, MIXER) */
+    ok &= str_eq(cur_page()->title, "MACRO B") && !ui.lock && !ui.layer;
+    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400);
+    press(B_GLO); frames(400); press(B_GLO);            /* (DELAY, DLY SENDS, REVERB, CHORUS, GLOBAL, MIXER) */
     btn_down(B_GLO); frames(500);
     ok &= ui.layer == LAYER_GLO && !ui.lock;
     btn_up(B_GLO); frame();
@@ -6390,7 +6392,7 @@ static int test_layer_lock(void)
     press(B_GLO); frames(16);
     press(B_LFO); frames(16);
     press(B_GLO); frames(400);
-    ok = !ui.lock && str_eq(cur_page()->title, "DELAY");   /* (another button between the taps: two taps; (U3, N3) GLO
+    ok = !ui.lock && str_eq(cur_page()->title, "MACRO A");   /* (another button between the taps: two taps; (U3, N3) GLO
                                                          * back to the page it was left on) */
     ui_power_on();
     go_title("ENV"); frame();
@@ -8631,10 +8633,10 @@ static int test_u3(void)
     ui_power_on();                                      /* N6: GLO's count */
     press(B_GLO); frame();
     page_title(ti);
-    ok = str_eq(ti, "MIXER 1/6");                      /* ((mutable-seq) DLY SENDS: 6) */
+    ok = str_eq(ti, "MIXER 1/8");                      /* ((mutable-seq) DLY SENDS, MACRO A, B: 8) */
     press(B_GLO); frame();
     page_title(ti);
-    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/6, DELAY 2/6", ok && str_eq(ti, "DELAY 2/6"));
+    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/8, (mutable-seq) MACRO A 2/8", ok && str_eq(ti, "MACRO A 2/8"));
     ui_power_on();                                      /* R8: the unit's TUNE */
     song.g[G_TUNE] = 7;
     project_save(1);
@@ -8861,11 +8863,11 @@ static int test_select_pages(void)
     press(B_GLO);
     ok = cur_page()->fam == FAM_TRK;                                 /* (MIXER) */
     turn(EN_SELECT, 1);
+    ok &= str_eq(cur_page()->title, "MACRO A");        /* ((mutable-seq)) */
+    turn(EN_SELECT, 1);
+    ok &= str_eq(cur_page()->title, "MACRO B");
+    turn(EN_SELECT, 1);
     ok &= str_eq(cur_page()->title, "DELAY");
-    turn(EN_SELECT, 1);
-    ok &= str_eq(cur_page()->title, "DLY SENDS");      /* ((mutable-seq)) */
-    turn(EN_SELECT, 1);
-    ok &= str_eq(cur_page()->title, "REVERB");
     turn(EN_SELECT, -3);
     ok &= cur_page()->fam == FAM_TRK;
     bad += check("SELECT on GLO's pages: MIXER, DELAY, REVERB and back, as GLO's button steps them", ok);

@@ -309,8 +309,45 @@ static void test_matrix(void)
     }
     trk[2].p[P_M6SRC] = 0;
     trk[2].mw = 0;
+    {   /* (mutable-seq) the MACROs: M1 a source (T1's CUT), MACRO 1 a destination (T2's MOD WHEEL on it), counted */
+        int16_t cut0;
+        int ok;
+        host_tracks_init();
+        trk[0].p[P_M6SRC] = MS_M1; trk[0].p[P_M6DST] = MD_DIST; trk[0].p[P_M6AMT] = 63;
+        cut0 = trk[0].p[P_DIST];
+        song.g[G_M1] = 0;
+        mod_macros();
+        mod_begin(&trk[0]);
+        ok = trk[0].p[P_DIST] == cut0;
+        if (MOD(&trk[0]).on) mod_end(&trk[0]);
+        song.g[G_M1] = 63;
+        mod_macros();
+        mod_begin(&trk[0]);
+        ok &= trk[0].p[P_DIST] > cut0 + 50;
+        if (MOD(&trk[0]).on) mod_end(&trk[0]);
+        trk[0].p[P_DIST] = 64; cut0 = 64;                /* (bipolar: below noon turns it down) */
+        song.g[G_M1] = -63;
+        mod_macros();
+        mod_begin(&trk[0]);
+        ok &= trk[0].p[P_DIST] < cut0 - 40;
+        if (MOD(&trk[0]).on) mod_end(&trk[0]);
+        ok &= trk[0].p[P_DIST] == cut0 && mac_routes(0) == 1u && mac_routes(1) == 0u;
+        song.g[G_M1] = 0;
+        trk[1].p[P_M7SRC] = MS_MODW; trk[1].p[P_M7DST] = MD_MAC; trk[1].p[P_M7AMT] = 64;
+        trk[1].mw = 127;
+        mod_macros();
+        ok &= mac_val[0] >= 62 && mac_val[1] == 0;
+        mod_begin(&trk[0]);
+        ok &= trk[0].p[P_DIST] > cut0 + 50;              /* (MACRO 1 moved by T2: T1's DIST with it) */
+        if (MOD(&trk[0]).on) mod_end(&trk[0]);
+        trk[1].mw = 0;
+        trk[0].p[P_M6SRC] = trk[1].p[P_M7SRC] = 0;
+        mod_macros();
+        check("MACROs: M1 moves T1's DIST (none at 0, bipolar), T2's MOD WHEEL on MACRO 1 moves it too, its route counted; "
+              "named", ok && str_eq(N_MSRC[MS_M1], "M1") && str_eq(N_MDST[MD_MAC + 7], "MACRO 8"));
+    }
     check("matrix: the FX DST named (DLY TIME .. CHO FDBK)", str_eq(N_MDST[MD_FX], "DLY TIME") &&
-                                                             str_eq(N_MDST[MD_N - 1], "CHO FDBK"));
+                                                             str_eq(N_MDST[MD_MAC - 1], "CHO FDBK"));
 }
 
 int main(void)

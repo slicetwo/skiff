@@ -12,7 +12,10 @@ static uint8_t *const ml_tab = favorites.factory[ENGI_DIGITAL] + 2;
 static volatile uint8_t *const ml_io = ui.ml.io;         /* (midi_control.c ml_arm, ml_heard) */
 typedef char ml_fits[2u + 3u * ML_N <= sizeof favorites.factory[0] ? 1 : -1];
 
-static uint32_t ml_code(uint32_t id) { return id >= P_E0 ? ML_E0 + id - P_E0 : id + 1u; }
+static uint32_t ml_code(uint32_t id)   /* ((mutable-seq) P_COUNT + m: MACRO m + 1) */
+{
+    return id >= P_COUNT ? ML_M0 + id - P_COUNT : id >= P_E0 ? ML_E0 + id - P_E0 : id + 1u;
+}
 static void ml_put(uint32_t i, uint32_t code, uint32_t cc, uint32_t k)   /* (the ISR reads an entry: never half of one) */
 {
     fm1_irq_off();
@@ -57,7 +60,7 @@ static int ml_drop(uint32_t cc, uint32_t k, uint32_t id)
 static uint32_t ml_learn(uint32_t cc, uint32_t k, uint32_t id)
 {
     uint32_t i;
-    if (!ml_free_cc(cc) || k >= NTRK || id >= P_COUNT)
+    if (!ml_free_cc(cc) || k >= NTRK || id >= P_COUNT + 8u)
         return 2;
     (void)ml_drop(cc, k, id);
     for (i = 0; i < ML_N; i++)
@@ -123,9 +126,27 @@ static void ml_knob(const track_t *t, uint32_t id)
     ml_arm = 1;
     ui.foot_sig = 0;
 }
-/* the picked parameter's name: "T2 CUTOFF" (b: 12 bytes) */
+/* (mutable-seq) MACRO m (0..7) turned: picked while learning (no CC OUT: a MACRO is no track's) */
+static void ml_knob_mac(uint32_t m)
+{
+    if (!ui.ml.on || m >= 8u)
+        return;
+    ui.ml.trk = 0;
+    ui.ml.id = (uint8_t)(P_COUNT + m);
+    ui.ml.pick = 1;
+    ml_heard = 0;
+    ml_arm = 1;
+    ui.foot_sig = 0;
+}
+/* the picked parameter's name: "T2 CUTOFF", ((mutable-seq) "MACRO 3") (b: 12 bytes) */
 static void ml_name(char *b)
 {
+    if (ui.ml.id >= P_COUNT) {
+        str_cpy(b, "MACRO ", 12);
+        b[6] = (char)('1' + (ui.ml.id - P_COUNT) % 8u);
+        b[7] = 0;
+        return;
+    }
     b[0] = 'T';
     b[1] = (char)('1' + ui.ml.trk % NTRK);
     b[2] = ' ';

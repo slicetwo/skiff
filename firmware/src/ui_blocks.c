@@ -25,7 +25,7 @@ static int head_mark(char *b)
     if (ui.home || pg->fam != FAM_SEQ)
         return 0;
     if (pg->graph == GR_SONG) {
-        if (song.playing && lists.song) {          /* ((2.5, the user's 2B) BAR n OF N: where the song is) */
+        if (song.playing && LSONG) {          /* ((2.5, the user's 2B) BAR n OF N: where the song is) */
             uint32_t at, n = song_at(&t, &at);
             if (n) {
                 str_cpy(b, "BAR ", 16);
@@ -33,7 +33,7 @@ static int head_mark(char *b)
                 str_cpy(b + str_len(b), " OF ", 16u - str_len(b));
                 fmt_int(b + str_len(b), (int32_t)((n + 191u) / 192u));
             } else
-                str_cpy(b, lists.song == SONG_ONCE ? "SONG ONCE" : "SONG ON", 16);
+                str_cpy(b, LSONG == SONG_ONCE ? "SONG ONCE" : "SONG ON", 16);
         }
         return b[0] != 0;
     }
@@ -92,7 +92,7 @@ static void draw_head_blocks(void)
     uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u, id, sig;
     int msg = ui.msg_t || ui.layer;
     char pos[12] = "1.1", b[8], pn[16], mk[16];      /* (stopped: PLAY starts from the top) */
-    uint32_t s_k, s_at, s_n = lists.song && song.playing ? song_at(&s_k, &s_at) : 0u;   /* ((2.5, 2B) the song strip) */
+    uint32_t s_k, s_at, s_n = LSONG && song.playing ? song_at(&s_k, &s_at) : 0u;   /* ((2.5, 2B) the song strip) */
     int32_t x, lx;
     uint16_t ic;
     int mark = head_mark(mk);                        /* ((Skiff phase 5) SONG ON, the pattern edited) */

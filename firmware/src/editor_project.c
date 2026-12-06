@@ -42,7 +42,7 @@ static int ed_project_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
     if (cmd == ED_TRANSPORT) {
         if (n && a[0] == 4u)
             rec_tap();
-        else if (n && a[0] == 1u && !song.playing && !seq_counting() && lists.song == SONG_ONCE)
+        else if (n && a[0] == 1u && !song.playing && !seq_counting() && LSONG == SONG_ONCE)
             song_top();                                /* ((2.0) as the panel's PLAY: SONG ONCE from the top, */
         else if (n && a[0] == 1u && !song.playing && !seq_counting()) {
             chain_top();                               /* a chain from its first part) */

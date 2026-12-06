@@ -46,13 +46,23 @@
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v2.7.2-ms7"   /* Skiff's ((mutable-seq) -msN: this fork's build); shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "v2.7.2-ms8"   /* Skiff's ((mutable-seq) -msN: this fork's build); shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
 #endif
+/* (mutable-seq) this fork's unit has no browser editor (editor.c: SysEx edits, user samples, backups), no cast and no
+ * song (SONG ON / ONCE, an entry's sound: the lists stay, the patterns A..P and CHAIN): the host's tests (no flash)
+ * build them all as before */
+#ifndef SKIFF_EDITOR
+#define SKIFF_EDITOR (FELUCCA_OTA && !FELUCCA_FLASH)
+#endif
+#ifndef SKIFF_SONG
+#define SKIFF_SONG (!FELUCCA_FLASH)
+#endif
 #ifndef FELUCCA_CAST
-#define FELUCCA_CAST FELUCCA_OTA     /* (Skiff Studio) the cast (cast.c); the SMK-37's own controls too (X V D A) */
+#define FELUCCA_CAST (FELUCCA_OTA && !FELUCCA_FLASH)   /* (Skiff Studio) the cast (cast.c); the SMK-37's own controls too
+                                                       * (X V D A); ((mutable-seq) not on the unit) */
 #endif
 #ifndef FELUCCA_CPU2
 #define FELUCCA_CPU2 1           /* (Skiff 1.3, as Felucca 1.6.1) 1: the second core is built in and renders some tracks when
@@ -159,7 +169,9 @@ static void cast_piece(void);
 #if FELUCCA_OTA
 #include "ota.c"
 #include "ota_hw.c"
+#if SKIFF_EDITOR
 #include "editor.c"              /* web editor SysEx (needs the OTA SysEx plumbing) */
+#endif
 #endif
 #if FELUCCA_CDC
 #include "console.c"

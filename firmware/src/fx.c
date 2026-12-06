@@ -1592,6 +1592,7 @@ static void mix_block(int32_t *out, uint32_t n)
     events_block(n);
     duck_block(n);                                      /* (Skiff) the ducking's gains (duck.c) */
     perf = AUDIO_FAR(perf_begin)(n);                    /* the FX hold layer at work (perform.c; its code in RAM) */
+    AUDIO_FAR(mod_macros)();                            /* ((mutable-seq) the MACROs for the tracks' blocks: mod.c) */
 #if FELUCCA_CPU2
     {
         uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u;

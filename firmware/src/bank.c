@@ -897,6 +897,8 @@ static int pat_load(track_t *t, uint32_t id)
  * (none set, its user slot erased since, an engine the track may not play: the track's sound stays) ---- */
 static int esnd_make(uint32_t k, const uint8_t *b, esnd_t *s)
 {
+    if (!SKIFF_SONG)                                   /* ((mutable-seq) no entry's sound on the unit) */
+        return 0;
     uint32_t eng = b[0] - 1u, u = b[0] & 127u, pi;
     s->kit = s->fm6 = 0;
     if (b[0] & 128u) {
@@ -1257,7 +1259,7 @@ static int bank_switch(uint32_t k, uint32_t e)
         return 0;
     return stage_entry(k, e, launch_mode(), 0, 0);
 }
-/* ---- (phase 5) the song (SONG on: lists.song): each track plays its list in turn, after the last the first; an entry's
+/* ---- (phase 5) the song (SONG on: LSONG): each track plays its list in turn, after the last the first; an entry's
  * repeats its passes (launch.c launch_due). (1.2.1, #12) An empty entry between a track's first and last pattern is a
  * rest (silence for its REPS passes of the track's LEN); the empty ones after its last end the list (were: every empty
  * entry passed over). (#28) A REST (SONG's PATTERN knob) is such a rest wherever it is: the list runs from its first
@@ -1310,7 +1312,7 @@ static void song_poll(void)
             blk = ent_block(k, cur = lists.cur[k] % NENT, &b0, &b1);
             wait = chain_go[k] && (!blk || cur == b1);
         }
-        if (!lists.song) {                         /* SONG off: a song's next dropped; ((2.0, #44) a chain loops: its
+        if (!LSONG) {                         /* SONG off: a song's next dropped; ((2.0, #44) a chain loops: its
                                                     * next part, its first after its last) */
             e = blk ? (cur < b1 ? cur + 1u : b0) : NENT;
             if (q->armed && q->adv && q->slot != e) {
@@ -1340,7 +1342,7 @@ static void song_poll(void)
             continue;
         }
         rp = blk ? 1u : ent_reps(k, cur);          /* (the passes before what comes after it: a chain's last, one) */
-        if (lists.song == SONG_ONCE && cur >= last) {   /* (its end: a rest after its last REPS) */
+        if (LSONG == SONG_ONCE && cur >= last) {   /* (its end: a rest after its last REPS) */
             if (stage_entry(k, cur > last || last + 1u == NENT ? cur : last + 1u, LAUNCH_LOOP, 2u,
                             cur > last ? 1u : rp) != 4)   /* (4: no room yet, as below) */
                 song_end |= (uint8_t)(1u << k);
@@ -1351,7 +1353,7 @@ static void song_poll(void)
             (void)stage_entry(k, e, LAUNCH_LOOP, 1u, rp);
     }
     sp_was = song.playing;
-    if (lists.song == SONG_ONCE && song.playing && live && ended == live)
+    if (LSONG == SONG_ONCE && song.playing && live && ended == live)
         song_rewind();                             /* (the last track's end came in: the song is over) */
 }
 /* every track on its list's first entry, stopped (what is staged dropped, a mute staged turned) */

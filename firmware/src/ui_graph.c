@@ -1287,6 +1287,37 @@ static void graph_lfox(const track_t *t, const page_t *pg, uint16_t c)
     }
 }
 
+/* (mutable-seq) MACRO A, B: the page's four MACROs, each a bar as it plays (mac_val: its LFOs on it too), a line where
+ * it is set, its name, how many routes (every track's slots) take it */
+static void graph_macro(const page_t *pg, uint16_t c)
+{
+    uint32_t j;
+    for (j = 0; j < 4u; j++) {
+        uint32_t m = pg->id[j] - G_M1, r = mac_routes(m);
+        int32_t w = 36, x0 = PANEL_X0 + (int32_t)j * (PANEL_W / 4) + (PANEL_W / 4 - w) / 2, top = 22, h = graph_ht - 44;
+        int32_t v = mac_val[m % 8u], set = song.g[G_M1 + m % 8u], mid = top + h / 2, hv = v * (h / 2) / 63,
+                hs = set * (h / 2) / 63;                 /* (bipolar: 0 at the middle) */
+        char b[12];
+        cv_rect(x0, top, w, h, T_RAISE);
+        if (hv > 0)
+            cv_rect(x0, mid - hv, w, hv, r ? c : T_MID);
+        else if (hv < 0)
+            cv_rect(x0, mid, w, -hv, r ? c : T_MID);
+        cv_rect(x0 + 2, mid, w - 4, 1, T_MID);
+        cv_rect(x0 - 3, mid - hs - 1, w + 6, 2, T_TEXT);
+        b[0] = 'M';
+        b[1] = (char)('1' + m);
+        b[2] = 0;
+        cv_text(x0 + w / 2 - text_w(&AF_S, b) / 2, 4, &AF_S, b, T_TEXT);
+        if (r) {
+            b[0] = (char)('0' + (r > 9u ? 9u : r));
+            str_cpy(b + 1, r == 1u ? " ROUTE" : " ROUTES", sizeof b - 1u);
+        } else
+            str_cpy(b, "-", sizeof b);
+        cv_text(x0 + w / 2 - text_w(&AF_S, b) / 2, graph_ht - 4 - AF_S.asc, &AF_S, b, T_MID);
+    }
+}
+
 static uint32_t steps_hash(const track_t *t)
 {
     uint32_t h = 2166136261u, i;
@@ -1877,6 +1908,9 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_ADSR)                        /* (Skiff) the point (curve) of the knob
                                                       * just turned */
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
+    if (pg->graph == GR_MACRO)                       /* ((mutable-seq) the MACROs as they play, their routes) */
+        for (i = 0; i < 8u; i++)
+            h = (h ^ (uint32_t)mac_val[i] ^ mac_routes(i) << 8) * 16777619u;
     if (pg->graph == GR_LFOX)                        /* ((mutable-seq) LFO B..D as they run: their dots) */
         for (i = 0; i < 3u; i++) {
             const lfox_t *l = &lfox[(uint32_t)(t - trk) % NTRK][i];
@@ -3024,6 +3058,12 @@ static void draw_graph(void)
             break;
         case GR_MARBLES:
             graph_marbles(t, c);
+            break;
+        case GR_MACRO:                               /* ((mutable-seq) the MACROs) */
+            cv_oy = GOY;
+            graph_ht = 100 + 2 * pad;
+            graph_macro(pg, c);
+            graph_ht = 100;
             break;
         case GR_LFOX:                                /* ((mutable-seq) as LFO's) */
             cv_oy = GOY;

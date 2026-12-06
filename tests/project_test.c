@@ -1010,11 +1010,11 @@ int main(void)
                      c.dx_on && !memcmp(c.dx, a.dx, sizeof a.dx) && c.fm6[k][5] == 77u && c.parts == PROJ_PARTS &&
                      c.phys == PROJ_PHYS);
         g0 = PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + DV_NLANE * 11u + NTRK * FM6_PACKED;
-        p0 = g0 + 1u + 2u * G_COUNT + 3u;                /* T1's parameters (its count first) */
+        p0 = g0 + 1u + 2u * GSID_COUNT + 3u;                /* T1's parameters (its count first) */
         p1 = p0 + 1u + SID_COUNT + 3u;                   /* T2's */
         ok = ((const uint32_t *)st.raw)[0] == PROJ_MAGIC4 && ((const uint32_t *)st.raw)[1] == 2560u && st.raw[8] == 1u &&
              st.raw[PROJ_ENT4 + (k * NENT + 15u) * 4u] == 64u && st.raw[PROJ_ENT4 + (k * NENT + 15u) * 4u + 1u] == 16u &&
-             st.raw[g0] == G_COUNT && st.raw[p0] == SID_COUNT && st.raw[p1 - 3u] == a.t[1].engine &&
+             st.raw[g0] == GSID_COUNT && st.raw[p0] == SID_COUNT && st.raw[p1 - 3u] == a.t[1].engine &&
              st.raw[p1 + 1u + P_LEVEL] == (uint8_t)(a.t[1].p[P_LEVEL] + 64) &&
              p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT <= 2544u && !memcmp(st.raw + 2544u, "SKF4 TEST", 9);
         bad += check("  2560 bytes: layout 1, the lists at 10 (4 bytes an entry), globals and tracks by count, name at "
@@ -1024,20 +1024,41 @@ int main(void)
         ok = proj_pack2(&st2, &a, &PROJ_SKF3) && proj_import(&c, &st2, (int)PROJ_STORE3) && proj_pack2(&st, &c, PROJ_SKF) &&
              proj_import(&d, &st, (int)PROJ_STORE4) && !memcmp(&c, &d, sizeof c);
         bad += check("  an SKF3 project saved as SKF4: the same project", ok);
+        {   /* (mutable-seq) the MACROs: in the REPS bytes' spare bits (flags bit 0), REPS and CHAIN as they were */
+            static const int16_t MV[8] = {0, 63, -63, 1, -1, 33, -40, 20};
+            project_t m = a;
+            uint32_t k2;
+            for (k2 = 0; k2 < 8u; k2++)
+                m.g[G_M1 + k2] = MV[k2];
+            ok = proj_pack2(&st2, &m, PROJ_SKF) && st2.raw[9] == 1u && proj_import(&c, &st2, (int)PROJ_STORE4) &&
+                 !memcmp(c.g, m.g, sizeof m.g) && !memcmp(c.ent, m.ent, sizeof m.ent);
+            st2.raw[9] = 0;                             /* (a record of before: no MACROs in it) */
+            for (k2 = 0; k2 < NTRK * NENT; k2++)
+                st2.raw[10u + 4u * k2 + 1u] &= 31u;
+            {
+                uint32_t sum2 = proj_hash(st2.raw, PROJ_STORE4 - 4u);
+                memcpy(st2.raw + PROJ_STORE4 - 4u, &sum2, 4);
+            }
+            ok &= proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(c.ent, m.ent, sizeof m.ent);
+            for (k2 = 0; k2 < 8u; k2++)
+                ok &= c.g[G_M1 + k2] == GP[G_M1 + k2].def;
+            bad += check("  (mutable-seq) the 8 MACROs kept in the REPS bytes (REPS, CHAIN as they were); a record before "
+                         "them: their defaults", ok);
+        }
         (void)proj_pack2(&st, &a, PROJ_SKF);
         (void)proj_import(&d, &st, (int)PROJ_STORE4);
         if (p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT + 6u <= 2544u) {   /* ((mutable-seq) the record is full now:
                                                          * 37 globals, 184 ids a track fill its 2544 bytes; a newer one
                                                          * could hold no more in this format) */
             skf4_edit(&st2, &st, p0 + 1u + SID_COUNT, 2, p0, 2);             /* (a newer firmware's: 2 more on T1, */
-            skf4_edit(&st2, &st2, g0 + 1u + 2u * G_COUNT, 4, g0, 2);         /* 2 more globals) */
+            skf4_edit(&st2, &st2, g0 + 1u + 2u * GSID_COUNT, 4, g0, 2);         /* 2 more globals) */
             ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(&c, &d, sizeof c);
         } else
             ok = p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT == 2544u;
         bad += check("  a newer record (more globals, more parameters): theirs passed over, the same project ((mutable-seq) "
                      "or the record full: none can be)", ok);
         skf4_edit(&st2, &st, p1 + 1u + 100u, -(int)(SID_COUNT - 100u), p1, -(int)(SID_COUNT - 100u));
-        skf4_edit(&st2, &st2, g0 + 1u + 2u * 20u, -2 * (int)(G_COUNT - 20u), g0, -(int)(G_COUNT - 20u));
+        skf4_edit(&st2, &st2, g0 + 1u + 2u * 20u, -2 * (int)(GSID_COUNT - 20u), g0, -(int)(GSID_COUNT - 20u));
         ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(c.t[0].p, a.t[0].p, sizeof a.t[0].p) &&
              !memcmp(c.t[2].p, a.t[2].p, sizeof a.t[2].p) && c.t[2].engine == a.t[2].engine;
         for (i = 0; i < P_COUNT; i++)
@@ -1045,10 +1066,11 @@ int main(void)
                                                      : param_desc_of(a.t[1].engine, i)->def);   /* ((mutable-seq) the
                                                      * reclaimed ids of a record of before: defaults) */
         for (i = 0; i < G_COUNT; i++)
-            ok &= c.g[i] == (i < 20u ? a.g[i] : i == G_DMODE ? DM_MONO : GP[i].def);
+            ok &= c.g[i] == (i < 20u || i >= G_M1 ? a.g[i] : i == G_DMODE ? DM_MONO : GP[i].def);   /* ((mutable-seq) the
+                                                         * MACROs in the REPS bytes still) */
         bad += check("  an older record (20 globals, 100 parameters on T2): the rest at their defaults (the delay MONO)", ok);
-        skf4_edit(&st2, &st, g0 + 1u + 2u * G_DMODE, -2 * (int)(G_COUNT - G_DMODE), g0,   /* ((2.5) 2.2's record: 27 */
-                  -(int)(G_COUNT - G_DMODE));                                      /* globals; (mutable-seq) 37 now) */
+        skf4_edit(&st2, &st, g0 + 1u + 2u * G_DMODE, -2 * (int)(GSID_COUNT - G_DMODE), g0,   /* ((2.5) 2.2's record: 27 */
+                  -(int)(GSID_COUNT - G_DMODE));                                      /* globals; (mutable-seq) 37 now) */
         ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(c.g, a.g, 2u * G_DMODE) && a.g[G_DMODE] != DM_MONO &&
              c.g[G_DMODE] == DM_MONO && st2.raw[g0] == 27u && GP[G_DMODE].def == DM_STEREO;
         bad += check("  (2.5) 2.2's record (27 globals): the delay MONO, as it played (a new project: STEREO)", ok);
@@ -1096,7 +1118,10 @@ int main(void)
             r[i] = 99;
         ok = n == 1u + P_COUNT && b[0] == P_COUNT && sid_get(r, b, n) == n && !memcmp(r, p, sizeof p);
         n = gsid_put(b, g);
-        ok &= n == 1u + 2u * G_COUNT && gsid_get(h, b, n) == n && !memcmp(h, g, sizeof g);
+        memcpy(h, g, sizeof h);                         /* ((mutable-seq) the MACROs not among them: as they were) */
+        for (i = 0; i < GSID_COUNT; i++)
+            h[i] = 0;
+        ok &= n == 1u + 2u * GSID_COUNT && gsid_get(h, b, n) == n && !memcmp(h, g, sizeof g);
         bad += check("(2.0) stored ids: a track's parameters and the globals by number, back as they were", ok);
         (void)sid_put(b, p);
         b[0] = (uint8_t)(P_COUNT + 5u);                  /* (a newer firmware's: five more numbers, unknown here) */

@@ -199,7 +199,11 @@ static const proj_fmt_t PROJ_SKF3 = {PROJ_MAGIC3, PROJ_STORE3, 6u, PROJ_SCENES, 
  * the DRUM-X kit (PROJ_DX_MARK
  * and its lanes; 0: the factory's), the FM6 patches; then the globals by GSID and each track's engine, preset, user
  * slot + 1 (#20's, 0 none) and parameters by SID, the counts the record's (a newer one's past ours passed over, an
- * older one's missing at their defaults); the name, the hash last. Room for about 50 more parameters a track */
+ * older one's missing at their defaults); the name, the hash last. Room for about 50 more parameters a track.
+ * (mutable-seq) Flags bit 0 (PROJ_F_MAC): the 8 MACROs (G_M1 .., 7 bits each, M1's low bit first) in the REPS bytes'
+ * three spare bits (5..7), the entries in order: firmware before refuses such a record (a REPS past CHAIN); one without
+ * the bit: the MACROs at their defaults. (Its 37 globals and 184 ids a track fill the 2544 bytes: nothing more fits.) */
+#define PROJ_F_MAC 1u
 #define PROJ_MAGIC4 0x534B4634u
 #define PROJ_STORE4 2560u
 #define PROJ_LAYOUT4 1u
@@ -1020,10 +1024,17 @@ static int proj_pack4(project_store_t *out, const project_t *q)
     if (!proj_ent_ok(q)) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &PROJ_SKF4.magic, 4); memcpy(b + 4, &PROJ_SKF4.size, 4);
     b[8] = PROJ_LAYOUT4;
+    b[9] = PROJ_F_MAC;                                  /* ((mutable-seq) the MACROs in the REPS bytes) */
     for (t = 0; t < NTRK; t++)
         for (e = 0; e < NENT; e++, pos += 4u) {            /* (+2, +3: the entry's sound, #30) */
+            uint32_t j = t * NENT + e, m, bit = 0;
+            for (m = 0; m < 3u; m++) {                  /* (bits 3j .. 3j + 2 of the MACROs' 56) */
+                uint32_t at = 3u * j + m;
+                if (at < 56u)
+                    bit |= (((uint32_t)clamp(q->g[G_M1 + at / 7u] + 64, 1, 127) >> (at % 7u)) & 1u) << (5u + m);
+            }
             b[pos] = q->ent[t][e][0];
-            b[pos + 1u] = q->ent[t][e][1];
+            b[pos + 1u] = (uint8_t)(q->ent[t][e][1] | bit);
             b[pos + 2u] = q->snd[t][e][0];
             b[pos + 3u] = q->snd[t][e][1];
         }
@@ -1053,14 +1064,21 @@ static int proj_pack4(project_store_t *out, const project_t *q)
 static int proj_unpack4(project_t *q, const uint8_t *b)
 {
     uint32_t pos = PROJ_ENT4, end = PROJ_NAME_AT(&PROJ_SKF4), t, e, n, sum;
+    uint8_t mac[8] = {0};
     memcpy(&sum, b + PROJ_STORE4 - 4u, 4);
     if (b[8] != PROJ_LAYOUT4 || sum != proj_hash(b, PROJ_STORE4 - 4u)) return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     q->parts = PROJ_PARTS; q->phys = PROJ_PHYS;
     for (t = 0; t < NTRK; t++)
         for (e = 0; e < NENT; e++, pos += 4u) {
+            uint32_t j = t * NENT + e, m;
             q->ent[t][e][0] = b[pos];
-            q->ent[t][e][1] = b[pos + 1u];
+            q->ent[t][e][1] = (uint8_t)(b[9] & PROJ_F_MAC ? b[pos + 1u] & 31u : b[pos + 1u]);
+            for (m = 0; m < 3u && (b[9] & PROJ_F_MAC); m++) {   /* ((mutable-seq) the MACROs' bits: proj_pack4) */
+                uint32_t at = 3u * j + m;
+                if (at < 56u)
+                    mac[at / 7u] |= (uint8_t)(((b[pos + 1u] >> (5u + m)) & 1u) << (at % 7u));
+            }
             q->snd[t][e][0] = b[pos + 2u];             /* ((#30) as it is: one no longer there plays none, esnd_make) */
             q->snd[t][e][1] = b[pos + 3u];
         }
@@ -1079,6 +1097,8 @@ static int proj_unpack4(project_t *q, const uint8_t *b)
     for (e = 0; e < G_COUNT; e++)
         q->g[e] = GP[e].def;
     if (!(n = gsid_get(q->g, b + pos, end - pos))) return 0;
+    for (e = 0; e < 8u; e++)                            /* ((mutable-seq) the MACROs: the REPS bytes', else defaults) */
+        q->g[G_M1 + e] = b[9] & PROJ_F_MAC ? (int16_t)clamp(mac[e] - 64, -63, 63) : GP[G_M1 + e].def;   /* (+64) */
     if (b[pos] <= G_DMODE)                               /* ((2.5) a record before it (2.2's: 27): MONO, as it played */
         q->g[G_DMODE] = DM_MONO;
     pos += n;

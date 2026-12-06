@@ -621,6 +621,22 @@ DAMP, PLT DIFF, PLT MOD, CHO RATE, CHO DPTH, CHO FDBK. The FX are shared, so eve
 SCL layer: **OCT+ (ALL)** copies the track's ROOT and SCALE to every other track (drum tracks apart); OCT- puts them
 all back.
 
+### MACROs (mutable-seq)
+
+Eight macro knobs on **MACRO A** (M1..M4) and **MACRO B** (M5..M8), right after MIXER on GLO. Each is a source in
+every track's MOD slots (**M1** .. **M8**, bipolar: 0 at noon does nothing, right adds, left takes away), so one macro drives as many
+settings as you route it to, on one track or several, each with its own AMOUNT (negative turns things down). Each is
+also a destination (**MACRO 1** .. **MACRO 8**): an LFO, the mod wheel or anything else on it moves everything it
+drives. The page shows each macro as set (the line), as it plays (the bar) and how many routes take it. Projects keep
+them (in the pattern lists' REPS bytes' spare bits: the project record has no other room).
+MIDI LEARN takes them too: MENU > MIDI > MIDI LEARN, turn a macro's knob on MACRO A / B, send a CC (any channel MIDI IN
+hears): CC 0 is full left, 64 noon, 127 full right. They count among MIDI LEARN's 10.
+
+### Removed on the unit (mutable-seq)
+
+No browser editor (Skiff Studio, USB SysEx editing, user sample upload, backups) and no cast; no song (SONG ON / ONCE,
+an entry's own sound): the pattern lists A..P stay, with REPS and CHAIN. The firmware updater over USB stays.
+
 ### USB HOST (mutable-seq)
 
 MENU › MIDI › **USB HOST** ON makes the USB-C port the host of a USB-MIDI device, typically a second FM-1 on a

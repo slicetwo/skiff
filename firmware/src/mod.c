@@ -48,9 +48,10 @@
  * Nothing active (every slot with SRC, DST or AMT at 0): no work, and the sound is bit-identical. */
 enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_ENV2, MS_SH, MS_SLEW,
        MS_LFOB, MS_LFOC, MS_LFOD,   /* ((mutable-seq) LFO B, C, D: lfox.c) */
+       MS_M1, MS_M8 = MS_M1 + 7,    /* ((mutable-seq) the MACROs, -1 .. +1 (0 at noon): mac_val) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_N = MD_FX + 17 };   /*
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_MAC = MD_FX + 17, MD_N = MD_MAC + 8 };   /*
                                                          * ((mutable-seq) INS: the INSERT's A B C MIX, per block) */   /* ((mutable-seq) LX: LFO
                                                          * B, C, D's RATE SHAPE SLOPE, lfox.c lfox_tick) */   /* (append only: the stored values keep
                                                          * their meaning; (mutable-seq) G1..G8: mod_gen) */
@@ -70,7 +71,7 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P
 #define MD_NFX 17u
 static const uint8_t FXD_G[MD_NFX] = {0xFF, G_DFDBK, G_DCOLOR, G_DMIX, G_DA, G_DB, G_DC, G_DD, G_DREV, G_DCHO,
                                       G_RSIZE, G_RDAMP, G_RDIFF, G_RMOD, G_CRATE, G_CDEPTH, G_CFDBK};
-_Static_assert(MD_N == MD_FX + MD_NFX, "a DST a FX global");
+_Static_assert(MD_MAC == MD_FX + MD_NFX, "a DST a FX global");
 _Static_assert(P_IB == P_IA + 1 && P_IC == P_IA + 2 && P_IMIX == P_IA + 3, "the INSERT's A B C MIX in a row");
 
 /* the track parameter of a per-block destination */
@@ -123,6 +124,9 @@ typedef struct {
     uint8_t run, pad[3];
 } lfox_t;
 static lfox_t lfox[NTRK][3];
+/* (mutable-seq) the 8 MACROs as this block plays them (mod_macros): G_M1.. with every track's slots on MACRO 1..8 (the
+ * values of the block before: a MACRO on itself drifts, no loop), 0 .. 127 */
+static int16_t mac_val[8];
 
 /* (1.3) S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar */
 static int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
@@ -141,6 +145,9 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
     case MS_LFOC:
     case MS_LFOD:
         return lfox[(uint32_t)(t - trk) % NTRK][s - MS_LFOB].out;
+    case MS_M1: case MS_M1 + 1: case MS_M1 + 2: case MS_M1 + 3:
+    case MS_M1 + 4: case MS_M1 + 5: case MS_M1 + 6: case MS_M8:
+        return mac_val[s - MS_M1] * 520;                 /* (-63..63: about -1..+1) */
     case MS_ENV:
         return t->m_env;
     case MS_VEL:
@@ -182,6 +189,35 @@ static int32_t mod_dsum(const track_t *t, uint32_t dst, int32_t range)   /* ((mu
 }
 /* (mutable-seq) every track's slots on the FX (MD_FX ..): their offsets into off[MD_NFX] (AMT 64: the global's whole
  * range; DLY TIME's 127, fx.c fx_mod). 0: none */
+/* (mutable-seq) the MACROs for this block (fx.c, before the tracks): each set value with every track's slots on its
+ * MACRO n (AMT 64: the whole 0 .. 127); the sources as the block before left them */
+static void mod_macros(void)
+{
+    int32_t off[8] = {0};
+    uint32_t t, k;
+    for (t = 0; t < NTRK; t++) {
+        const track_t *tr = &trk[t];
+        const int16_t *p = tr->p;
+        for (k = 0; k < NMSLOT; k++) {
+            uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)];
+            int32_t a = p[MSL(k, 2)];
+            if (d < MD_MAC || d >= MD_N || !s || !a || s >= MS_N)
+                continue;
+            off[d - MD_MAC] += (((mod_tsrc(tr, s, mulq15(tr->lfo_val, tr->lfo_fade)) * a) >> 6) * 127) >> 15;
+        }
+    }
+    for (k = 0; k < 8u; k++)
+        mac_val[k] = (int16_t)clamp(song.g[G_M1 + k] + off[k], -63, 63);
+}
+/* how many slots, every track's, take MACRO k (0..7) as their source (the MACRO pages) */
+static uint32_t mac_routes(uint32_t m)
+{
+    uint32_t t, k, n = 0;
+    for (t = 0; t < NTRK; t++)
+        for (k = 0; k < NMSLOT; k++)
+            n += trk[t].p[MSL(k, 0)] == (int16_t)(MS_M1 + m) && trk[t].p[MSL(k, 1)] && trk[t].p[MSL(k, 2)];
+    return n;
+}
 static int mod_fx(int32_t *off)
 {
     uint32_t t, k;

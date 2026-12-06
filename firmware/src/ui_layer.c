@@ -706,7 +706,7 @@ static int layer_play(void)
         ui_message("RESTART: CLOCK EXTERNAL");
         return 1;
     }
-    if (lists.song)
+    if (LSONG)
         song_top();
     else if (song.playing)
         transport_req = 3;

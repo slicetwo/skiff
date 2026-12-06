@@ -106,7 +106,7 @@ static int mom_turn(uint32_t k, int32_t s)
     g = vp && vp >= song.g && vp < song.g + G_COUNT ? (uint32_t)(vp - song.g) : G_COUNT;
     if (!d || !vp || d->max == d->min ||
         !((vp >= TSEL->p && vp < TSEL->p + P_COUNT) || (g <= G_CDEPTH && g != G_CLOCK) || g == G_RTYPE ||
-          g == G_CMODE || g == G_CFDBK || (g >= G_DA && g <= G_RMOD)))   /* ((mutable-seq) the FX's new ones too) */
+          g == G_CMODE || g == G_CFDBK || (g >= G_DA && g <= G_M8)))   /* ((mutable-seq) the FX's new ones, the MACROs */
         return 0;                                      /* (only the values a sound and the FX are: no CLK, no actions) */
     i = mom_held(0);
     if (!mom_hold(vp, d->fmt == F_ENUM)) {             /* (the first turn of this value: what it was) */
@@ -560,7 +560,7 @@ static void play_press(void)
     sl_on = 0;                                          /* ((2.5) a PLAY of its own: not SONG's entry (seq.c seq_go) */
     if (layer_play())
         return;
-    if (lists.song == SONG_ONCE && !song.playing && !seq_counting()) {
+    if (LSONG == SONG_ONCE && !song.playing && !seq_counting()) {
         song_top();                                     /* ((2.0, #47) SONG ONCE: from every track's first entry) */
     } else if (song.playing || seq_counting()) {
         transport_req = 2;
@@ -1455,6 +1455,9 @@ static int song_pick_ok(uint32_t v, uint32_t own)
         return 1;
     if (v == SPICK_COPY || v == SPICK_COPYP)          /* ((2.0, #33) COPY+: an empty entry after it) */
         return own && own <= NPAT && (v == SPICK_COPY || ent_free_after(song.sel % NTRK, sg.entry % NENT) < NENT);
+    if (v == SPICK_SOUND || v == SPICK_NOSND)         /* ((mutable-seq) no entry's sound on the unit) */
+        if (!SKIFF_SONG)
+            return 0;
     if (v == SPICK_CLEAR || v == SPICK_SOUND)         /* ((Skiff U2) CLEAR after COPY: was EDIT; (2.0, #30) SOUND: an */
         return own != 0u;                             /* entry's, a pattern's or a REST's) */
     if (v == SPICK_NOSND)                             /* (.. NO SOUND: one with a sound) */
@@ -1493,8 +1496,8 @@ static void song_knob(uint32_t slot, int32_t steps)
         int32_t r = lists.ent[k][e][1] == REPS_CHAIN ? -1 : (int32_t)lists.ent[k][e][1];
         r = clamp(r + steps, ent_on(k, e) && e + 1u < NENT ? -1 : 0, 15);
         lists.ent[k][e][1] = (uint8_t)(r < 0 ? REPS_CHAIN : r);
-    } else {
-        lists.song = (uint8_t)clamp((int32_t)lists.song + (steps > 0 ? 1 : -1), SONG_OFF, SONG_ONCE);   /* ((2.0) ONCE) */
+    } else if (SKIFF_SONG) {                            /* ((mutable-seq) no SONG on the unit) */
+        lists.song = (uint8_t)clamp((int32_t)LSONG + (steps > 0 ? 1 : -1), SONG_OFF, SONG_ONCE);   /* ((2.0) ONCE) */
     }
 }
 
@@ -1611,7 +1614,8 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (vp >= TSEL->p && vp < TSEL->p + P_COUNT) {     /* ((2.5) a track's own: FX > DELAY's SEND, not its TIME) */
         motion_capture(TSEL, (uint32_t)(vp - TSEL->p), *vp);
         ml_knob(TSEL, (uint32_t)(vp - TSEL->p));        /* ((1.3) MIDI LEARN: picked) */
-    }
+    } else if (vp >= &song.g[G_M1] && vp <= &song.g[G_M8])
+        ml_knob_mac((uint32_t)(vp - &song.g[G_M1]));    /* ((mutable-seq) a MACRO: learnable) */
 }
 
 /* (2.5, the user's 3A) SAVE > PROJECT's CLEAR SONG: the song's lists emptied (every track's entries, their sounds,

@@ -91,7 +91,8 @@ static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_O
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
 static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2",
-                                    "S&H", "SLEW", "LFO B", "LFO C", "LFO D"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
+                                    "S&H", "SLEW", "LFO B", "LFO C", "LFO D",
+                                    "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
                                                          * (mutable-seq) LFO B..D) */
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
@@ -102,7 +103,9 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "INS A", "INS B", "INS C", "INS MIX",   /* ((mutable-seq) the INSERT's) */
                                      "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D",
                                      "DLY>REV", "DLY>CHO", "REV SIZE", "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE",
-                                     "CHO DPTH", "CHO FDBK"};   /* ((mutable-seq) the FX: mod.c MD_FX) */   /* ((mutable-seq) the generator's
+                                     "CHO DPTH", "CHO FDBK",   /* ((mutable-seq) the FX: mod.c MD_FX) */
+                                     "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7",
+                                     "MACRO 8"};   /* ((mutable-seq) mod.c MD_MAC) */   /* ((mutable-seq) the generator's
                                                          * block P_G0..P_G7 at each step (mod.c mod_gen): its names */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6",
@@ -291,6 +294,9 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RPRE] = PD("PRE", F_PCT, 0, 127, 10),
     [G_RDIFF] = PD("DIFFUSE", F_PCT, 0, 127, 100),
     [G_RMOD] = PD("MOD", F_PCT, 0, 127, 40),
+#define GMAC(k) [G_M1 + k - 1] = PD("M" #k, F_INT, -63, 63, 0)   /* (bipolar: 0 at noon) */
+    GMAC(1), GMAC(2), GMAC(3), GMAC(4), GMAC(5), GMAC(6), GMAC(7), GMAC(8),   /* ((mutable-seq) the MACROs) */
+#undef GMAC
 };
 
 /* (mutable-seq) the DELAY MODE's own values (G_DA .. G_DD) as each MODE means them (fx_dly.c); a MODE's knob with
@@ -661,7 +667,8 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_EUCLID,                  /* (mutable-seq) SEQ > EUCLID: LANE, its HITS STEPS ROTATE (page_desc), the rings */
        GR_GRIDS,                   /* (mutable-seq) SEQ > GRIDS, DENSITY: the generated bar */
        GR_MARBLES,                 /* (mutable-seq) SEQ > MARBLES, MARBLES 2: the loop's notes */
-       GR_LFOX };                  /* (mutable-seq) LFO B, C, D, MODES, SYNCS: the shapes (lfox.c) */
+       GR_LFOX,                    /* (mutable-seq) LFO B, C, D, MODES, SYNCS: the shapes (lfox.c) */
+       GR_MACRO };                 /* (mutable-seq) MACRO A, B: the four, as set and as moved, their routes */
 
 typedef struct {
     const char *title;
@@ -727,6 +734,8 @@ static const page_t PAGES[] = {
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_VOICE2, {P_ALLOC, P_DETUNE, P_SPRD, 0xFF}},   /* ((U3, R4) PAN MUTE: MIXER's;
                                                                                      * (1.3) SPREAD) */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* GLO button; LEVEL PAN REV MUTE */
+    {"MACRO A", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1, G_M1 + 1, G_M1 + 2, G_M1 + 3}},   /* ((mutable-seq) the MACROs: mod.c */
+    {"MACRO B", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1 + 4, G_M1 + 5, G_M1 + 6, G_M8}},   /* M1..M8, MACRO 1..8) */
     {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* ((U3, N4) the buses: FX's before) */
     {"DELAY 2", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DA, G_DB, G_DC, G_DD}},   /* ((mutable-seq) the MODE's own: DLY_DESC) */
     {"DLY SENDS", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, 0xFF, 0xFF}},   /* ((mutable-seq) its return onward */

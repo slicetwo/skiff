@@ -272,7 +272,9 @@ static uint32_t mod_src_icon(int32_t s)
 {
     static const uint8_t I[MS_N] = {ICON_MOD, ICON_LFO_WAVE, ICON_ENV, ICON_ACCENT, ICON_KEYTRACK, ICON_PROB,
                                     ICON_MOD, ICON_MIDI, ICON_LEVEL, ICON_ENV,   /* ((Skiff phase 9) ENV2: ENV's) */
-                                    [MS_LFOB] = ICON_LFO_WAVE, ICON_LFO_WAVE, ICON_LFO_WAVE};   /* ((mutable-seq) B..D) */
+                                    [MS_LFOB] = ICON_LFO_WAVE, ICON_LFO_WAVE, ICON_LFO_WAVE,   /* ((mutable-seq) B..D, */
+                                    ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD};   /*
+                                                         * the MACROs) */
     return I[clamp(s, 0, MS_N - 1)];
 }
 static uint32_t mod_dst_icon(const track_t *t, int32_t d)
@@ -283,6 +285,8 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
     d = clamp(d, 0, MD_N - 1);
     if (d < MD_E1)
         return I[d];
+    if (d >= MD_MAC)                                    /* ((mutable-seq) the MACROs) */
+        return ICON_MOD;
     if (d >= MD_FX)                                     /* ((mutable-seq) the delay's, the reverb's, the chorus's) */
         return d < MD_FX + 10 ? ICON_DELAY : d < MD_FX + 14 ? ICON_REVERB : ICON_CHORUS;
     if (d >= MD_INS)                                    /* ((mutable-seq) the INSERT's A B C MIX) */

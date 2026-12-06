@@ -168,6 +168,8 @@ enum {                          /* global parameters */
     G_DA, G_DB, G_DC, G_DD,     /* (mutable-seq) GSID 28..: the DELAY MODE's own values (fx.c DM_DESC names them by MODE) */
     G_DREV, G_DCHO,             /* (mutable-seq) the delay's return into the REVERB, the CHORUS */
     G_RPRE, G_RDIFF, G_RMOD,    /* (mutable-seq) PLATE's PRE-DELAY, DIFFUSION, MOD */
+    G_M1, G_M8 = G_M1 + 7,      /* (mutable-seq) the 8 MACROs (mod.c: sources M1..M8, destinations MACRO 1..8); not by
+                                 * GSID: SKF4 is full, a project keeps them in its REPS bytes' spare bits (project.c) */
     G_COUNT
 };
 enum { DM_MONO, DM_STEREO, DM_PING,   /* G_DMODE; (mutable-seq) then the modes of their own (fx_dly.c) */
@@ -265,7 +267,7 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL };                       /* MARBLES' T MOD
 #define P_MBXLOCK (P_G0 + 9)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
 _Static_assert(P_COUNT == SID_NEW, "(mutable-seq) SID_NEW: this layout's stored ids");
-#define GSID_COUNT ((uint32_t)G_COUNT)
+#define GSID_COUNT ((uint32_t)G_M1)              /* ((mutable-seq) the MACROs apart: project.c proj_pack4) */
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */
 _Static_assert(P_LPAN0 == SID_E0 && P_COUNT == P_E0 + 8u, "sid_p: the lane pans and those after them, then E0..E7");
 static uint32_t sid_p(uint32_t sid)            /* P_COUNT: not one of ours */
@@ -555,6 +557,10 @@ typedef struct { uint8_t slot, repeat; } chain_row_t;
 #define NENT 16u
 #define PAT_NONE 0xFFu                 /* no pattern (an entry stores id + 1, 0 = empty: ui.c lists) */
 #define PAT_REST (NPAT + 1u)           /* (#28) what an entry stores for a REST (no pattern: ent_pat says PAT_NONE) */
+#ifndef SKIFF_SONG
+#define SKIFF_SONG 1                            /* ((mutable-seq) felucca.c: 0 on the unit; a test built without it: 1) */
+#endif
+#define LSONG (SKIFF_SONG ? lists.song : 0u)    /* ((mutable-seq) ui.c lists.song as it plays: no song on the unit */
 enum { SONG_OFF, SONG_ON, SONG_ONCE };   /* ui.c lists.song ((2.0, #47, the user's pick 4A) ONCE: bank.c song_poll; a
                                           * project holding it: firmware before refuses it, as a REST) */
 #define REPS_CHAIN 16u                 /* (2.0, #44, 3A) an entry's REPS byte (0..15: 1x..16x): on CHAIN into the next

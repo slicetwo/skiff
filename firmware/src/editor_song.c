@@ -106,7 +106,7 @@ static int ed_song_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         }
         ed_b(n ? a[0] : 0u);
         ed_b(rc);
-        ed_b(cmd == ED_LIST2 ? lists.song : lists.song != 0u);
+        ed_b(cmd == ED_LIST2 ? LSONG : LSONG != 0u);
         for (k = 0; k < NTRK; k++) {
             r = bank_cur(k);
             ed_b(r < NENT ? r : 127u);

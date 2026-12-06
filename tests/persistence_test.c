@@ -964,7 +964,7 @@ int main(void)
 #else
         project_capture(&proj_scratch);
         proj_pack2(&proj_slot[0], &proj_scratch, PROJ_SKF);
-        proj_slot[0].raw[PROJ_ENT4 + 1u] = 40;                    /* track 1 entry A: REPS 41 */
+        proj_slot[0].raw[PROJ_ENT4 + 1u] = (uint8_t)((proj_slot[0].raw[PROJ_ENT4 + 1u] & ~31u) | 20u);   /* REPS 21 ((mutable-seq) bits 5..7: MACROs) */
         bad += check("(2.0) damaged SKF4 slot (hash ok, REPS past 16) is refused", (memcpy(proj_slot[0].raw + PROJ_STORE4 - 4,
                       &(uint32_t){proj_hash(proj_slot[0].raw, PROJ_STORE4 - 4)}, 4), !project_used(0)));
 #endif

@@ -988,6 +988,28 @@ static int midi_learn_channels(void)
         ok &= t->p[c74] != 5;
         bad += check("  a learned CC is out of the standard map (CC74 sets the learned LEVEL, not the engine's TONE)", ok);
     }
+    {   /* (mutable-seq) a MACRO learned: its knob on MACRO A picks it, its CC sets it, CC 64 at noon */
+        uint32_t pi;
+        for (pi = 0; pi < NPAGES && PAGES[pi].graph != GR_MACRO; pi++) {}
+        ui.layer = 0; ui.home = 0; ui.page = (uint8_t)pi; frame();
+        ml_start();
+        turn(EN_K2, 1);                                 /* (M2) */
+        ok = ui.ml.pick && ui.ml.id == P_COUNT + 1u;
+        midi_event(0xB0u, 0, 30, 64);
+        frame();
+        ok &= ml_cc_of(0, P_COUNT + 1u) == 31u && !ui.ml.pick;
+        press(B_OCTUP);
+        midi_event(0xB0u, 3, 30, 0);
+        ok &= song.g[G_M1 + 1] == -63;
+        midi_event(0xB0u, 0, 30, 64);
+        ok &= song.g[G_M1 + 1] == 0;
+        midi_event(0xB0u, 0, 30, 127);
+        ok &= song.g[G_M1 + 1] == 63 && trk[0].p[P_LEVEL] == TP[P_LEVEL].max;
+        ok &= ml_drop(30, 0, P_COUNT + 1u) == 1;
+        song.g[G_M1 + 1] = 0;
+        bad += check("  (mutable-seq) a MACRO learned from MACRO A: CC 0, 64, 127: -63, 0 (noon), 63", ok);
+        ui.page = 0; ui.home = 1;
+    }
     ml_start();                                         /* learning again: the same parameter, another CC */
     turn(EN_K1, 1);
     midi_event(0xB0u, 0, 21, 64);

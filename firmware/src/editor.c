@@ -26,7 +26,7 @@ enum { ED_SMP_MIX = 81 };                             /* (Skiff, #21) a user slo
 enum { ED_CAST = 83, ED_PANEL };                      /* (Skiff Studio) the cast (cast.c; INFO 59 01); (2.7) the
                                                        * Screen tab's panel (ed_panel; INFO 59 01 bit 1) */
 
-static uint8_t ed_out[720];   /* ((mutable-seq) 600: a DESC of 64 names) */
+static uint8_t ed_out[800];   /* ((mutable-seq) 600: a DESC of 72 names) */
 static uint32_t ed_n;
 
 static void ed_begin(uint32_t cmd)
@@ -679,8 +679,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_v(d->def);
         ed_str(d->label, 8);
         ed_str(PD_UNIT_OF(d), 8);
-        if (d->fmt == F_ENUM && d->names)                  /* up to 64 ((mutable-seq) the matrix DST has 61, SCALE 38; */
-            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 64u; i++)   /* 64 x 9 bytes fit ed_out) */
+        if (d->fmt == F_ENUM && d->names)                  /* up to 72 ((mutable-seq) the matrix DST has 69, SCALE 38; */
+            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 72u; i++)   /* 72 x 9 bytes fit ed_out) */
                 ed_str(d->names[i], 8);
         break;
     case ED_STEP_GET:

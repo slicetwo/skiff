@@ -1000,8 +1000,9 @@ static void draw_columns(void)
             draw_column(2, "REPS", "CHAIN", "", VR_LIVE, -1, ICON_AUTO);
         else
             draw_column(2, "REPS", val, "x", VR_LIVE, (int32_t)(r * 1000u / 16u), ICON_AUTO);
-        draw_column(3, "SONG", lists.song == SONG_ONCE ? "ONCE" : lists.song ? "ON" : "OFF", "", VR_LIVE,
-                    lists.song ? 1000 : 0, ICON_AUTO);   /* ((2.0, #47) OFF ON ONCE) */
+        if (SKIFF_SONG)                                 /* ((mutable-seq) none on the unit) */
+            draw_column(3, "SONG", LSONG == SONG_ONCE ? "ONCE" : LSONG ? "ON" : "OFF", "", VR_LIVE,
+                        LSONG ? 1000 : 0, ICON_AUTO);   /* ((2.0, #47) OFF ON ONCE) */
         return;
     }
     if (cur_page()->graph == GR_BANK) {                  /* (Skiff phase 5) the pool view: PATTERN, its LEN, how many
