@@ -632,6 +632,16 @@ them (in the pattern lists' REPS bytes' spare bits: the project record has no ot
 MIDI LEARN takes them too: MENU > MIDI > MIDI LEARN, turn a macro's knob on MACRO A / B, send a CC (any channel MIDI IN
 hears): CC 0 is full left, 64 noon, 127 full right. They count among MIDI LEARN's 10.
 
+### ENV 3 and the CURVES (mutable-seq)
+
+**ENV 3** (on ENV, after ENV 2): a third ADSR, a MOD source like ENV 2 (**ENV3** in any slot's SOURCE), run only
+while a slot uses it. **CURVES** (after ENV 3): each envelope's CURVE, -63..63. 0 is the envelope as it always was.
+Right (**SOFT**): the attack starts slow and swells, the decay and release run close to straight lines. Left
+(**PUNCH**): the attack jumps up and eases in, the decay and release fall fast at first (up to 3x) with a long tail.
+The times stay what the knobs say; a curve turned mid-note carries on from where the envelope is (no click). ENV's,
+ENV 2's and ENV 3's pages draw their curve. Projects keep them (the project record grew from 2560 to 2688 bytes;
+records of before load with every CURVE at 0 and ENV 3 at its defaults), user sounds too.
+
 ### Removed on the unit (mutable-seq)
 
 No browser editor (Skiff Studio, USB SysEx editing, user sample upload, backups) and no cast; no song (SONG ON / ONCE,

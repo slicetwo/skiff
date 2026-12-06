@@ -52,24 +52,24 @@ async function editorMock() {
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
   ok(info.nengines === 15 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "SLICE" && info.engines[14] === "DRUM-X"
- && info.engines[5] === "VOICE" && info.engines[6] === "TRIO" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 184 && info.pe0 === 176 && info.engines[4] === "SAMPLE",
-    "editor: INFO ((mutable-seq) P_COUNT 184, P_E0 176 from its wide-ids tag)");
+ && info.engines[5] === "VOICE" && info.engines[6] === "TRIO" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 191 && info.pe0 === 183 && info.engines[4] === "SAMPLE",
+    "editor: INFO ((mutable-seq) P_COUNT 191, P_E0 183 from its wide-ids tag)");
   {
     /* (Skiff 1.3) wide ids: a track id from 128 on ((2.0) E0..E7 since P_E0 135, after the lane pans 127..134; (2.1) P_E0
-       138, after the chord follow 135..137; (2.5) P_E0 140, after STRUM DIR 138, 139; (mutable-seq) P_E0 176, after the
-       generators 140..166 and slots 6..8 167..175) goes as scope 2 and comes back whole
+       138, after the chord follow 135..137; (2.5) P_E0 140, after STRUM DIR 138, 139; (mutable-seq) P_E0 183, after the
+       generators 140..166, slots 6..8 167..175, the CURVES and ENV 3 176..182) goes as scope 2 and comes back whole
        (GET, SET, DESC), in TRACK_PARAM's track byte (bit 6) and in a MOTION record's step byte (bit 6); 127 (a lane's PAN)
        is still scope 0. The ids: E3 (SET / GET), E7 (DESC: ANALOG's KEYTRK), E2 (TRACK_PARAM), E4 (MOTION) */
-    const v0 = E.parse[E.CMD.GET](await rq(E.req.get(0, 179))).value;
-    const a = E.req.set(0, 179, 10), s = E.parse[E.CMD.SET](await rq(a)), g = E.parse[E.CMD.GET](await rq(E.req.get(0, 179)));
-    const d = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 183)));
-    const tp = E.parse[E.CMD.TRACK_PARAM](await rq(E.req.trackParam(3, 178)));
+    const v0 = E.parse[E.CMD.GET](await rq(E.req.get(0, 186))).value;
+    const a = E.req.set(0, 186, 10), s = E.parse[E.CMD.SET](await rq(a)), g = E.parse[E.CMD.GET](await rq(E.req.get(0, 186)));
+    const d = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 190)));
+    const tp = E.parse[E.CMD.TRACK_PARAM](await rq(E.req.trackParam(3, 185)));
     const e0 = E.req.get(0, 127);
-    const mo = E.parse[E.CMD.MOTION](await rq(E.req.motion(0, 3, { step: 5, param: 180, value: 9 }, info.ntrk)));
-    ok(a[1][0] === 2 && a[1][1] === 51 && s.scope === 0 && s.id === 179 && s.value === 10 && g.id === 179 && g.value === 10 &&
-       d.scope === 0 && d.id === 183 && d.label === "KEYTRK" && tp.track === 3 && tp.id === 178 && e0[1][0] === 0 && e0[1][1] === 127 &&
-       mo.events.some((e) => e.step === 5 && e.param === 180 && e.value === 9),
-       "editor: wide ids: SET / GET 179 and DESC 183 as scope 2, TRACK_PARAM 178 (bit 6), a motion record of 180; 127 scope 0");
+    const mo = E.parse[E.CMD.MOTION](await rq(E.req.motion(0, 3, { step: 5, param: 187, value: 9 }, info.ntrk)));
+    ok(a[1][0] === 2 && a[1][1] === 58 && s.scope === 0 && s.id === 186 && s.value === 10 && g.id === 186 && g.value === 10 &&
+       d.scope === 0 && d.id === 190 && d.label === "KEYTRK" && tp.track === 3 && tp.id === 185 && e0[1][0] === 0 && e0[1][1] === 127 &&
+       mo.events.some((e) => e.step === 5 && e.param === 187 && e.value === 9),
+       "editor: wide ids: SET / GET 186 and DESC 190 as scope 2, TRACK_PARAM 185 (bit 6), a motion record of 187; 127 scope 0");
     await rq(E.req.motion(0, 2, {}, info.ntrk));
     await rq(E.req.set(0, 143, v0));
   }
@@ -97,7 +97,7 @@ async function editorMock() {
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DEST1,AMT1,SRC2,DEST2,AMT2,SRC3,DEST3,AMT3,SRC4,DEST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO B,LFO C,LFO D,M1,M2,M3,M4,M5,M6,M7,M8" && md[1].names.length === 69
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO B,LFO C,LFO D,M1,M2,M3,M4,M5,M6,M7,M8,ENV3" && md[1].names.length === 69
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[22] === "TIME" && md[1].names[23] === "G1"
       && md[1].names[30] === "G8" && md[1].names[31] === "B RATE" && md[1].names[39] === "D SLOPE" && md[1].names[43] === "INS MIX" && md[1].names[60] === "CHO FDBK" && md[1].names[68] === "MACRO 8" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
       "editor: matrix parameters 49..60 over DESC (44 DST names: (1.3) DEPTH VEL TIME; (mutable-seq) G1..G8, LFO B..D's, the INSERT's)");
@@ -1288,7 +1288,7 @@ async function editorLive() {
   const dump = E.parse[C.DUMP](await pend, info);
   const ch = ev.pushes.find((f) => f.cmd === C.CHANGED);
   const cv = ch && E.parse[C.CHANGED](ch.a);
-  ok(dump.p.length === 184 && ch && ch.pending === C.DUMP && cv.scope === 0 && cv.id === 9 && cv.value === kn.value && !ev.unknown.length,
+  ok(dump.p.length === 191 && ch && ch.pending === C.DUMP && cv.scope === 0 && cv.id === 9 && cv.value === kn.value && !ev.unknown.length,
     "live: CHANGED while DUMP waits -> push handler, reply still matched");
   const rl = m.sim.reload();
   m.sim.step(3);

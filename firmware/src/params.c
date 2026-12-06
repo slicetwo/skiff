@@ -92,7 +92,7 @@ static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"}
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
 static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2",
                                     "S&H", "SLEW", "LFO B", "LFO C", "LFO D",
-                                    "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
+                                    "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV3"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
                                                          * (mutable-seq) LFO B..D) */
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
@@ -213,6 +213,13 @@ static const param_desc_t TP[P_COUNT] = {
     [P_EG2_DEC] = PD("DECAY", F_TIME, 0, 127, 60),
     [P_EG2_SUS] = PD("SUSTAIN", F_PCT, 0, 127, 0),
     [P_EG2_REL] = PD("RELEASE", F_TIME, 0, 127, 40),
+    [P_ECRV] = PD("ENV", F_INT, -63, 63, 0),       /* ((mutable-seq) the CURVES: -63 PUNCH .. 63 SOFT, 0 as before */
+    [P_EG2CRV] = PD("ENV 2", F_INT, -63, 63, 0),   /* (voice.c eg_curved) */
+    [P_EG3CRV] = PD("ENV 3", F_INT, -63, 63, 0),
+    [P_EG3_ATK] = PD("ATTACK", F_TIME, 0, 127, 0),   /* ((mutable-seq) ENV 3 (voice.c eg3_tick): MOD's ENV3, ENV 2's */
+    [P_EG3_DEC] = PD("DECAY", F_TIME, 0, 127, 60),   /* defaults */
+    [P_EG3_SUS] = PD("SUSTAIN", F_PCT, 0, 127, 0),
+    [P_EG3_REL] = PD("RELEASE", F_TIME, 0, 127, 40),
     [P_LSYNC] = PE("SYNC", N_LSYNC, 0),            /* (1.3, #16) OFF: RATE in Hz, as before */
     [P_LTRIG] = PE("TRIG", N_LTRIG, 0),            /* .. NOTE: from its PHASE at each note, as before */
     [P_LPOL] = PE("POLARITY", N_LPOL, 0),          /* .. BI: around the value, as before */
@@ -668,7 +675,8 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_GRIDS,                   /* (mutable-seq) SEQ > GRIDS, DENSITY: the generated bar */
        GR_MARBLES,                 /* (mutable-seq) SEQ > MARBLES, MARBLES 2: the loop's notes */
        GR_LFOX,                    /* (mutable-seq) LFO B, C, D, MODES, SYNCS: the shapes (lfox.c) */
-       GR_MACRO };                 /* (mutable-seq) MACRO A, B: the four, as set and as moved, their routes */
+       GR_MACRO,                   /* (mutable-seq) MACRO A, B: the four, as set and as moved, their routes */
+       GR_CURVE };                 /* (mutable-seq) CURVES: each envelope's rise and fall as its CURVE makes them */                 /* (mutable-seq) MACRO A, B: the four, as set and as moved, their routes */
 
 typedef struct {
     const char *title;
@@ -683,6 +691,8 @@ typedef struct {
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV 2", FAM_ENV, SC_TRACK, GR_ADSR, {P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL}},   /* (Skiff phase 9) MOD's ENV2 */
+    {"ENV 3", FAM_ENV, SC_TRACK, GR_ADSR, {P_EG3_ATK, P_EG3_DEC, P_EG3_SUS, P_EG3_REL}},   /* ((mutable-seq) MOD's ENV3, */
+    {"CURVES", FAM_ENV, SC_TRACK, GR_CURVE, {P_ECRV, P_EG2CRV, P_EG3CRV, 0xFF}},          /* the three's CURVEs) */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, P_ESYNC}},   /* (1.3, #16) SYNC TRIG POLARITY; (2.0)
                                                                                * ENV SYNC, ENV DEST's of before */

@@ -670,10 +670,10 @@ static int page_visible(uint32_t i)
         return drum_engine(TSEL->eng_req % NENGINES);
     if (PAGES[i].graph == GR_SMIX)                     /* ((#21) a SAMPLE track's on a USR set with samples) */
         return smx_zone(&id) != 0xFFu;
-    if (e->oneshot && (PAGES[i].fam == FAM_SCL || id == P_ATK || id == P_EG2_ATK || id == P_VOICE ||
+    if (e->oneshot && (PAGES[i].fam == FAM_SCL || id == P_ATK || id == P_EG2_ATK || id == P_EG3_ATK || id == P_ECRV || id == P_VOICE ||
                        id == P_ALLOC))
         return 0;
-    if (e->ownenv && (id == P_ATK || id == P_EG2_ATK))   /* ((Skiff phase 9) ENV 2: where ENV is; (2.0) MOD dims the
+    if (e->ownenv && (id == P_ATK || id == P_EG2_ATK || id == P_EG3_ATK || id == P_ECRV))   /* ((Skiff phase 9) ENV 2: where ENV is; (2.0) MOD dims the
                                                           * ENV's routes) */
         return 0;
 #if FELUCCA_SLICE

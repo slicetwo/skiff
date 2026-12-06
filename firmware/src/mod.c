@@ -49,6 +49,7 @@
 enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_ENV2, MS_SH, MS_SLEW,
        MS_LFOB, MS_LFOC, MS_LFOD,   /* ((mutable-seq) LFO B, C, D: lfox.c) */
        MS_M1, MS_M8 = MS_M1 + 7,    /* ((mutable-seq) the MACROs, -1 .. +1 (0 at noon): mac_val) */
+       MS_ENV3,                     /* ((mutable-seq) ENV 3: voice.c eg3_tick) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
        MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_MAC = MD_FX + 17, MD_N = MD_MAC + 8 };   /*
@@ -58,9 +59,9 @@ enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P_M6SRC + 3 && P_M8AMT == P_M6SRC + 8,
                "matrix slots: 3 ids each (mod.c MSL)");
-#define MS_VOICE(s) ((1u << (s)) & (1u << MS_ENV | 1u << MS_VEL | 1u << MS_KEY | 1u << MS_RAND | 1u << MS_ENV2))   /* a
+#define MS_VOICE(s) ((1u << (s)) & (1u << MS_ENV | 1u << MS_VEL | 1u << MS_KEY | 1u << MS_RAND | 1u << MS_ENV2 | 1u << MS_ENV3))   /* a
                                                                   * value per voice */
-#define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || (s) >= MS_SH)
+#define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || ((s) >= MS_SH && (s) != MS_ENV3))
 /* (#16) a UNI LFO is one-sided, as ENV; ((mutable-seq) so is a ONE-SHOT LFO B..D) */
 #define MS_ONESIDED(t, s) (((s) == MS_LFO && (t)->p[P_LPOL]) || \
                            ((s) >= MS_LFOB && (s) <= MS_LFOD && (t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT))
@@ -85,7 +86,8 @@ static uint32_t mod_param(uint32_t d)
 typedef struct {                 /* a track's, while mix_part renders it ((Skiff 1.3) one per track: two cores render at once,
                                   * fx.c mix_block; one core: one for all, as up to 1.2) */
     uint8_t on;                  /* a slot is active: track_render calls mod_voice */
-    uint8_t env2;                /* (Skiff phase 9) a slot's source is ENV2: track_render ticks it (voice.c env2_tick) */
+    uint8_t env2;                /* (Skiff phase 9) a slot's source is ENV2: track_render ticks it (voice.c env2_tick);
+                                  * ((mutable-seq) bit 1: ENV3, eg3_tick) */
     uint8_t amp;                 /* an AMP slot: the voice gain applies */
     uint8_t nv, nk;              /* voice terms, per-block parameters held */
     int32_t pit, cut, shp, gain; /* per voice, from the per-track sources (gain Q15) */
@@ -158,6 +160,8 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return t->m_rnd;
     case MS_ENV2:                                       /* ((Skiff phase 9) the latest note's ENV 2) */
         return t->m_env2;
+    case MS_ENV3:                                       /* ((mutable-seq) .. its ENV 3) */
+        return t->m_env3;
     case MS_MODW:
         return t->mw * 258;
     case MS_AT:
@@ -305,7 +309,7 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     mw->amp = 0;
     for (j = 0, mw->env2 = 0; j < NMSLOT; j++)           /* (a slot off too: a tick for nothing, the loop below as it
                                                          * was) */
-        mw->env2 |= p[MSL(j, 0)] == MS_ENV2;
+        mw->env2 |= (uint8_t)((p[MSL(j, 0)] == MS_ENV2) | (p[MSL(j, 0)] == MS_ENV3) << 1);
     mw->nv = mw->nk = 0;
     mw->pit = mw->cut = mw->shp = 0;
     mw->gain = 32767;
@@ -374,11 +378,12 @@ static __attribute__((noinline)) AUDIO_RAM void mod_voice(track_t *t, voice_t *v
     if (v == &t->v[t->m_vi]) {
         t->m_env = env;                                 /* ENV of the latest note, for per-block destinations */
         t->m_env2 = v->env2 >> 9;                       /* ((Skiff phase 9) its ENV 2 too) */
+        t->m_env3 = v->env3 >> 9;                       /* ((mutable-seq) and ENV 3) */
     }
     for (k = 0; k < mw->nv; k++) {
         uint32_t s = mw->vsrc[k];
         int32_t x = s == MS_ENV ? env : s == MS_VEL ? v->mvel * 258 : s == MS_KEY ? mod_key(v->note) :
-                    s == MS_ENV2 ? v->env2 >> 9 : v->mrnd;
+                    s == MS_ENV2 ? v->env2 >> 9 : s == MS_ENV3 ? v->env3 >> 9 : v->mrnd;
         mod_voice_add(s, mw->vdst[k], x, mw->vamt[k], &pit, &cut, &shp, &gain);
     }
     if (pit) {

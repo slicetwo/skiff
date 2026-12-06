@@ -8453,8 +8453,8 @@ static int test_u4(void)
         ok = str_eq(page_head(), "OSC") && str_eq(ti, "1/4");
         go_title("ENV"); frame();
         page_pos(ti);
-        bad += check("U4 L5: the header names the page (EDIT 1 on ANALOG: OSC), the footer only where (1/4, ENV 1/2)",
-                     ok && str_eq(page_head(), "ENV") && str_eq(ti, "1/2"));   /* ((2.0) ENV ENV 2: ENV DEST is MOD's) */
+        bad += check("U4 L5: the header names the page (EDIT 1 on ANALOG: OSC), the footer only where (1/4, ENV 1/4)",
+                     ok && str_eq(page_head(), "ENV") && str_eq(ti, "1/4"));   /* ((2.0) ENV ENV 2; (mutable-seq) ENV 3, CURVES) */
         set_engine_of(TSEL, ENGI_FM6);                  /* (#7) a sheet counts as any page (was SELECT: ROWS) */
         TSEL->engine = TSEL->eng_req;
         go_page(GR_FMOP); frame();
@@ -8842,12 +8842,16 @@ static int test_select_pages(void)
     turn(EN_SELECT, 1);
     ok = str_eq(cur_page()->title, "ENV 2");                         /* ((Skiff phase 9) ENV 2; (2.0) ENV DEST: MOD) */
     turn(EN_SELECT, 1);
-    ok &= str_eq(cur_page()->title, "ENV 2");                        /* (the last: no wrap) */
-    turn(EN_SELECT, -2);
+    ok &= str_eq(cur_page()->title, "ENV 3");                        /* ((mutable-seq) ENV 3, CURVES) */
+    turn(EN_SELECT, 1);
+    ok &= str_eq(cur_page()->title, "CURVES");
+    turn(EN_SELECT, 1);
+    ok &= str_eq(cur_page()->title, "CURVES");                       /* (the last: no wrap) */
+    turn(EN_SELECT, -4);
     ok &= str_eq(cur_page()->title, "ENV");
     turn(EN_SELECT, -1);
     ok &= str_eq(cur_page()->title, "ENV") && song.g[G_BPM] == b0 && !ui.msg_t;
-    bad += check("SELECT: ENV 2, back to ENV, the ends where they are (no wrap), no tempo, no message", ok);
+    bad += check("SELECT: ENV 2, (mutable-seq) ENV 3, CURVES, back to ENV, the ends where they are (no wrap), no tempo, no message", ok);
     go_title("FX"); frame();
     turn(EN_SELECT, 7);
     ok = str_eq(cur_page()->title, "DUCK");                          /* ((U3) FX ((2.5) DELAY REVERB: the send beside the

@@ -659,6 +659,77 @@ static void test_env2(void)
     check("  no slot of it: not run (ENV 2 stays 0)", !t->v[t->m_vi].env2 && t->v[t->m_vi].stage2 == 1u);
 }
 
+/* (mutable-seq) ENV 3 (voice.c eg3_tick): ENV 2's twin, its own times; the CURVES (eg_curved): the times kept, the
+ * shapes bent (SOFT a slow start up and a near-linear way down, PUNCH the other way), no jump at a turn */
+static int32_t eg_run(int32_t c, uint32_t stage, uint32_t ticks, uint32_t at, int32_t *at_v)
+{
+    int32_t e = stage == 1u ? 0 : 1 << 24;
+    uint8_t st = (uint8_t)stage;
+    uint32_t i;
+    for (i = 1; i <= ticks && st == stage; i++) {
+        if (c)
+            e = eg_curved(e, &st, 0, (1u << 24) / 100u, 0, 301466u / 100u, c);
+        else if (stage == 1u)
+            e += (1 << 24) / 100, st = e >= (1 << 24) ? 2 : 1;
+        else
+            e -= mulq16(e, 301466u / 100u);
+        if (i == at)
+            *at_v = e;
+    }
+    return (int32_t)i - 1;
+}
+static void test_env3_curves(void)
+{
+    track_t *t = &trk[0];
+    uint32_t i;
+    int32_t top = 0, vs, vp, vl, ve, n;
+    int ok;
+    fresh(0, 0);
+    t->p[P_EG3_ATK] = 0;
+    t->p[P_EG3_DEC] = 30;
+    t->p[P_EG3_SUS] = 0;
+    t->p[P_EG3_REL] = 20;
+    slot(t, 0, MS_ENV3, MD_CUT, 60);
+    trk_note_on(t, 60, 100);
+    for (i = 0; i < 400u; i++) {
+        blocks(1);
+        if (t->v[t->m_vi].env3 > top)
+            top = t->v[t->m_vi].env3;
+    }
+    ok = top == 1 << 24 && t->v[t->m_vi].env3 < top / 4 && !t->v[t->m_vi].env2 && t->m_env3 == t->v[t->m_vi].env3 >> 9;
+    t->p[P_EG3_SUS] = 127;
+    trk_note_off(t, 60);
+    blocks(400);
+    check("(mutable-seq) ENV 3: its own times, a MOD source (ENV 2 not run), released with the gate",
+          ok && !t->v[t->m_vi].env3 && !t->v[t->m_vi].stage3 && str_eq(N_MSRC[MS_ENV3], "ENV3"));
+    ok = 1;                                             /* the attack over 100 ticks: SOFT halfway low, PUNCH high */
+    n = eg_run(63, 1, 200, 50, &vs); ok &= n >= 90 && n <= 110 && vs < (1 << 23) * 6 / 10;
+    n = eg_run(-63, 1, 200, 50, &vp); ok &= n >= 90 && n <= 110 && vp > (1 << 23) * 14 / 10;
+    n = eg_run(20, 1, 200, 50, &vl); ok &= n >= 90 && n <= 110 && vl < (1 << 23) && vl > vs;
+    check("  CURVE: the attack's time kept (100 ticks +-10 %), SOFT starts slow, PUNCH fast, between as turned", ok);
+    eg_run(0, 3, 50, 25, &ve);                          /* the release: ~99 % in 100 ticks as ever */
+    n = eg_run(63, 3, 300, 25, &vs); ok = n >= 85 && n <= 115 && vs > ve && vs > (1 << 24) / 10 * 7;   /* (SOFT: to 0, more of it held) */
+    eg_run(-63, 3, 300, 25, &vp); ok &= vp < ve;
+    check("  CURVE: the release SOFT near linear (to 0 in its time), PUNCH faster at first", ok);
+    fresh(0, 0);
+    t->p[P_ATK] = 60; t->p[P_REL] = 60;                 /* a turn mid-note: no jump */
+    trk_note_on(t, 60, 100);
+    blocks(20);
+    vs = t->v[0].env;
+    t->p[P_ECRV] = 63;
+    blocks(1);
+    ok = t->v[0].env >= vs && t->v[0].env - vs < (1 << 21);
+    trk_note_off(t, 60);
+    blocks(1);
+    vs = t->v[0].env;
+    t->p[P_ECRV] = -63;
+    blocks(1);
+    ok &= t->v[0].env <= vs && vs - t->v[0].env < (1 << 22);
+    blocks(2000);
+    check("  CURVE turned mid-note: the amp envelope goes on from where it is, ends, its voice free",
+          ok && !t->v[0].env && !t->v[0].active);
+}
+
 /* (Skiff 1.3.2) LFO DEST PITCH's curve (voice.c lfo_pitch): squared, 63 the +-11.8 semitones it always reached, 8 the
  * +-19 cents that 1 was up to 1.3.1, 1 under a cent; deeper with every step, its sign kept; and smooth: across a
  * cycle the pitch moves by less than half a cent at a time (whole 1/16 semitones alone moved in 6.25-cent stairs) */
@@ -697,6 +768,7 @@ int main(int argc, char **argv)
     test_midi();
     test_cost();
     test_env2();
+    test_env3_curves();
     test_vibrato();
     if (argc > 1)
         check("demos written", demos(argv[1]));

@@ -121,6 +121,69 @@ static void cr_lfo(const track_t *t)
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
+/* (mutable-seq) an envelope drawn with its CURVE cc: the attack over a px from x0, the decay over d px to sus (0..1000),
+ * sustain to x3, the release over r px, each a step a pixel of voice.c eg_curved, timed as the plain ones are drawn */
+static void graph_eg_curved(int32_t cc, int32_t x0, int32_t a, int32_t d, int32_t r, int32_t x3, int32_t sus,
+                            int32_t top, int32_t bot, uint16_t c)
+{
+#define EGQ(e) (bot - (int32_t)(((int64_t)(e) * (bot - top)) >> 24))
+    int32_t e = 0, i, px = x0, py = bot, s24 = (int32_t)(((int64_t)sus << 24) / 1000);
+    uint8_t st = 1;
+    for (i = 1; i <= a; i++) {
+        e = eg_curved(e, &st, s24, (1u << 24) / (uint32_t)a, 301466u / (uint32_t)d, 301466u / (uint32_t)r, cc);
+        if (st != 1u)
+            e = 1 << 24;
+        cv_line_t(px, py, x0 + i, EGQ(e), c, 2);
+        px = x0 + i, py = EGQ(e);
+    }
+    st = 2;
+    for (i = 1; i <= d; i++) {
+        e = eg_curved(e, &st, s24, 0, 301466u / (uint32_t)d, 0, cc);
+        cv_line_t(px, py, px + 1, EGQ(e), c, 2);
+        px++, py = EGQ(e);
+    }
+    cv_line_t(px, py, x3, py, c, 2);
+    px = x3;
+    st = 3;
+    for (i = 1; i <= r; i++) {
+        e = st ? eg_curved(e, &st, 0, 0, 0, 301466u / (uint32_t)r, cc) : 0;
+        cv_line_t(px, py, x3 + i, EGQ(e), c, 2);
+        px = x3 + i, py = EGQ(e);
+    }
+#undef EGQ
+}
+/* (mutable-seq) CURVES: each envelope (ENV, ENV 2, ENV 3) as a rise and a fall shaped by its CURVE, its name and value */
+static void graph_curve(const track_t *t, const page_t *pg, uint16_t c)
+{
+    uint32_t j;
+    for (j = 0; j < 3u; j++) {
+        int32_t cc = t->p[pg->id[j]], w = PANEL_W / 3 - 12, x0 = PANEL_X0 + (int32_t)j * (PANEL_W / 3) + 6, top = 24,
+                bot = graph_ht - 22, h = w / 2, i, e = 0, px = x0, py = bot;
+        uint8_t st = 1, fall = 0;
+        char b[12];
+        cv_rect(x0, bot, w, 1, T_LINE);
+        for (i = 1; i <= w; i++) {
+            if (i <= h)
+                e = cc ? eg_curved(e, &st, 0, (1u << 24) / (uint32_t)h, 0, 0, cc)
+                       : (int32_t)(((int64_t)i << 24) / h);
+            else {
+                if (!fall)
+                    fall = 1, st = 3, e = 1 << 24;
+                e = cc ? (st ? eg_curved(e, &st, 0, 0, 0, 301466u / (uint32_t)h, cc) : 0)
+                       : e - mulq16(e, 301466u / (uint32_t)h);
+            }
+            {
+                int32_t y = bot - (int32_t)(((int64_t)e * (bot - top)) >> 24);
+                cv_line_t(px, py, x0 + i, y, ui.hot_t && ui.hot_col == j ? T_ACCENT : c, 2);
+                px = x0 + i, py = y;
+            }
+        }
+        str_cpy(b, j ? (j == 1u ? "ENV 2" : "ENV 3") : "ENV", sizeof b);
+        cv_text(x0 + w / 2 - text_w(&AF_S, b) / 2, 4, &AF_S, b, T_TEXT);
+        str_cpy(b, cc > 0 ? "SOFT" : cc < 0 ? "PUNCH" : "-", sizeof b);
+        cv_text(x0 + w / 2 - text_w(&AF_S, b) / 2, graph_ht - 4 - AF_S.asc, &AF_S, b, T_MID);
+    }
+}
 static void graph_adsr(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -148,6 +211,14 @@ static void graph_adsr(const track_t *t, uint16_t c)
     cv_rect(PANEL_X0, top, PANEL_W, 1, T_LINE);      /* (Skiff) as the B mockup: three guides, its top, middle, foot */
     cv_rect(PANEL_X0, (top + bot) / 2, PANEL_W, 1, T_LINE);
     cv_rect(PANEL_X0, bot, PANEL_W, 1, T_LINE);
+    {                                                /* ((mutable-seq) a CURVE: the segments as eg_curved makes them) */
+        uint32_t cid = pg->id[0] == P_ATK ? P_ECRV : pg->id[0] == P_EG2_ATK ? P_EG2CRV : P_EG3CRV;
+        int32_t cc = t->p[cid];
+        if (cc) {
+            graph_eg_curved(cc, x0, a, d, r, x3, sus, top, bot, c);
+            goto points;
+        }
+    }
     cv_line_t(x0, bot, x1, top, c, 2);                                  /* attack: linear */
     px = x1;
     py = top;
@@ -169,6 +240,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
         px = x3 + i;
         py = EGY(sus * e >> 15);
     }
+points:
     {                                                /* (Skiff) and its points as 5 px blocks, as the mockup's: the
                                                       * peak (ATK), the decay's end (DEC), the release's start (REL),
                                                       * SUS both of the last two; the knob just turned's white */
@@ -3058,6 +3130,12 @@ static void draw_graph(void)
             break;
         case GR_MARBLES:
             graph_marbles(t, c);
+            break;
+        case GR_CURVE:                               /* ((mutable-seq) the CURVES) */
+            cv_oy = GOY;
+            graph_ht = 100 + 2 * pad;
+            graph_curve(t, pg, c);
+            graph_ht = 100;
             break;
         case GR_MACRO:                               /* ((mutable-seq) the MACROs) */
             cv_oy = GOY;

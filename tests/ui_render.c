@@ -817,7 +817,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
        S_GEN_OFF, S_GEN_EUCLID, S_GEN_EUCLID_PLAY, S_GEN_GRIDS, S_GEN_DENSITY, S_GEN_MARBLES,   /* (mutable-seq) */
        S_GEN_MARBLES_COIN, S_GEN_PRINT, S_GEN_TOOLS_LOCK,
-       S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6, S_SCL_PAGE2, S_SCL_PAGE3, S_DLY2_TAPE, S_DLY2_CLOUDS, S_DLY2_MULTI, S_DLY_SENDS, S_PLATE, S_MOD_FX, S_MACRO_A, S_MOD_MAC,   /* (mutable-seq) */
+       S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6, S_SCL_PAGE2, S_SCL_PAGE3, S_DLY2_TAPE, S_DLY2_CLOUDS, S_DLY2_MULTI, S_DLY_SENDS, S_PLATE, S_MOD_FX, S_MACRO_A, S_MOD_MAC, S_CURVES, S_ENV_CRV, S_ENV3,   /* (mutable-seq) */
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -855,7 +855,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
     "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "gen_off", "gen_euclid", "gen_euclid_play", "gen_grids", "gen_density", "gen_marbles",
     "gen_marbles_coin", "gen_print", "gen_tools_lock", "lfox_b", "lfox_shot", "lfox_random", "lfox_modes", "lfox_syncs",
-    "mod_slot6", "scl_page2", "scl_page3", "dly2_tape", "dly2_clouds", "dly2_multi", "dly_sends", "plate", "mod_fx", "macro_a", "mod_mac", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "mod_slot6", "scl_page2", "scl_page3", "dly2_tape", "dly2_clouds", "dly2_multi", "dly_sends", "plate", "mod_fx", "macro_a", "mod_mac", "curves", "env_curve", "env3", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1418,6 +1418,8 @@ static void setup(int s)
     case S_SCL_PAGE2: case S_SCL_PAGE3: case S_DLY2_TAPE: case S_DLY2_CLOUDS: case S_DLY2_MULTI: case S_DLY_SENDS:
     case S_PLATE: case S_MOD_FX: case S_MACRO_A: case S_MOD_MAC:
         go_title("LFO"); break;
+    case S_CURVES: case S_ENV_CRV: case S_ENV3:          /* ((mutable-seq) as on the unit: no DIGITAL there) */
+        go_title("ENV"); break;
 #else
     case S_DLY2_TAPE: case S_DLY2_CLOUDS: case S_DLY2_MULTI:   /* ((mutable-seq) DELAY 2 in three MODEs */
         song.g[G_DMODE] = s == S_DLY2_TAPE ? DM_TAPE : s == S_DLY2_CLOUDS ? DM_CLOUDS : DM_MULTI;
@@ -1431,6 +1433,13 @@ static void setup(int s)
         trk[2].p[P_M6SRC] = MS_M1; trk[2].p[P_M6DST] = MD_FX + 3; trk[2].p[P_M6AMT] = -20;
         trk[1].p[P_M6SRC] = MS_M1 + 1; trk[1].p[P_M6DST] = MD_REV; trk[1].p[P_M6AMT] = 30;
         mod_macros(); mac_val[1] = -12; go_title("MACRO A"); break;
+    case S_CURVES:                                      /* ((mutable-seq) CURVES: ENV SOFT, ENV 2 PUNCH, ENV 3 as ever */
+        TSEL->p[P_ECRV] = 40; TSEL->p[P_EG2CRV] = -50; TSEL->p[P_EG3CRV] = 0; go_title("CURVES"); break;
+    case S_ENV_CRV:                                     /* ENV drawn with its CURVE (PUNCH) */
+        TSEL->p[P_ECRV] = -45; TSEL->p[P_ATK] = 70; TSEL->p[P_SUS] = 70; go_title("ENV"); break;
+    case S_ENV3:                                        /* ENV 3, SOFT */
+        TSEL->p[P_EG3_ATK] = 60; TSEL->p[P_EG3_DEC] = 70; TSEL->p[P_EG3_SUS] = 50; TSEL->p[P_EG3_REL] = 80;
+        TSEL->p[P_EG3CRV] = 50; go_title("ENV 3"); break;
     case S_MOD_MAC:                                     /* MOD: M1 on CUT, LFO B on MACRO 2 */
         TSEL->p[P_M5SRC] = MS_M1; TSEL->p[P_M5DST] = MD_CUT; TSEL->p[P_M5AMT] = 40;
         TSEL->p[P_M6SRC] = MS_LFOB; TSEL->p[P_M6DST] = MD_MAC + 1; TSEL->p[P_M6AMT] = 30;

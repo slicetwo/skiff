@@ -38,7 +38,8 @@ static int ev_id_ok(const track_t *t, uint32_t id)
 static void ev_name(const track_t *t, uint32_t id, char *b)
 {
     const char *pre = id >= P_ATK && id <= P_ED_SHP ? "ENV " : id >= P_LRATE && id <= P_LD_AMP ? "LFO " :
-                      id >= P_EG2_ATK && id <= P_EG2_REL ? "ENV2 " : id == P_DTYPE || id == P_DTONE ? "DRIVE " :
+                      id >= P_EG2_ATK && id <= P_EG2_REL ? "ENV2 " : id >= P_EG3_ATK && id <= P_EG3_REL ? "ENV3 " :
+                      id >= P_ECRV && id <= P_EG2CRV ? "CRV " : id == P_EG3CRV ? "CRV " : id == P_DTYPE || id == P_DTONE ? "DRIVE " :
                       id >= P_ITYPE && id <= P_IMIX ? "INS " : "";   /* ((1.3) the INSERT's: INS TYPE, INS DEPTH) */
     if (id >= P_LTUNE0 && id <= P_LDECAY7) {
         str_cpy(b, drum_lane_name(t, (id - P_LTUNE0) % NLANE), 12);

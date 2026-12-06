@@ -273,7 +273,8 @@ static uint32_t mod_src_icon(int32_t s)
     static const uint8_t I[MS_N] = {ICON_MOD, ICON_LFO_WAVE, ICON_ENV, ICON_ACCENT, ICON_KEYTRACK, ICON_PROB,
                                     ICON_MOD, ICON_MIDI, ICON_LEVEL, ICON_ENV,   /* ((Skiff phase 9) ENV2: ENV's) */
                                     [MS_LFOB] = ICON_LFO_WAVE, ICON_LFO_WAVE, ICON_LFO_WAVE,   /* ((mutable-seq) B..D, */
-                                    ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD};   /*
+                                    ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD, ICON_MOD,
+                                    ICON_ENV};   /* ((mutable-seq) ENV3: ENV's) */   /*
                                                          * the MACROs) */
     return I[clamp(s, 0, MS_N - 1)];
 }

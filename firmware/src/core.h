@@ -143,6 +143,10 @@ enum {                          /* per-track parameters */
     P_M6SRC, P_M6DST, P_M6AMT,                 /* (mutable-seq) matrix slots 6..8 (slot 5: the reclaimed ids above; */
     P_M7SRC, P_M7DST, P_M7AMT,                 /* mod.c MSL): stored ids 175..183 */
     P_M8SRC, P_M8DST, P_M8AMT,
+    P_ECRV, P_EG2CRV,                          /* (mutable-seq) ENV's and ENV 2's CURVE (voice.c eg_curved): -63 PUNCH .. 0
+                                                * as ever .. 63 SOFT; stored ids 184, 185 */
+    P_EG3_ATK, P_EG3_DEC, P_EG3_SUS, P_EG3_REL, P_EG3CRV,   /* (mutable-seq) ENV 3, MOD's ENV3 (voice.c eg3_tick):
+                                                * stored ids 186..190 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
@@ -266,7 +270,8 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL };                       /* MARBLES' T MOD
 #define P_MBTLOCK (P_G0 + 8)                   /* .. T LOCK, X LOCK (SEQ TOOLS' black keys 1, 2: Marbles' DEJA VU buttons) */
 #define P_MBXLOCK (P_G0 + 9)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
-_Static_assert(P_COUNT == SID_NEW, "(mutable-seq) SID_NEW: this layout's stored ids");
+_Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 192u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
+               "(fewer: before LFO B..D); 192: upreset.c UP_MAPB");
 #define GSID_COUNT ((uint32_t)G_M1)              /* ((mutable-seq) the MACROs apart: project.c proj_pack4) */
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */
 _Static_assert(P_LPAN0 == SID_E0 && P_COUNT == P_E0 + 8u, "sid_p: the lane pans and those after them, then E0..E7");
@@ -393,6 +398,8 @@ typedef struct {
     uint8_t side;                /* (1.3) SPREAD: 0 the left of PAN, 1 the right (voice.c voice_start, fx.c mix_spread) */
     int16_t mrnd;
     int32_t env2;                /* (Skiff phase 9) ENV 2, Q24: a MOD source only (mod.c MS_ENV2) */
+    int32_t env3;                /* (mutable-seq) ENV 3, Q24: the same (mod.c MS_ENV3) */
+    uint8_t stage3;              /* .. its stage, as stage2 */
 } voice_t;
 
 typedef struct {                 /* per-voice control-rate modulation, computed in voice.c */
@@ -655,6 +662,7 @@ typedef struct track {
     int16_t m_rnd;               /* .. its RAND */
     int32_t m_env;               /* the amp envelope of voice m_vi, last block (Q15) */
     int32_t m_env2;              /* (Skiff phase 9) .. its ENV 2 (Q15; while a MOD slot uses it) */
+    int32_t m_env3;              /* (mutable-seq) .. its ENV 3 (the same) */
 } track_t;
 
 typedef struct {

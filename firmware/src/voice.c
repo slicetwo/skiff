@@ -327,6 +327,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->active = 1;
     v->stage = 1;
     v->stage2 = 1;                                      /* ((Skiff phase 9) ENV 2: its attack, from where it is) */
+    v->stage3 = 1;                                      /* ((mutable-seq) ENV 3 too) */
     v->age = ++vage;
     v->pitch16 = (int32_t)note * 16;
     v->mvel = t->m_vel;                                 /* mod.c: the note's VEL and RAND */
@@ -337,6 +338,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->env = 0;
         v->env_out = 0;
         v->env2 = 0;
+        v->env3 = 0;
         v->side = t->sp_alt;                            /* ((1.3) SPREAD: left, right, left .. (UNISON: mono_play); a */
         t->sp_alt ^= 1u;                                /* sounding voice keeps its side: no jump) */
     }                                                   /* sounding: the attack starts from the current level */
@@ -682,8 +684,8 @@ static void engine_block(track_t *t)
         for (i = 0; i < NVOICE; i++) {                  /* faded to 0: gone */
             voice_t *v = &t->v[i];
             v->active = v->gate = 0;
-            v->stage = v->stage2 = 0;
-            v->env = v->env_out = v->env2 = 0;
+            v->stage = v->stage2 = v->stage3 = 0;
+            v->env = v->env_out = v->env2 = v->env3 = 0;
         }
         t->engine = eng_idx(t->eng_req);
         memset(eng_part(t), 0, eng_size(t));          /* (Skiff) the part's shared engine area, the new engine's now: from
@@ -745,10 +747,75 @@ static __attribute__((noinline)) AUDIO_RAM void esync_coef(track_t *t)   /* (not
     }
 }
 
+/* (mutable-seq) an envelope's CURVE c (P_ECRV, P_EG2CRV, P_EG3CRV: -63..63; 0 the envelope as ever, env_tick): every
+ * segment a step from where it is, so a retrigger, a gate's end or c turned mid-note never jumps. SOFT (c > 0): the
+ * attack starts slow (x' = a (x + d), exponential), the decay and release aim d past their target and stop there (near
+ * linear: the larger d, the straighter). PUNCH (c < 0): the attack starts fast (x' = a (1 + d - x)), the decay and
+ * release start up to 3x as fast (x' = -a y (1 + |c| y / 32), y the way left). The attack's d shrinks as |c| grows
+ * (EG_D: 4 at 1 .. 0.01 at 63, Q24), the decay's and release's grows (EG_D[64 - |c|]); a's
+ * multiplier keeps the times: the attack's ln(1 + 1/d) (EG_M, Q12), the others' ln(1 + 1/d) / 4.6 (EG_ML, Q16: ENV_EXP's
+ * T reaches 99 %, these 100 %) */
+static const int32_t EG_D[64] = {0, 67108864, 60927194, 55314943, 50219659, 45593722, 41393899, 37580939, 34119206,
+    30976348, 28122991, 25532468, 23180568, 21045312, 19106743, 17346743, 15748864, 14298173, 12981110, 11785367,
+    10699769, 9714170, 8819358, 8006971, 7269417, 6599801, 5991867, 5439932, 4938837, 4483901, 4070871, 3695886,
+    3355443, 3046360, 2765747, 2510983, 2279686, 2069695, 1879047, 1705960, 1548817, 1406150, 1276623, 1159028, 1052266,
+    955337, 867337, 787443, 714909, 649055, 589268, 534988, 485708, 440968, 400349, 363471, 329990, 299593, 271997,
+    246942, 224195, 203544, 184794, 167772};
+static const uint16_t EG_M[64] = {0, 914, 996, 1085, 1181, 1283, 1394, 1512, 1638, 1773, 1916, 2069, 2230, 2401, 2582,
+    2771, 2971, 3180, 3398, 3626, 3863, 4109, 4364, 4628, 4900, 5180, 5468, 5763, 6066, 6375, 6690, 7012, 7339, 7671,
+    8009, 8351, 8697, 9048, 9402, 9760, 10121, 10484, 10851, 11220, 11591, 11965, 12340, 12717, 13096, 13477, 13858,
+    14241, 14626, 15011, 15397, 15784, 16172, 16560, 16950, 17339, 17730, 18121, 18512, 18904};
+static const uint32_t EG_ML[64] = {0, 3179, 3465, 3774, 4107, 4464, 4848, 5259, 5698, 6167, 6666, 7196, 7758, 8352,
+    8979, 9639, 10333, 11060, 11819, 12612, 13437, 14293, 15180, 16098, 17044, 18018, 19020, 20047, 21099, 22174, 23271,
+    24389, 25527, 26683, 27857, 29047, 30252, 31471, 32703, 33947, 35202, 36467, 37742, 39026, 40318, 41617, 42923,
+    44235, 45553, 46876, 48203, 49536, 50872, 52212, 53555, 54901, 56250, 57601, 58955, 60311, 61668, 63028, 64389,
+    65751};
+/* one control tick of a curved envelope at e (Q24), stage *st (1 ATK, 2 DEC to sus, 3 REL; 0 when it ends), its
+ * steps ka (ENV_LIN's, Q24) kd kr (ENV_EXP's, Q16): the new e */
+static __attribute__((noinline)) AUDIO_RAM int32_t eg_curved(int32_t e, uint8_t *st, int32_t sus, uint32_t ka,
+                                                             uint32_t kd, uint32_t kr, int32_t c)
+{
+    uint32_t ac = (uint32_t)(c < 0 ? -c : c) & 63u;
+    int32_t d = EG_D[ac], tgt = *st == 2u ? sus : 0, y, step;
+    int64_t s;
+    if (*st == 1u) {
+        s = c > 0 ? (int64_t)e + d : (int64_t)(1 << 24) + d - e;
+        s = ((s < 0 ? 0 : s) * ka >> 24) * EG_M[ac] >> 12;
+        e = s >= (1 << 24) ? 1 << 24 : e + (int32_t)(s < 1 ? 1 : s);
+        if (e >= (1 << 24)) {
+            e = 1 << 24;
+            *st = 2;
+        }
+        return e;
+    }
+    if (*st != 2u && *st != 3u)
+        return 0;
+    y = e - tgt;
+    y = y < 0 ? -y : y;
+    if (!y)
+        return e;
+    s = (int64_t)(c > 0 ? y + EG_D[64u - ac] : y) * (*st == 2u ? kd : kr) >> 16;   /* (SOFT: d the other way round,
+                                                                                    * 0.01 at 1 .. 4 at 63) */
+    s = c > 0 ? s * EG_ML[64u - ac] >> 16 : s + ((s * y >> 24) * ac >> 5);
+    step = s < 1 ? 1 : s > y ? y : (int32_t)s;
+    e += e > tgt ? -step : step;
+    if (*st == 3u && e < (1 << 12)) {
+        e = 0;
+        *st = 0;
+    }
+    return e;
+}
+
 static int32_t env_tick(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
     int32_t sus = (int32_t)p[P_SUS] << 17;              /* Q24 */
+    if (p[P_ECRV] && v->stage && v->stage < 4u) {       /* ((mutable-seq) its CURVE) */
+        v->env = eg_curved(v->env, &v->stage, sus, t->esync_k[0], t->esync_k[1], t->esync_k[2], p[P_ECRV]);
+        if (!v->stage)
+            v->active = 0;
+        return v->env >> 9;
+    }
     switch (v->stage) {
     case 1:
         v->env += (int32_t)t->esync_k[0];               /* ATK's step ((1.3) esync_coef: the table's, or ENV SYNC's) */
@@ -788,6 +855,11 @@ static __attribute__((noinline)) AUDIO_RAM void env2_tick(track_t *t, voice_t *v
     const int16_t *p = t->p;
     if (!v->gate && v->stage2 && v->stage2 < 3u)
         v->stage2 = 3;
+    if (p[P_EG2CRV] && v->stage2) {                     /* ((mutable-seq) its CURVE) */
+        v->env2 = eg_curved(v->env2, &v->stage2, (int32_t)p[P_EG2_SUS] << 17, ENV_LIN[p[P_EG2_ATK] & 127],
+                            ENV_EXP[p[P_EG2_DEC] & 127], ENV_EXP[p[P_EG2_REL] & 127], p[P_EG2CRV]);
+        return;
+    }
     switch (v->stage2) {
     case 1:
         v->env2 += (int32_t)ENV_LIN[p[P_EG2_ATK] & 127];
@@ -808,6 +880,43 @@ static __attribute__((noinline)) AUDIO_RAM void env2_tick(track_t *t, voice_t *v
         break;
     default:
         v->env2 = 0;
+        break;
+    }
+}
+
+/* (mutable-seq) one control tick of ENV 3 (P_EG3_ATK .. REL, its CURVE): ENV 2's twin (mod.c MS_ENV3), ticked while a
+ * slot uses it; without a CURVE ENV 2's steps exactly (eg_curved's own at c 0 would not be) */
+static __attribute__((noinline)) AUDIO_RAM void eg3_tick(track_t *t, voice_t *v)
+{
+    const int16_t *p = t->p;
+    int32_t sus = (int32_t)p[P_EG3_SUS] << 17;
+    if (!v->gate && v->stage3 && v->stage3 < 3u)
+        v->stage3 = 3;
+    if (p[P_EG3CRV] && v->stage3) {
+        v->env3 = eg_curved(v->env3, &v->stage3, sus, ENV_LIN[p[P_EG3_ATK] & 127], ENV_EXP[p[P_EG3_DEC] & 127],
+                            ENV_EXP[p[P_EG3_REL] & 127], p[P_EG3CRV]);
+        return;
+    }
+    switch (v->stage3) {
+    case 1:
+        v->env3 += (int32_t)ENV_LIN[p[P_EG3_ATK] & 127];
+        if (v->env3 >= (1 << 24)) {
+            v->env3 = 1 << 24;
+            v->stage3 = 2;
+        }
+        break;
+    case 2:
+        v->env3 += mulq16(sus - v->env3, ENV_EXP[p[P_EG3_DEC] & 127]);
+        break;
+    case 3:
+        v->env3 -= mulq16(v->env3, ENV_EXP[p[P_EG3_REL] & 127]);
+        if (v->env3 < (1 << 12)) {
+            v->env3 = 0;
+            v->stage3 = 0;
+        }
+        break;
+    default:
+        v->env3 = 0;
         break;
     }
 }
@@ -968,8 +1077,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD(t).on) {                                   /* the modulation matrix (mod.c) */
-            if (MOD(t).env2)                               /* ((Skiff phase 9) a slot's ENV2) */
+            if (MOD(t).env2 & 1u)                          /* ((Skiff phase 9) a slot's ENV2) */
                 env2_tick(t, v);
+            if (MOD(t).env2 & 2u)                          /* ((mutable-seq) .. ENV3) */
+                eg3_tick(t, v);
             mod_voice(t, v, &m, v->fine + tune_fine + bend_fine);
         }
         if (t->lpan_on && t->p[P_LPAN0 + ((uint32_t)v->s[0] & 7u)])   /* ((2.0, #36) a lane off C: its share of the
