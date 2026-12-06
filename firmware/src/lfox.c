@@ -3,9 +3,10 @@
  * fall bent by SHAPE (exponential .. linear .. sine .. logarithmic .. steps), then SMOOTH (below the middle a lowpass
  * whose corner follows the rate, so it rounds the same at any speed; above it a wavefolder).
  *
- * MODE: CYCLE runs free (bipolar). ONE-SHOT runs one cycle from every note-on of the track and rests at its end
+ * MODE: CYCLE runs free (bipolar); TRIG the same, from its start at every note-on of the track (LFO 1's TRIG NOTE). ONE-SHOT runs one cycle from every note-on of the track and rests at its end
  * (unipolar 0..+1: an envelope, its attack the rise, its decay the fall). RANDOM moves to a new value each cycle,
- * gliding there along SHAPE's curve (steps at its top: a jump, sample and hold).
+ * gliding there along SHAPE's curve (steps at its top: a jump, sample and hold); RND TRG the same, a new value from
+ * every note-on.
  * SYNC: as LFO 2's (a note value of the tempo; RATE then does nothing). RATE: LFO's table. The matrix reaches each LFO's
  * RATE SHAPE SLOPE (mod.c MD_LX). Included in voice.c (its LFO_INC, div_samples); the state is mod.c's lfox[] */
 
@@ -97,7 +98,7 @@ static __attribute__((noinline)) void lfox_tick(track_t *t)
             off[k] = mod_dsum(t, MD_LX + k, 127);
     for (j = 0; j < 3u; j++) {
         lfox_t *l = &lfox[i][j];
-        uint32_t mode = (uint32_t)p[P_LX(j, LXF_MODE)] % 3u, sync = (uint32_t)p[P_LX(j, LXF_SYNC)], old = l->ph, inc;
+        uint32_t mode = LXM_BASE((uint32_t)p[P_LX(j, LXF_MODE)] % LXM_N), sync = (uint32_t)p[P_LX(j, LXF_SYNC)], old = l->ph, inc;
         int32_t rate = clamp(p[P_LX(j, LXF_RATE)] + off[3u * j], 0, 127);
         int32_t shape = clamp(p[P_LX(j, LXF_SHAPE)] + off[3u * j + 1u], 0, 127);
         int32_t slope = clamp(p[P_LX(j, LXF_SLOPE)] + off[3u * j + 2u], 0, 127), sm = p[P_LX(j, LXF_SMOOTH)], x;
@@ -127,13 +128,21 @@ static __attribute__((noinline)) void lfox_tick(track_t *t)
     }
 }
 
-/* a note-on of track t: its ONE-SHOT LFOs run their cycle from the start */
+/* a note-on of track t: its ONE-SHOT LFOs run their cycle from the start; ((mutable-seq) TRIG ones restart theirs;
+ * RND TRG ones head for a new value from where they are) */
 static void lfox_note(track_t *t)
 {
     uint32_t i = (uint32_t)(t - trk) % NTRK, j;
-    for (j = 0; j < 3u; j++)
-        if (t->p[P_LX(j, LXF_MODE)] == LXM_SHOT) {
-            lfox[i][j].ph = 0;
-            lfox[i][j].run = 1;
+    for (j = 0; j < 3u; j++) {
+        lfox_t *l = &lfox[i][j];
+        int32_t m = t->p[P_LX(j, LXF_MODE)];
+        if (m == LXM_SHOT || m == LXM_TRIG) {
+            l->ph = 0;
+            l->run = 1;
+        } else if (m == LXM_RTRIG) {
+            l->ph = 0;
+            l->from = l->lp;
+            l->to = (int16_t)((int32_t)(lfox_rng(l) >> 16) - 32768);
         }
+    }
 }

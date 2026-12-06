@@ -730,6 +730,30 @@ static void test_env3_curves(void)
           ok && !t->v[0].env && !t->v[0].active);
 }
 
+/* (mutable-seq) LFO B..D's MODEs at a note: CYCLE runs on, TRIG starts over, RND TRG heads somewhere new from where
+ * it is, ONE-SHOT runs its cycle */
+static void test_lfox_trig(void)
+{
+    track_t *t = &trk[0];
+    lfox_t *l = lfox[0];
+    uint32_t ph0;
+    int ok;
+    fresh(0, 0);
+    t->p[P_XBMODE] = LXM_CYCLE; t->p[P_XCMODE] = LXM_TRIG; t->p[P_XDMODE] = LXM_RTRIG;
+    t->p[P_XBRATE] = t->p[P_XCRATE] = t->p[P_XDRATE] = 40;
+    slot(t, 0, MS_LFOB, MD_CUT, 10); slot(t, 1, MS_LFOC, MD_CUT, 10); slot(t, 2, MS_LFOD, MD_CUT, 10);
+    blocks(300);
+    ph0 = l[0].ph;
+    l[2].to = 1234;
+    trk_note_on(t, 60, 100);
+    ok = l[0].ph == ph0 && l[1].ph == 0 && l[1].run && l[2].ph == 0 && l[2].from == l[2].lp && l[2].to != 1234;
+    blocks(10);
+    ok &= l[1].ph != 0 && l[0].ph != ph0;
+    trk_note_off(t, 60);
+    check("(mutable-seq) LFO B..D at a note: CYCLE runs on, TRIG starts over, RND TRG a new value from where it is",
+          ok && str_eq(N_LXMODE[LXM_TRIG], "TRIG") && str_eq(N_LXMODE[LXM_RTRIG], "RND TRG"));
+}
+
 /* (Skiff 1.3.2) LFO DEST PITCH's curve (voice.c lfo_pitch): squared, 63 the +-11.8 semitones it always reached, 8 the
  * +-19 cents that 1 was up to 1.3.1, 1 under a cent; deeper with every step, its sign kept; and smooth: across a
  * cycle the pitch moves by less than half a cent at a time (whole 1/16 semitones alone moved in 6.25-cent stairs) */
@@ -769,6 +793,7 @@ int main(int argc, char **argv)
     test_cost();
     test_env2();
     test_env3_curves();
+    test_lfox_trig();
     test_vibrato();
     if (argc > 1)
         check("demos written", demos(argv[1]));

@@ -1603,7 +1603,7 @@ static int test_menu_tabs(void)
     bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM MIDI ((1.3) MIDI appended), rows in a run, 6 shown fit the page; "
                  "tab gaps constant (S, LARGE)",
                  ok && MTAB_COUNT == 5u && str_eq(MTAB_NAME[0], "DISPLAY") && str_eq(MTAB_NAME[MTAB_MIDI], "MIDI") &&
-                 mtab_rows(MTAB_DISPLAY) == 7u && mtab_rows(MTAB_CONTROL) == 7u && mtab_rows(MTAB_AUDIO) == 9u &&   /* (#27; (2.0) RETURN; (2.5) KEEP SENDS; AUDIO: SYNC OUT, PPQN, INVERT) */
+                 mtab_rows(MTAB_DISPLAY) == 7u && mtab_rows(MTAB_CONTROL) == 8u && mtab_rows(MTAB_AUDIO) == 9u &&   /* (#27; (2.0) RETURN; (2.5) KEEP SENDS; AUDIO: SYNC OUT, PPQN, INVERT) */
                  mtab_rows(MTAB_SYSTEM) == 6u + FELUCCA_CDC && mtab_rows(MTAB_MIDI) == 17u);   /* ((Skiff) SYSTEM: CPU
                                                          * CLOCK; (Skiff 2.0) USB SERIAL with the console only; (2.2)
                                                          * MIDI: CLOCK OUT, AUTO CHANNEL, NOTES OUT, CC OUT, THRU, REMOTE;
@@ -2173,7 +2173,7 @@ static int test_presets_knob(void)
         mode_ok &= str_eq(kb, "PRESETS: MODE");
     }
     bad += check("(2.5) PRESETS on GLO > DELAY and FX > DELAY: the delay's MODE (MONO STEREO PING, to its ends); the sound "
-                 "and the steps stay ((mutable-seq) .. MULTI; DLY SENDS too)", mode_ok && n_mode == 3u);
+                 "and the steps stay ((mutable-seq) .. MULTI; DLY SENDS too)", mode_ok && n_mode == 5u);
     bad += check("(2.5) PRESETS on FX > INSERT: its MIX (INSERT 2's page gone), no sound loaded", mix_ok && n_mix == 1u);
     bad += check("#94 PRESETS on USER, PATTERNS, PROJECT, AUTOMATION, SONG: the selection (KNOB 1's); nothing loaded", sel_ok);
     bad += check("#94 PRESETS elsewhere (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, GLOBAL, ...): the next sound, the steps stay",
@@ -2228,12 +2228,15 @@ static int test_product_ux(void)
     press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "MACRO A");   /* ((mutable-seq) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "MACRO B");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DELAY");
-    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY SENDS");   /* ((mutable-seq) DELAY 2: a MODE's own */
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY TIME");    /* ((ms12)) */
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY TONE");    /* ((mutable-seq) DELAY 2: a MODE's own */
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY SENDS");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REVERB");
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REV TONE");    /* ((ms12)) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "CHORUS");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "GLOBAL");
     press(B_GLO); ok &= cur_page()->graph == GR_TRK;
-    bad += check("(U3) GLO cycles MIXER > (mutable-seq) MACRO A > MACRO B > DELAY > DLY SENDS > REVERB > CHORUS > GLOBAL > MIXER", ok);
+    bad += check("(U3) GLO cycles MIXER > (mutable-seq) MACRO A > MACRO B > DELAY > DLY TIME > DLY TONE > DLY SENDS > REVERB > REV TONE > CHORUS > GLOBAL > MIXER", ok);
     go_home(); hold(B_SEQ);
     bad += check("(U2) long SEQ anywhere: the SEQ TOOLS map (a peek), no page", ui.home && !ui.layer);
     ui_power_on(); open_family(FAM_EDIT);
@@ -6377,7 +6380,8 @@ static int test_layer_lock(void)
     press(B_GLO); frames(400);
     ok &= str_eq(cur_page()->title, "MACRO B") && !ui.lock && !ui.layer;
     press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400);
-    press(B_GLO); frames(400); press(B_GLO);            /* (DELAY, DLY SENDS, REVERB, CHORUS, GLOBAL, MIXER) */
+    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400);
+    press(B_GLO);            /* (DELAY, DLY TIME, DLY TONE, DLY SENDS, REVERB, REV TONE, CHORUS, GLOBAL, MIXER) */
     btn_down(B_GLO); frames(500);
     ok &= ui.layer == LAYER_GLO && !ui.lock;
     btn_up(B_GLO); frame();
@@ -8167,6 +8171,35 @@ static int test_keep_sends(void)
     menu_put(MI_KEEPS, 0);
     ok &= MIDI_BYTE == m0;
     bad += check("..ON: PRESETS keeps the track's CHORUS DELAY REVERB (the MIDI byte's bit 5, its other bits as they were)", ok);
+    {   /* (mutable-seq) KEEP MOD (after KEEP SENDS; bit 6): ON, a load keeps the 8 MOD slots; INIT (TOOLS, an engine
+         * switch) always keeps the slots and the sends, the rest at the defaults, the engine's own too */
+        uint32_t k;
+        ok = MI_KEEPM == MI_KEEPS + 1u && MI_TAB[MI_KEEPM] == MTAB_CONTROL && !menu_get(MI_KEEPM) &&
+             str_eq(MI_NAME[MI_KEEPM], "KEEP MOD");
+        t->p[P_M2SRC] = MS_LFOB; t->p[P_M2DST] = MD_GATE; t->p[P_M2AMT] = 20;
+        t->p[P_M5SRC] = MS_M1; t->p[P_M5DST] = MD_CUT; t->p[P_M5AMT] = -9;
+        turn(EN_PRESET, -1); turn(EN_PRESET, 1);
+        ok &= t->p[P_M2AMT] != 20 && t->p[P_M5AMT] != -9;   /* (OFF: the sound's own) */
+        menu_put(MI_KEEPM, 1);
+        ok &= MIDI_BYTE == (m0 | 64u);
+        t->p[P_M2SRC] = MS_LFOB; t->p[P_M2DST] = MD_GATE; t->p[P_M2AMT] = 20;
+        t->p[P_M5SRC] = MS_M1; t->p[P_M5DST] = MD_CUT; t->p[P_M5AMT] = -9;
+        turn(EN_PRESET, -1); turn(EN_PRESET, 1);
+        ok &= t->p[P_M2SRC] == MS_LFOB && t->p[P_M2DST] == MD_GATE && t->p[P_M2AMT] == 20 && t->p[P_M5SRC] == MS_M1 &&
+              t->p[P_M5DST] == MD_CUT && t->p[P_M5AMT] == -9;
+        bad += check("(mutable-seq) KEEP MOD: a row of CONTROL after KEEP SENDS (bit 6), OFF the default; ON: a load keeps "
+                     "the 8 MOD slots (slot 5's too)", ok);
+        menu_put(MI_KEEPM, 0);
+        for (i = 0; i < 3u; i++) t->p[SEND[i]] = (int16_t)(70 + i);
+        t->p[P_GLIDE] = 3; t->p[P_E0] = 99; t->p[P_LEVEL] = 77;
+        ok = !engine_init(t, ENGI_DRUMX) && t->eng_req == ENGI_DRUMX && t->p[P_GLIDE] == TP[P_GLIDE].def &&
+             t->p[P_M2AMT] == 20 && t->p[P_M5AMT] == -9 && t->p[P_LEVEL] == 77;
+        for (i = 0; i < 3u; i++) ok &= t->p[SEND[i]] == (int16_t)(70 + i);
+        for (k = 0; k < 8u; k++) ok &= t->p[P_E0 + k] == ENGINES[ENGI_DRUMX]->edit[k].def;
+        ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit) && MIDI_BYTE == m0;
+        bad += check("(mutable-seq) INIT on an engine switch: its plain sound, the sends, the MOD slots and the mix the "
+                     "track's", ok);
+    }
     return bad;
 }
 
@@ -8633,10 +8666,10 @@ static int test_u3(void)
     ui_power_on();                                      /* N6: GLO's count */
     press(B_GLO); frame();
     page_title(ti);
-    ok = str_eq(ti, "MIXER 1/8");                      /* ((mutable-seq) DLY SENDS, MACRO A, B: 8) */
+    ok = str_eq(ti, "MIXER 1/11");                     /* ((mutable-seq) DLY SENDS, MACRO A, B; DLY TIME, TONE, REV TONE) */
     press(B_GLO); frame();
     page_title(ti);
-    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/8, (mutable-seq) MACRO A 2/8", ok && str_eq(ti, "MACRO A 2/8"));
+    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/11, (mutable-seq) MACRO A 2/11", ok && str_eq(ti, "MACRO A 2/11"));
     ui_power_on();                                      /* R8: the unit's TUNE */
     song.g[G_TUNE] = 7;
     project_save(1);

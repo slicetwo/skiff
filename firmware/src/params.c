@@ -47,7 +47,7 @@ static const char *const N_DTYPE[] = {"SOFT", "HARD", "FOLD", "CRUSH", "FUZZ"}; 
 static const char *const N_ORDER[] = {"NOTE", "PLAYED"};
 /* (Skiff 1.3, from Felucca 1.2 / 1.5; append-only, as every list a project stores) */
 static const char *const N_LSYNC[] = {"OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"};
-static const char *const N_LXMODE[] = {"CYCLE", "SHOT", "RANDOM"};   /* ((mutable-seq) LFO B..D: LXM_*) */
+static const char *const N_LXMODE[] = {"CYCLE", "SHOT", "RANDOM", "TRIG", "RND TRG"};   /* ((mutable-seq) LFO B..D: LXM_*) */
 static const char *const N_LTRIG[] = {"NOTE", "FREE"};
 static const char *const N_LPOL[] = {"BI", "UNI"};
 static const char *const N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR",
@@ -84,6 +84,8 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 static const char *const N_DASH[] = {"--"};
 static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};   /* ((mutable-seq) PLATE: fx_plate.c) */   /* G_RTYPE: the reverb bus's model (fx.c) */
 static const char *const N_CMODE[] = {"CHORUS", "FLANGER", "PHASER"};   /* (Skiff phase 9) G_CMODE (fx.c cho_mode) */
+static const char *const N_DSYNC[] = {"SYNC", "FREE"};   /* ((mutable-seq, ms12) G_DSYNC) */
+static const char *const N_DFILT[] = {"LP", "BP", "HP"};   /* (G_DFILT) */
 static const char *const N_DMODE[] = {"MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE",
                                       "MULTI"};   /* ((mutable-seq) TAPE ..: fx_dly.c) */        /* (2.5) G_DMODE: DM_MONO .. DM_PING (fx.c) */
 static const char *const N_GO[] = {"--", "GO"};
@@ -105,7 +107,7 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "DLY>REV", "DLY>CHO", "REV SIZE", "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE",
                                      "CHO DPTH", "CHO FDBK",   /* ((mutable-seq) the FX: mod.c MD_FX) */
                                      "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7",
-                                     "MACRO 8"};   /* ((mutable-seq) mod.c MD_MAC) */   /* ((mutable-seq) the generator's
+                                     "MACRO 8", "GATE"};   /* ((mutable-seq) mod.c MD_MAC; MD_GATE) */   /* ((mutable-seq) the generator's
                                                          * block P_G0..P_G7 at each step (mod.c mod_gen): its names */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6",
@@ -301,6 +303,16 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RPRE] = PD("PRE", F_PCT, 0, 127, 10),
     [G_RDIFF] = PD("DIFFUSE", F_PCT, 0, 127, 100),
     [G_RMOD] = PD("MOD", F_PCT, 0, 127, 40),
+    [G_DSYNC] = PE("SYNC", N_DSYNC, 0),            /* ((mutable-seq, ms12) fx.c delay_samples, dx_*: every one at */
+    [G_DMS] = PD("MS", F_TIME, 0, 100, 80),        /* its default the delay as before) */
+    [G_DDRIFT] = PD("DRIFT", F_PCT, 0, 127, 0),
+    [G_DDUCK] = PD("DUCK", F_PCT, 0, 127, 0),
+    [G_DFILT] = PE("FILTER", N_DFILT, 0),
+    [G_DRES] = PD("RES", F_PCT, 0, 127, 0),
+    [G_DDIFF] = PD("DIFFUSE", F_PCT, 0, 127, 0),
+    [G_RLOW] = PD("LOW CUT", F_CUTOFF, 0, 127, 0),
+    [G_RHIGH] = PD("HIGH CUT", F_CUTOFF, 0, 127, 127),
+    [G_RDUCK] = PD("DUCK", F_PCT, 0, 127, 0),
 #define GMAC(k) [G_M1 + k - 1] = PD("M" #k, F_INT, -63, 63, 0)   /* (bipolar: 0 at noon) */
     GMAC(1), GMAC(2), GMAC(3), GMAC(4), GMAC(5), GMAC(6), GMAC(7), GMAC(8),   /* ((mutable-seq) the MACROs) */
 #undef GMAC
@@ -453,6 +465,13 @@ static int param_kept(uint32_t i)
 {
     if ((i == P_CHOR || i == P_DLY || i == P_REV) && ks_io && (*ks_io & 32u))
         return 1;
+    if (ks_io && (*ks_io & 64u)) {                      /* ((mutable-seq) KEEP MOD ON: the 8 MOD slots the track's */
+        uint32_t k, f;
+        for (k = 0; k < NMSLOT; k++)
+            for (f = 0; f < 3u; f++)
+                if (i == MSL(k, f))
+                    return 1;
+    }
     return sound_kept(i);                               /* ((mutable-seq) core.h: SLICER is the sound's now) */
 }
 
@@ -744,9 +763,12 @@ static const page_t PAGES[] = {
     {"MACRO A", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1, G_M1 + 1, G_M1 + 2, G_M1 + 3}},   /* ((mutable-seq) the MACROs: mod.c */
     {"MACRO B", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1 + 4, G_M1 + 5, G_M1 + 6, G_M8}},   /* M1..M8, MACRO 1..8) */
     {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* ((U3, N4) the buses: FX's before) */
+    {"DLY TIME", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DSYNC, G_DMS, G_DDRIFT, G_DDUCK}},   /* ((mutable-seq, ms12)) */
     {"DELAY 2", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DA, G_DB, G_DC, G_DD}},   /* ((mutable-seq) the MODE's own: DLY_DESC) */
+    {"DLY TONE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DFILT, G_DCOLOR, G_DRES, G_DDIFF}},   /* ((mutable-seq, ms12)) */
     {"DLY SENDS", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, 0xFF, 0xFF}},   /* ((mutable-seq) its return onward */
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* TYPE: ROOM / SPRING / HALL */
+    {"REV TONE", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RLOW, G_RHIGH, G_RDUCK, 0xFF}},   /* ((mutable-seq, ms12)) */
     {"PLATE", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RPRE, G_RDIFF, G_RMOD, 0xFF}},   /* ((mutable-seq) TYPE PLATE's own */
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_CHORUS, {G_CRATE, G_CDEPTH, G_CMODE, G_CFDBK}},   /* ((phase 9) MODE, FEEDBACK) */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_GLOBAL, {G_BPM, G_SWING, 0xFF, 0xFF}},   /* ((U3, R8) CLK TUNE: the MENU's) */

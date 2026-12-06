@@ -644,7 +644,7 @@ static __attribute__((noinline)) void arp_fire(track_t *t, uint32_t period)
     if (t->arp_note)
         arp_off(t);
     if ((uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {
-        t->arp_off = period * (uint32_t)t->p[P_AGATE] / 128u;
+        t->arp_off = period * mod_gate(t, P_AGATE) / 128u;   /* ((mutable-seq) GATE: the matrix's too) */
         if (t->p[P_AMODE] == AM_CHORD) {            /* CHORD: the first 4 notes, an octave up each step */
             arp_chord(t, list, cnt);
             return;
@@ -1514,7 +1514,7 @@ static uint32_t flam_at(const track_t *t, uint32_t period)
 }
 static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint32_t period, uint32_t skip)
 {
-    uint32_t i, j, gate = period * (uint32_t)t->p[P_SGATE] / 128u;
+    uint32_t i, j, sg = mod_gate(t, P_SGATE), gate = period * sg / 128u;   /* ((mutable-seq) the matrix's GATE) */
     uint32_t vel = (s->flags & SF_ACCENT) ? 127u : (s->vel ? s->vel : 96u);
     uint32_t slide_in = t->seq_hold == 1u && t->seq_n && !(skip & SEQ_REP);   /* ((2.0) 2: held for ties, no slide) */
     uint32_t len = t->p[P_SLEN] ? (uint32_t)t->p[P_SLEN] : 1u, f = t->fire_idx, k = trk_index(t);
@@ -1569,7 +1569,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         grace = 0;
     }
     if (hits > 1u) {                                /* RATCH: the gate of a part, no slide or tie out */
-        gate = step_samples(t, period, f) / hits * (uint32_t)t->p[P_SGATE] / 128u;
+        gate = step_samples(t, period, f) / hits * sg / 128u;
         if (!(skip & SEQ_REP))
             t->rat_left = (uint8_t)(hits - 1u);
     } else if (grace) {                           /* (Skiff) FLAM: this hit the grace, short; seq_ratchet the full one */

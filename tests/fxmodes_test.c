@@ -43,6 +43,11 @@ static void fresh(int16_t mode, int16_t rt)
     song.g[G_DMODE] = mode;
     song.g[G_RTYPE] = rt;
     song.g[G_DREV] = song.g[G_DCHO] = 0;
+    for (k = G_DSYNC; k <= G_RDUCK; k++)                /* ((ms12) DLY TIME, TONE, REV TONE: as before) */
+        song.g[k] = GP[k].def;
+    memset(&dx, 0, sizeof dx);
+    dx.dgain = dx.rgain = 32767;
+    memset(dx_ap, 0, sizeof dx_ap);
     for (k = 0; k < 4u; k++)
         song.g[G_DA + k] = mode == DM_MULTI && !k ? 0 : (int16_t)GP[G_DA + k].def;
     for (k = 0; k < 80u && (fx.dmode != (uint8_t)mode || fx.dclr || fx.rtype != (uint8_t)rt); k++)
@@ -339,6 +344,29 @@ static void test_matrix(void)
         mod_macros();
         check("MACROs: M1 moves T1's DIST (none at 0, bipolar), T2's MOD WHEEL on MACRO 1 moves it too, its route counted; "
               "named", ok && str_eq(N_MSRC[MS_M1], "M1") && str_eq(N_MDST[MD_MAC + 7], "MACRO 8"));
+        {   /* (mutable-seq) GATE: the matrix on the track's GATE (steps', ARP's); a slot on a MACRO or GATE is no FX's */
+            int32_t offx[MD_NFX + 8];
+            int ok2;
+            track_t *t2 = &trk[1];
+            t2->p[P_SGATE] = 64; t2->p[P_AGATE] = 30;
+            t2->p[P_M7SRC] = MS_MODW; t2->p[P_M7DST] = MD_GATE; t2->p[P_M7AMT] = 64;
+            t2->mw = 127;
+            ok2 = mod_gate(t2, P_SGATE) == 127u && mod_gate(t2, P_AGATE) == 127u;
+            t2->p[P_M7AMT] = -64;
+            ok2 &= mod_gate(t2, P_SGATE) == 1u;
+            t2->p[P_M7AMT] = 16;
+            ok2 &= mod_gate(t2, P_SGATE) > 64u && mod_gate(t2, P_SGATE) < 127u;
+            t2->p[P_M7DST] = MD_MAC + 7;                /* (mod_fx: none of the FX's: ASan watching) */
+            memset(offx, 0x55, sizeof offx);
+            ok2 &= !mod_fx(offx) && offx[MD_NFX] == 0x55555555;
+            t2->p[P_M7DST] = MD_GATE;
+            ok2 &= !mod_fx(offx);
+            t2->mw = 0;
+            t2->p[P_M7SRC] = 0;
+            ok2 &= mod_gate(t2, P_SGATE) == 64u && str_eq(N_MDST[MD_GATE], "GATE") && MD_GATE + 1 == MD_N;
+            check("(mutable-seq) GATE: the matrix lengthens and shortens the steps' and the ARP's notes (1 .. 127); a "
+                  "slot on a MACRO or GATE no FX's", ok2);
+        }
 #if !SKIFF_USMP
         {   /* (mutable-seq) the unit: no user sample slots (USR1..3 empty, their RAM one dummy copy), one song sound */
             uint32_t k2;
@@ -397,6 +425,116 @@ static void test_comb(void)
                 sg > 0 && sg2 < 0 && a4 < a1 && a4 > a1 / 20 && d4 <= 252u && d4 >= 100u);
 }
 
+/* (mutable-seq, ms12) DLY TIME FREE, DLY TONE (FILTER, RES, DIFFUSE), DRIFT, DUCK; REV TONE (LOW CUT, HIGH CUT), DUCK */
+static void sine_in(int32_t *x, uint32_t n, double hz, double amp)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        x[i] = (int32_t)(amp * sin(2 * M_PI * hz * i / FS));
+}
+static void test_ms12(void)
+{
+    static int32_t lo[3u * FS], hi[3u * FS];
+    char what[220];
+    uint32_t D, k;
+    int ok;
+    {   /* FREE: MS's time, the echo there */
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DSYNC] = 1;
+        song.g[G_DMS] = 64;                             /* (103.7 ms) */
+        D = delay_samples();
+        run(0, burst, 0, BURST, D + 3000u);
+        ok = D >= 4570u && D <= 4575u && peak(L, D - 300u, D + BURST + 300u) > 3000 && peak(L, BURST + 200u, D - 400u) < 20;
+        song.g[G_DMS] = 100;
+        ok &= delay_samples() > 60000u && delay_samples() < DLY_LEN;
+        snprintf(what, sizeof what, "DLY TIME FREE: MS's 103.7 ms is %u samples, its echo there; 100: 1.41 s", D);
+        check(what, ok);
+    }
+    {   /* every MODE with FILTER BP, RES 127, DIFFUSE 127, DRIFT 127, FEEDBACK 120: rings, bounded, silent at FEEDBACK 0 */
+        static const int16_t M[7] = {DM_MONO, DM_STEREO, DM_PING, DM_TAPE, DM_REVERSE, DM_DIFFUSE, DM_MULTI};
+        ok = 1;
+        for (k = 0; k < 7u; k++) {
+            int32_t pk, tail;
+            fresh(M[k], RT_ROOM);
+            song.g[G_DFILT] = 1; song.g[G_DRES] = 127; song.g[G_DDIFF] = 127; song.g[G_DDRIFT] = 127;
+            song.g[G_DCOLOR] = 80; song.g[G_DFDBK] = 120;
+            run(0, burst, 0, BURST, 4u * FS);
+            pk = peak(L, 0, 4u * FS);
+            ok &= fx.tmod != 0 || M[k] == DM_REVERSE;
+            song.g[G_DFDBK] = 0;
+            run(0, 0, 0, 0, 4u * FS);
+            tail = peak(L, 3u * FS, 4u * FS);
+            ok &= pk > 100 && pk < 400000 && tail <= 8;   /* (DIFFUSE: its output the SVF's, a few LSB) */
+            if (!(pk > 100 && pk < 400000 && tail <= 8))
+                printf("  (%s: peak %d, tail %d)\n", N_DMODE[M[k]], pk, tail);
+        }
+        check("DLY TONE BP RES 127, DIFFUSE 127, DRIFT 127 in every MODE: rings, bounded, silent at FEEDBACK 0; DRIFT moves "
+              "TIME", ok);
+    }
+    {   /* HP at COLOR 90: a 100 Hz echo's repeats gone; LP keeps them. DIFFUSE: the repeats smeared (their peak down) */
+        int32_t lp2, hp2, d0, d1;
+        double el, eh;
+        sine_in(lo, 4410u, 100.0, 12000.0);
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DFILT] = 0; song.g[G_DRES] = 1; song.g[G_DCOLOR] = 90; song.g[G_DFDBK] = 110;
+        D = delay_samples();
+        run(0, lo, 0, 4410u, 4u * D);
+        el = energy(L, 2u * D, 4u * D); lp2 = peak(L, 2u * D, 3u * D);
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DFILT] = 2; song.g[G_DCOLOR] = 90; song.g[G_DFDBK] = 110;
+        run(0, lo, 0, 4410u, 4u * D);
+        eh = energy(L, 2u * D, 4u * D); hp2 = peak(L, 2u * D, 3u * D);
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DFDBK] = 110;
+        run(0, burst, 0, BURST, 3u * D);
+        d0 = peak(L, 2u * D - 300u, 3u * D - 300u);
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DDIFF] = 127; song.g[G_DFDBK] = 110;
+        run(0, burst, 0, BURST, 3u * D);
+        d1 = peak(L, 2u * D - 300u, 3u * D - 300u);
+        snprintf(what, sizeof what, "DLY TONE: HP takes a 100 Hz echo's repeats away (%.2g against LP's %.2g, peaks %d %d); "
+                 "DIFFUSE smears them (peak %d from %d)", eh, el, hp2, lp2, d1, d0);
+        check(what, eh < el / 20.0 && lp2 > 2000 && d1 < d0 * 3 / 4 && d1 > d0 / 20);
+    }
+    {   /* DUCK: echoes of a long note down while it plays, back after */
+        int32_t a0, a1, b0, b1;
+        sine_in(lo, FS, 300.0, 15000.0);
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DFDBK] = 90;
+        run(0, lo, 0, FS, 2u * FS);
+        a0 = peak(L, FS / 2u, FS - 100u); a1 = peak(L, FS + FS / 2u, 2u * FS);
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DFDBK] = 90; song.g[G_DDUCK] = 127;
+        run(0, lo, 0, FS, 2u * FS);
+        b0 = peak(L, FS / 2u, FS - 100u); b1 = peak(L, FS + FS / 2u, 2u * FS);
+        snprintf(what, sizeof what, "DLY DUCK 127: the echoes under a note down (%d from %d), back once it ends (%d, %d)",
+                 b0, a0, b1, a1);
+        check(what, b0 < a0 / 4 && b1 > a1 / 2);
+    }
+    {   /* REV TONE: LOW CUT takes a 60 Hz send away, HIGH CUT a 6 kHz one; DUCK the tail under the send */
+        double e0, e1, h0, h1;
+        int32_t a0, b0, a1, b1;
+        sine_in(lo, 2u * FS, 60.0, 12000.0);
+        sine_in(hi, 2u * FS, 6000.0, 12000.0);
+        fresh(DM_MONO, RT_ROOM); song.g[G_DMIX] = 0;
+        run(0, 0, lo, 2u * FS, 2u * FS); e0 = energy(L, FS, 2u * FS);
+        fresh(DM_MONO, RT_ROOM); song.g[G_DMIX] = 0; song.g[G_RLOW] = 60;
+        run(0, 0, lo, 2u * FS, 2u * FS); e1 = energy(L, FS, 2u * FS);
+        fresh(DM_MONO, RT_ROOM); song.g[G_DMIX] = 0;
+        run(0, 0, hi, 2u * FS, 2u * FS); h0 = energy(L, FS, 2u * FS);
+        fresh(DM_MONO, RT_ROOM); song.g[G_DMIX] = 0; song.g[G_RHIGH] = 50;
+        run(0, 0, hi, 2u * FS, 2u * FS); h1 = energy(L, FS, 2u * FS);
+        sine_in(lo, FS, 300.0, 15000.0);
+        fresh(DM_MONO, RT_HALL); song.g[G_DMIX] = 0;
+        run(0, 0, lo, FS, 2u * FS); a0 = peak(L, FS / 2u, FS - 100u); a1 = peak(L, FS + 8000u, FS + 16000u);
+        fresh(DM_MONO, RT_HALL); song.g[G_DMIX] = 0; song.g[G_RDUCK] = 127;
+        run(0, 0, lo, FS, 2u * FS); b0 = peak(L, FS / 2u, FS - 100u); b1 = peak(L, FS + 8000u, FS + 16000u);
+        snprintf(what, sizeof what, "REV TONE: LOW CUT (%.2g from %.2g at 60 Hz), HIGH CUT (%.2g from %.2g at 6 kHz); DUCK "
+                 "127 (HALL): the tail under the send %d from %d, after it %d (%d)", e1, e0, h1, h0, b0, a0, b1, a1);
+        check(what, e1 < e0 / 4.0 && h1 < h0 / 4.0 && b0 < a0 / 3 && b1 > a1 / 3);
+    }
+}
+
 int main(void)
 {
     uint32_t i;
@@ -411,6 +549,7 @@ int main(void)
     test_sends();
     test_matrix();
     test_comb();
+    test_ms12();
     printf("%s\n", bad ? "FXMODES TEST FAILED" : "fxmodes test passed");
     return bad != 0;
 }

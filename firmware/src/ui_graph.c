@@ -1304,7 +1304,7 @@ static void lfox_draw(const track_t *t, uint32_t j, int32_t x0, int32_t w, int32
     static const int16_t RT[5] = {-22000, 16000, -4000, 27000, -22000};
     const int16_t *p = &t->p[P_LX(j, 0)];
     const lfox_t *l = &lfox[(uint32_t)(t - trk) % NTRK][j];
-    uint32_t mode = (uint32_t)p[LXF_MODE] % 3u, cyc = mode == LXM_RANDOM ? 4u : 1u, k, pass = mode == LXM_SHOT ? 1u : 2u;
+    uint32_t mode = LXM_BASE((uint32_t)p[LXF_MODE] % LXM_N), cyc = mode == LXM_RANDOM ? 4u : 1u, k, pass = mode == LXM_SHOT ? 1u : 2u;
     int32_t sm = p[LXF_SMOOTH], lp = mode == LXM_SHOT ? -32767 : 0, py = cy, x, al = lfox_alpha_n((uint32_t)w / cyc, sm), v;
     cv_rect(x0, cy, w, 1, T_RAISE);
     for (k = 0; k < pass; k++)
@@ -1337,7 +1337,7 @@ static void graph_lfox(const track_t *t, const page_t *pg, uint16_t c)
         const int16_t *p;
         j = (pg->id[0] - P_XBRATE) / 6u;
         p = &t->p[P_LX(j, 0)];
-        str_cpy(b, N_LXMODE[(uint32_t)p[LXF_MODE] % 3u], sizeof b);
+        str_cpy(b, N_LXMODE[(uint32_t)p[LXF_MODE] % LXM_N], sizeof b);
         if (p[LXF_SYNC]) {
             str_cpy(b + str_len(b), "  SYNC ", sizeof b - str_len(b));
             str_cpy(b + str_len(b), N_LSYNC[(uint32_t)p[LXF_SYNC] % NELEM(N_LSYNC)], sizeof b - str_len(b));

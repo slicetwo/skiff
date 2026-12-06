@@ -97,9 +97,9 @@ async function editorMock() {
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DEST1,AMT1,SRC2,DEST2,AMT2,SRC3,DEST3,AMT3,SRC4,DEST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO B,LFO C,LFO D,M1,M2,M3,M4,M5,M6,M7,M8,ENV3" && md[1].names.length === 69
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO B,LFO C,LFO D,M1,M2,M3,M4,M5,M6,M7,M8,ENV3" && md[1].names.length === 70
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[22] === "TIME" && md[1].names[23] === "G1"
-      && md[1].names[30] === "G8" && md[1].names[31] === "B RATE" && md[1].names[39] === "D SLOPE" && md[1].names[43] === "INS MIX" && md[1].names[60] === "CHO FDBK" && md[1].names[68] === "MACRO 8" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
+      && md[1].names[30] === "G8" && md[1].names[31] === "B RATE" && md[1].names[39] === "D SLOPE" && md[1].names[43] === "INS MIX" && md[1].names[60] === "CHO FDBK" && md[1].names[68] === "MACRO 8" && md[1].names[69] === "GATE" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
       "editor: matrix parameters 49..60 over DESC (44 DST names: (1.3) DEPTH VEL TIME; (mutable-seq) G1..G8, LFO B..D's, the INSERT's)");
     await rq(E.req.set(0, 52, 1));
     await rq(E.req.set(0, 53, 12));
@@ -336,7 +336,7 @@ async function editorMock() {
     const rd = E.parse[E.CMD.DESC](await rq(E.req.desc(1, 14)));
     const r1 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 5)));
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 0)));
-    ok(rd.label === "ROUTE" && rd.def === 0 && eq(rd.names, ["CH1-6", "SEL"]) && r1.value === 1 && r0.value === 0 && info.gcount === 45,
+    ok(rd.label === "ROUTE" && rd.def === 0 && eq(rd.names, ["CH1-6", "SEL"]) && r1.value === 1 && r0.value === 0 && info.gcount === 55,
       "editor: MIDI IN routing (ROUT CH1-6 / SEL, global id 14)");
   }
   {
@@ -348,7 +348,7 @@ async function editorMock() {
     const [d25, d26, d27] = await Promise.all(inert);
     ok(rd.label === "TYPE" && rd.def === 0 && eq(rd.names, ["ROOM", "SPRING", "HALL", "PLATE"]) && r1.value === 3 && r0.value === 0 &&
        d25.label === "MODE" && eq(d25.names, ["CHORUS", "FLANGER", "PHASER"]) && d26.label === "FEEDBACK" && d26.max === 127 &&
-       d27.label === "DLY MODE" && eq(d27.names, ["MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE", "MULTI"]) && d27.def === 1 && info.gcount === 45,
+       d27.label === "DLY MODE" && eq(d27.names, ["MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE", "MULTI"]) && d27.def === 1 && info.gcount === 55,
       "editor: REVERB TYPE (ROOM / SPRING / HALL, global id 24); (phase 9) CHORUS MODE, FEEDBACK (25, 26); (2.5) DLY MODE (27)");
   }
   const st = E.parse[E.CMD.STEP_SET](await rq(E.req.stepSet(5, { n: 2, notes: [60, 64], time: 0, flags: 1, vel: 100 })));

@@ -196,6 +196,7 @@ static const uint8_t *const mch_io = &ui_mch(0);
 #define MIDI_BYTE (favorites.factory[15][17])
 #define PREF_KEEP_SENDS (32u << 16)              /* ((2.5) MENU > CONTROL > KEEP SENDS ON: [15][17] bit 5, free (not MIDI's: */
 static const uint8_t *const ks_io = &MIDI_BYTE;   /* a settings byte the MENU's flags reach); params.c param_kept) */
+#define PREF_KEEP_MOD (64u << 16)                /* ((mutable-seq) MENU > CONTROL > KEEP MOD ON: [15][17] bit 6, free */
 #define AUTO_BYTE (favorites.factory[ENGI_DIGITAL][1])
 static const uint8_t *const mset_io = &favorites.factory[0][0];
 static const uint8_t *const rmt_btn = panel.btn;     /* ((2.2) REMOTE: a label's button, midi_control.c) */
@@ -2129,12 +2130,31 @@ static int set_engine(uint32_t ei) { return set_engine_of(TSEL, ei); }
 /* INIT (TOOLS, the EDIT layer): the selected track's engine from its defaults and first preset, the steps kept;
  * (Skiff phase 7) on a DRUM-X track the project's kit back to the factory's too. One undo copy holds both (UNDO_KIT).
  * (FM6 LAB) on FM6 the bare sine to build a sound from (FM6_INIT: OP1 alone, ALG 1; SLOT OWN; the macros at 0) */
-static void sound_init(void)
+/* (mutable-seq) INIT: e's plain sound, no preset of it: every value at its default, but the sends (CHORUS DELAY
+ * REVERB) and the 8 MOD slots the track's, whatever KEEP SENDS and KEEP MOD say (and param_kept's: the mix, ARP, SCL,
+ * the steps' ..); the engine's own at their defaults; DRUM-X the factory kit, FM6 the bare sine. One undo copy */
+static int engine_init(track_t *t, uint32_t ei)
 {
-    track_t *t = TSEL;
-    int kit = t->eng_req % NENGINES == ENGI_DRUMX;
+    int16_t keep[P_COUNT];
+    uint32_t i, k;
+    int kit = ei % NENGINES == ENGI_DRUMX;
+    if (!eng_allowed(trk_index(t), ei)) {              /* (refused: said, nothing changed, no undo copy) */
+        eng_refused(ei);
+        return 1;
+    }
+    memcpy(keep, t->p, sizeof keep);
     load_begin(t, UNDO_SOUND | (kit ? UNDO_KIT : 0u));   /* (set_engine's load nests in it) */
-    set_engine(t->eng_req);
+    set_engine_of(t, ei);
+    for (i = 0; i < P_E0; i++)
+        if (!param_kept(i))
+            t->p[i] = TP[i].def;
+    for (i = 0; i < 8u; i++)                            /* (the engine's own: its defaults, not preset 0's) */
+        t->p[P_E0 + i] = ENGINES[t->eng_req % NENGINES]->edit[i].def;
+    for (i = P_CHOR; i <= P_REV; i++)
+        t->p[i] = keep[i];
+    for (k = 0; k < NMSLOT; k++)
+        for (i = 0; i < 3u; i++)
+            t->p[MSL(k, i)] = keep[MSL(k, i)];
     if (kit)
         memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     if (t->eng_req % NENGINES == ENGI_FM6) {
@@ -2144,7 +2164,12 @@ static void sound_init(void)
         fm6_adopt(trk_index(t));
     }
     load_end(t);
-    ui_message("SOUND INITIALIZED");
+    return 0;
+}
+static void sound_init(void)
+{
+    if (!engine_init(TSEL, TSEL->eng_req))
+        ui_message("SOUND INITIALIZED");
 }
 
 static void track_defaults(track_t *t)
@@ -2155,11 +2180,11 @@ static void track_defaults(track_t *t)
     track_defaults_steps(t);
 }
 
-/* switch engine (its defaults + first preset) and say so; 1: refused (said) */
+/* switch engine ((mutable-seq) to its INIT: engine_init) and say so; 1: refused (said) */
 static int select_engine(uint32_t e)
 {
     ui.force = 1;
-    if (set_engine(e))
+    if (engine_init(TSEL, e))
         return 1;
     ui_say("ENGINE ", ENGINES[TSEL->eng_req]->name);
     return 0;

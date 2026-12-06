@@ -606,6 +606,23 @@ DLY MODE (GLO › DELAY, the PRESETS knob) adds four modes after MONO, STEREO an
 (PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode that has them. (SHIMMER and
 CLOUDS are gone: projects saved with them load as DIFFUSE.)
 
+**More delay (ms12)**, on GLO after DELAY:
+- **DLY TIME**:
+  - **SYNC** switches between SYNC (TIME's note values) and **FREE**.
+  - **MS** sets the time in milliseconds when FREE, from 1 ms to 1.41 s.
+  - **DRIFT** makes the delay time wander slowly at random, so each repeat is a little sharp or flat.
+  - **DUCK** turns the echoes down while you play and lets them swell back in the gaps.
+- **DLY TONE**: **FILTER** puts an LP, BP or HP filter in the feedback at COLOR, with **RES**. The peaks are softly limited, so the loop rings but doesn't run away. **DIFFUSE** smears each repeat a little more than the last, in every mode.
+- At their defaults (SYNC, DRIFT 0, DUCK 0, LP, RES 0, DIFFUSE 0) the delay sounds exactly as before.
+
+**REV TONE** (after REVERB): **LOW CUT** and **HIGH CUT** filter the reverb's send, so long tails stay clear. **DUCK** turns the reverb's tail down while its send plays, so it blooms in the gaps.
+
+**LFO B–D MODE** adds **TRIG** (CYCLE, restarted from the top at each note, like LFO 1's TRIG NOTE) and **RND TRG** (RANDOM, heading for a new value at each note).
+
+**GATE** is a MOD destination: the steps' and the ARP's note length (GATE), moved by any source, from 1 to 127.
+
+**Engines and INIT**: turning the ENGINE knob, and TOOLS › INIT, give the engine's plain sound (every value at its default; DRUM-X the factory kit, FM6 the bare sine) and keep the track's CHORUS, DELAY and REVERB sends and its 8 MOD slots. PRESETS still loads presets. **MENU › CONTROL › KEEP MOD** ON makes every sound load (presets too) keep the 8 MOD slots, as KEEP SENDS keeps the sends.
+
 **INSERT › COMB** (FX › INSERT, every track): a tuned feedback comb. **TUNE** (-36 .. +36 semitones from C4, or
 from the note), **FDBK** (-63 .. 63: right rings at the note and its harmonics; left the odd harmonics only, an octave
 down, hollow) and **KEY** (keyboard tracking: 100 % follows the track's latest note, 0 % stays at C4 + TUNE). Notes

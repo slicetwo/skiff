@@ -1095,13 +1095,15 @@ int main(void)
              c.g[G_DMODE] == DM_MONO && st2.raw[g0] == 27u && GP[G_DMODE].def == DM_STEREO;
         bad += check("  (2.5) 2.2's record (27 globals): the delay MONO, as it played (a new project: STEREO)", ok);
         {   /* ((mutable-seq) a record of before ENV 3 and the CURVES: 2560 bytes, 184 ids a track) */
-            uint32_t k2, at = p0;
+            uint32_t k2, at = p0 - 2u * (GSID_COUNT - 37u);
             st2 = st;
+            skf4_edit(&st2, &st2, g0 + 1u + 2u * 37u, -(int)(2u * (GSID_COUNT - 37u)), g0, -(int)(GSID_COUNT - 37u));   /* (its
+                                                         * 37 globals, ms12's 10 out) */
             for (k2 = 0; k2 < NTRK; k2++) {             /* (each track's last 7 ids out) */
                 skf4_edit(&st2, &st2, at + 1u + 184u, -7, at, -7);
                 at += 1u + 184u + 3u;
             }
-            ok = st2.raw[p0] == 184u;
+            ok = st2.raw[p0 - 2u * (GSID_COUNT - 37u)] == 184u && st2.raw[g0] == 37u;
             memcpy(st2.raw + 4, &(uint32_t){2560u}, 4);
             memmove(st2.raw + 2544u, st2.raw + 2672u, 12u);
             memset(st2.raw + 2556u, 0, sizeof st2.raw - 2556u);
@@ -1111,6 +1113,8 @@ int main(void)
                 for (i = 0; i < P_COUNT; i++)
                     ok &= c.t[k2].p[i] == (i >= P_ECRV && i <= P_EG3CRV ? param_desc_of(a.t[k2].engine, i)->def
                                                                         : a.t[k2].p[i]);
+            for (i = G_DSYNC; i <= G_RDUCK; i++)
+                ok &= c.g[i] == GP[i].def;
             bad += check("  (mutable-seq) a 2560-byte record of before (184 ids): ENV 3 and the CURVES at their "
                          "defaults, the rest as it was", ok);
         }

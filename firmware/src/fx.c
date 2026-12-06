@@ -372,7 +372,9 @@ static const uint8_t DIV_DOT[3] = {2, 3, 1};           /* 3 quarters >> this */
 static uint32_t delay_samples(void)
 {
     uint32_t d = (uint32_t)song.g[G_DTIME];
-    uint32_t s = d - 10u < 3u ? (beat_samples() * 3u) >> DIV_DOT[d - 10u] : div_samples(d);
+    uint32_t s = song.g[G_DSYNC] ? TIME_MS_X10[clamp(song.g[G_DMS], 0, 100)] * (FS / 100u) / 100u :   /* ((mutable-seq,
+                                                         * ms12) FREE: MS, F_TIME's, to 1.41 s) */
+                 d - 10u < 3u ? (beat_samples() * 3u) >> DIV_DOT[d - 10u] : div_samples(d);
     uint32_t L = fx.dlen == DLY_PLATE ? DLY_PLATE : DLY_LEN;   /* ((mutable-seq) PLATE's layout: its line) */
     return s < 16u ? 16u : s >= L ? L - 1u : s;
 }
@@ -727,6 +729,140 @@ static __attribute__((noinline)) void cho_st(const int32_t *cho_in, int32_t *wet
 /* (2.5) the DELAY in MONO (G_DMODE; every project before 2.5): one line at the full rate, its feedback through COLOR's
  * low-pass; its return added to wet. 2.2's bit for bit (fx_buses and cho_mode each ran this loop; its own now, a block
  * at a time: tests/target_budget.txt) */
+/* (mutable-seq, ms12) DLY TONE: the feedback's FILTER (LP BP HP, a trapezoidal SVF at COLOR, RES its resonance, its
+ * peaks soft-kneed: a ringing loop, never a runaway one), then DIFFUSE (four allpasses, DIFFUSE's lengths, their gain
+ * to 0.74: each repeat smeared more); at LP, RES 0, DIFFUSE 0 none of it: COLOR's one-pole as before (dly_fbf). STEREO
+ * and PING run both at half the rate, a set each side (half the allpasses' lengths). dx_begin sets them a block */
+#define DX_AP 1408u                                     /* the allpasses' lines: .bss (the pool is full) */
+static const uint16_t DX_LEN[4] = {227, 175, 579, 426};   /* (DIFFUSE's, without its drift: 1407) */
+static int16_t dx_ap[DX_AP];
+static struct {
+    tsvf_t c, cs;                        /* the FILTER at the full rate, at half (STEREO, PING) */
+    int32_t k, z[4], dg;                 /* its damping (Q12), states (L z0 z1, R z0 z1); DIFFUSE's gain (Q15) */
+    uint8_t on, ty;                      /* any of it; FILTER (0 LP 1 BP 2 HP) */
+    uint16_t api[8];                     /* the allpasses' write places: one set, or two halves */
+    uint32_t rs, dcnt;                   /* DRIFT: its generator, blocks to its next target */
+    int32_t drift, dtgt;                 /* .. where it is, where it heads (Q15) */
+    int32_t denv, dgain, renv, rgain;    /* DUCK: the delay's send's level, the echoes' gain; the reverb's */
+    int32_t rl, rh;                      /* REV TONE: LOW CUT's low-pass, HIGH CUT's */
+} dx = {.dgain = 32767, .rgain = 32767};
+static void dx_begin(void)
+{
+    int32_t ty = clamp(FXG(G_DFILT), 0, 2), res = clamp(FXG(G_DRES), 0, 127), dif = clamp(FXG(G_DDIFF), 0, 127);
+    int32_t cut = clamp(FXG(G_DCOLOR), 0, 127) << 8;
+    int on = ty || res || dif;
+    if (on && !dx.on) {                                 /* (from rest: no stale states) */
+        memset(dx.z, 0, sizeof dx.z);
+        memset(dx_ap, 0, sizeof dx_ap);
+        memset(dx.api, 0, sizeof dx.api);
+    }
+    dx.on = (uint8_t)on;
+    if (!on)
+        return;
+    dx.ty = (uint8_t)ty;
+    dx.k = 8192 - res * 7600 / 127;
+    tsvf_coef_k(&dx.c, cut, dx.k);
+    tsvf_coef_k(&dx.cs, cut + (13 << 8), dx.k);         /* (half the rate: the same Hz ~13 table steps up) */
+    dx.dg = dif * 190;
+}
+static inline int32_t dx_svf(int32_t x, int32_t *z, const tsvf_t *c)
+{
+    int32_t in = clamp(x, -65535, 65535), v3 = in - z[1], v1, v2, y;
+    v1 = (c->a1 * z[0] + c->a2 * v3 + 4096) >> 13;
+    v2 = z[1] + ((c->a2 * z[0] + c->a3 * v3 + 4096) >> 13);
+    z[0] = clamp(2 * v1 - z[0], -150000, 150000);
+    z[1] = clamp(2 * v2 - z[1], -150000, 150000);
+    y = dx.ty == 0u ? v2 : dx.ty == 1u ? (dx.k * v1) >> 12 : in - ((dx.k * v1) >> 12) - v2;
+    return soft_knee(y, 20000);
+}
+static inline int32_t dx_mulz(int32_t x, int32_t g)    /* x g in Q15, towards 0: the allpasses die to silence */
+{
+    int32_t v = x * g;
+    return (v + ((v >> 31) & 32767)) >> 15;
+}
+static inline int32_t dx_diffuse(int32_t v, uint32_t set, uint32_t sh)   /* set 0, 1; sh: 0 the full lengths, 1 half */
+{
+    int16_t *a = dx_ap + (set ? DX_AP / 2u : 0u);
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {                          /* v -> z + g u, u = v - g z: the allpass */
+        uint32_t len = DX_LEN[k] >> sh, wi = dx.api[4u * set + k], ri = wi + 1u == len ? 0u : wi + 1u;
+        int32_t z = a[ri], u = clamp(v - dx_mulz(z, dx.dg), -32768, 32767);
+        a[wi] = (int16_t)u;
+        v = z + dx_mulz(u, dx.dg);
+        dx.api[4u * set + k] = (uint16_t)ri;
+        a += len;
+    }
+    return v;
+}
+/* the feedback of x (the line's output) at the full rate: COLOR's one-pole as before, or DLY TONE's (fx.dly_lp kept
+ * as it, so a switch back goes on from it) */
+static inline int32_t dly_fbf(int32_t x, int32_t col)
+{
+    int32_t y;
+    if (!dx.on) {
+        fx.dly_lp += mulq15(x - fx.dly_lp, col);
+        return fx.dly_lp;
+    }
+    y = dx_svf(x, dx.z, &dx.c);
+    if (dx.dg)
+        y = dx_diffuse(y, 0, 0);
+    fx.dly_lp = y;
+    return y;
+}
+static uint32_t dx_rng(void)
+{
+    uint32_t s = dx.rs ? dx.rs : 0x1B873593u;
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    dx.rs = s;
+    return s;
+}
+/* DRIFT for this block: a slow random wander of the delay's length (a new place every 0.3 .. 0.9 s, glided to), on
+ * DLY TIME's modulation (fx.tmod): at 127 +-4 % of TIME; the modes reading between samples glide it (each echo a
+ * little sharp or flat, never the same twice) */
+static void dx_drift(void)
+{
+    int32_t a = clamp(FXG(G_DDRIFT), 0, 127);
+    if (!a) {
+        dx.drift = 0;
+        return;
+    }
+    if (!dx.dcnt) {
+        dx.dcnt = 400u + (dx_rng() >> 23);              /* (blocks of CTL: 0.29 .. 0.66 s) */
+        dx.dtgt = (int32_t)(dx_rng() >> 16) - 32768;
+    }
+    dx.dcnt--;
+    dx.drift += (dx.dtgt - dx.drift) >> 7;
+    fx.tmod = clamp(fx.tmod + ((dx.drift * a) >> 15) / 12, -127, 127);
+}
+/* DUCK: the level of a send (its peak this block, an instant attack, ~0.1 s back down) into *env; the gain it leaves
+ * (1 - DUCK x the level), ramped over the block from *g to it: b scaled, sd (if any) too */
+static void dx_duck(const int32_t *in, const int32_t *inr, int32_t *env, int32_t *g, int32_t amt, int32_t *b,
+                    int32_t *sd, uint32_t n)
+{
+    int32_t pk = 0, tg, g0 = *g;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t a = in[i] < 0 ? -in[i] : in[i];
+        pk = a > pk ? a : pk;
+        if (inr) {
+            a = inr[i] < 0 ? -inr[i] : inr[i];
+            pk = a > pk ? a : pk;
+        }
+    }
+    pk = pk > 16383 ? 32767 : pk * 2;
+    *env = pk > *env ? pk : *env - (*env >> 7);        /* (~0.1 s back) */
+    tg = 32767 - mulq15(*env, amt * 258);
+    for (i = 0; i < n; i++) {
+        int32_t gi = g0 + (int32_t)(((tg - g0) * (int32_t)(i + 1u)) / (int32_t)n);
+        b[i] = mulq15(b[i], gi);
+        if (sd)
+            sd[i] = mulq15(sd[i], gi);
+    }
+    *g = tg;
+}
+
 static __attribute__((noinline)) void dly_mono(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col,
                                                int32_t dmix)
 {
@@ -737,9 +873,8 @@ static __attribute__((noinline)) void dly_mono(const int32_t *in, int32_t *wet, 
         return;
     }
     for (i = 0; i < n; i++) {
-        int32_t x = dly_buf[w >= dl ? w - dl : w + L - dl];
-        fx.dly_lp += mulq15(x - fx.dly_lp, col);
-        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
+        int32_t x = dly_buf[w >= dl ? w - dl : w + L - dl], f = dly_fbf(x, col);
+        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(f, fb), -32768, 32767);
         w = w + 1u == L ? 0u : w + 1u;
         wet[i] += mulq15(x << 1, dmix);
     }
@@ -776,8 +911,17 @@ static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32
         int32_t yl = bl[r], yr = br[r], m, s;
         pl = inl[2u * i + 1u];
         pr = inr[2u * i + 1u];
+        if (dx.on) {                                    /* ((mutable-seq, ms12) DLY TONE: each side its own) */
+            fx.dly_lp = dx_svf(yl, dx.z, &dx.cs);
+            fx.dly_lpr = dx_svf(yr, dx.z + 2, &dx.cs);
+            if (dx.dg) {
+                fx.dly_lp = dx_diffuse(fx.dly_lp, 0, 1);
+                fx.dly_lpr = dx_diffuse(fx.dly_lpr, 1, 1);
+            }
+        } else {
         fx.dly_lp = yl + mulq15z(fx.dly_lp - yl, kd);   /* (towards the line: it reaches it, no offset kept) */
         fx.dly_lpr = yr + mulq15z(fx.dly_lpr - yr, kd);
+        }
         if (ping) {
             bl[w] = (int16_t)clamp(((xl + xr) >> 2) + mulq15z(fx.dly_lpr, fb), -32768, 32767);
             br[w] = (int16_t)clamp(mulq15z(fx.dly_lp, fb), -32768, 32767);
@@ -931,6 +1075,7 @@ static void dly_block(const int32_t *in, const int32_t *inr, int32_t *wet, int32
  * the delay first, its return apart (fx_dret), the chorus and the reverb fed it too */
 static int32_t fx_sd[CTL] __attribute__((section(".pool")));   /* (2.5) the chorus's and the delay's left minus right */
 static int32_t fx_dret[CTL], fx_cin[CTL], fx_rin[CTL];   /* ((mutable-seq) .bss: the pool is full) */
+static int32_t fx_rout[CTL];                            /* ((mutable-seq, ms12) the reverb's own, DUCK on: .bss */
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *dly_inr, const int32_t *rev_in,
                      int32_t *wet, uint32_t n)
 {
@@ -938,7 +1083,14 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     int32_t fb, col, dmix, depth, gc, gr;
     uint32_t cinc;
     int32_t *sd = fx.dmode != DM_MONO ? fx_sd : 0;      /* ((2.5) a stereo MODE running: the sides) */
+    int32_t duck, rduck, rlo, rhi;
     fx_mod();                                           /* ((mutable-seq) the matrix's: fxg) */
+    dx_begin();                                         /* ((mutable-seq, ms12) DLY TONE, DRIFT, DUCK, REV TONE */
+    dx_drift();
+    duck = clamp(FXG(G_DDUCK), 0, 127), rduck = clamp(FXG(G_RDUCK), 0, 127);
+    rlo = clamp(FXG(G_RLOW), 0, 127), rhi = clamp(FXG(G_RHIGH), 0, 127);
+    if (!duck)
+        dx.dgain = 32767, dx.denv = 0;
     want = (uint32_t)song.g[G_DMODE] < DM_N ? (uint32_t)song.g[G_DMODE] : DM_MONO;
     rt = (uint32_t)song.g[G_RTYPE] < RT_N ? (uint32_t)song.g[G_RTYPE] : RT_ROOM;   /* ((phase 9) HALL; (mutable-seq) */
     plate = rt == RT_PLATE;                             /* PLATE) */
@@ -951,19 +1103,23 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     if (sd)
         for (i = 0; i < n; i++)
             sd[i] = 0;
-    if (gc | gr) {                                      /* ((mutable-seq) the delay first, its return apart */
+    if (gc | gr | duck) {                               /* ((mutable-seq) the delay first, its return apart */
         for (i = 0; i < n; i++)
             fx_dret[i] = 0;
         dly_block(dly_in, dly_inr, fx_dret, sd, n, fb, col, 32767, want, plate);
+        if (duck)                                       /* ((ms12) DUCK: the echoes down while the send plays) */
+            dx_duck(dly_in, sd ? dly_inr : 0, &dx.denv, &dx.dgain, duck, fx_dret, sd, n);
         if (sd)
             for (i = 0; i < n; i++)
                 sd[i] = mulq15(sd[i], dmix);
-        for (i = 0; i < n; i++) {
-            fx_cin[i] = cho_in[i] + mulq15(fx_dret[i], gc);
-            fx_rin[i] = rev_in[i] + mulq15(fx_dret[i], gr);
+        if (gc | gr) {
+            for (i = 0; i < n; i++) {
+                fx_cin[i] = cho_in[i] + mulq15(fx_dret[i], gc);
+                fx_rin[i] = rev_in[i] + mulq15(fx_dret[i], gr);
+            }
+            cho_in = fx_cin;
+            rev_in = fx_rin;
         }
-        cho_in = fx_cin;
-        rev_in = fx_rin;
     }
     if (sd && song.g[G_CMODE] != 2)                     /* ((2.5) a stereo MODE: CHORUS, FLANGER in stereo) */
         cho_st(cho_in, wet, sd, n, cinc);
@@ -976,16 +1132,46 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         wet[i] = cho_read(cho_sweep(0u, fx.cho_ph, depth)) << 1;   /* (Q8: read between samples) */
         fx.cho_w++;
     }
-    if (gc | gr)
+    if (gc | gr | duck)
         for (i = 0; i < n; i++)
             wet[i] += mulq15(fx_dret[i], dmix);
     else
         dly_block(dly_in, dly_inr, wet, sd, n, fb, col, dmix, want, plate);
     hl.side = 0;
+    if (rlo || rhi < 127) {                             /* ((mutable-seq, ms12) REV TONE: the send's LOW CUT, HIGH CUT
+                                                         * (one-poles; 0 and 127: none, as before) */
+        int32_t gl = SVF_G[rlo], gh = SVF_G[rhi];
+        int32_t kl = (int32_t)(((uint32_t)gl << 16) / (4096u + (uint32_t)gl)), kh = (int32_t)(((uint32_t)gh << 16) / (4096u + (uint32_t)gh));
+        for (i = 0; i < n; i++) {
+            int32_t x = rev_in[i];
+            if (rlo) {
+                dx.rl += mulq16(x - dx.rl, (uint32_t)kl);
+                x -= dx.rl;
+            }
+            if (rhi < 127)
+                x = dx.rh += mulq16(x - dx.rh, (uint32_t)kh);
+            fx_rin[i] = x;
+        }
+        rev_in = fx_rin;
+    } else
+        dx.rl = dx.rh = 0;
+    if (rduck) {                                        /* ((ms12) DUCK: the reverb's tail down while its send plays) */
+        for (i = 0; i < n; i++)
+            fx_rout[i] = 0;
+        if (rt != fx.rtype)
+            rev_switch(rev_in, fx_rout, n, (int32_t)rt);
+        else
+            rev_model(rt, rev_in, fx_rout, n);
+        dx_duck(rev_in, 0, &dx.renv, &dx.rgain, rduck, fx_rout, hl.side ? rev_side : 0, n);
+        for (i = 0; i < n; i++)
+            wet[i] += fx_rout[i];
+    } else {
+        dx.rgain = 32767, dx.renv = 0;
     if (rt != fx.rtype)
         rev_switch(rev_in, wet, n, (int32_t)rt);
     else
         rev_model(rt, rev_in, wet, n);
+    }
     if (sd) {                                           /* ((2.5) the chorus's and the delay's sides, with HALL's) */
         for (i = 0; i < n; i++)
             rev_side[i] = (hl.side ? rev_side[i] : 0) + sd[i];

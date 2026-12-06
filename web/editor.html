@@ -2360,7 +2360,7 @@ function makeMockDevice(opt = {}) {
     "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE", "D RATE", "D SHAPE", "D SLOPE", "INS A", "INS B", "INS C", "INS MIX",
     "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D", "DLY>REV", "DLY>CHO", "REV SIZE",
     "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE", "CHO DPTH", "CHO FDBK",   /* ((mutable-seq) the FX, the MACROs) */
-    "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
+    "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "GATE"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
   const TP = [
     D("LEVEL", F.DB, 0, 127, 104),
     D("ATTACK", F.TIME, 0, 127, 10), D("DECAY", F.TIME, 0, 127, 70), D("SUSTAIN", F.PCT, 0, 127, 90), D("RELEASE", F.TIME, 0, 127, 60),
@@ -2397,6 +2397,9 @@ function makeMockDevice(opt = {}) {
                                                      * (mutable-seq) the DELAY MODE's own (the unit names them by MODE) */
     D("TO REV", F.PCT, 0, 127, 0), D("TO CHO", F.PCT, 0, 127, 0),   /* 32, 33: DLY SENDS */
     D("PRE", F.PCT, 0, 127, 10), D("DIFFUSE", F.PCT, 0, 127, 100), D("MOD", F.PCT, 0, 127, 40),   /* 34..36: PLATE's */
+    E("SYNC", ["SYNC", "FREE"], 0), D("MS", F.TIME, 0, 100, 80), D("DRIFT", F.PCT, 0, 127, 0), D("DUCK", F.PCT, 0, 127, 0),
+    E("FILTER", ["LP", "BP", "HP"], 0), D("RES", F.PCT, 0, 127, 0), D("DIFFUSE", F.PCT, 0, 127, 0),
+    D("LOW CUT", F.CUTOFF, 0, 127, 0), D("HIGH CUT", F.CUTOFF, 0, 127, 127), D("DUCK", F.PCT, 0, 127, 0),   /* 37..46: (ms12) */
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => D("M" + k, F.INT, -63, 63, 0)),   /* 37..44: (mutable-seq) the MACROs */
   ];
   const NONE = D("-", F.INT, 0, 0, 0);
@@ -2614,7 +2617,7 @@ function makeMockDevice(opt = {}) {
     [[48, 51, 55, 60, 63, 67, 72, 75, 48, 51, 55, 60, 63, 67, 72, 75], [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]],   /* 13 ARP */
   ];
   for (const k of ["B", "C", "D"]) TP.push(D(k + " RATE", F.INT, 0, 127, 40), D(k + " SHAPE", F.INT, 0, 127, 64), D(k + " SLOPE", F.INT, 0, 127, 64),
-    D(k + " SMOOTH", F.INT, 0, 127, 64), E(k + " MODE", ["CYCLE", "SHOT", "RANDOM"], 0), E(k + " SYNC", ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"], 0));
+    D(k + " SMOOTH", F.INT, 0, 127, 64), E(k + " MODE", ["CYCLE", "SHOT", "RANDOM", "TRIG", "RND TRG"], 0), E(k + " SYNC", ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"], 0));
   TP.push(E("SRC5", MSRC, 0), E("DEST5", MDST, 0));   /* ((mutable-seq) 61..80: LFO B..D, slot 5's SRC DEST, in DIGITAL's ids) */
   TP[8] = D("AMT5", F.BIPCT, -64, 63, 0);           /* ((mutable-seq) 8: slot 5's AMT, once FX) */
   TP.push(E("CHORD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW"], 0),   /* the chord keys 81, 82 */
@@ -2648,7 +2651,7 @@ function makeMockDevice(opt = {}) {
   TP.push(D("ENV", F.INT, -63, 63, 0), D("ENV 2", F.INT, -63, 63, 0),   /* 176..182: (mutable-seq) the CURVES, ENV 3 */
     D("ATTACK", F.TIME, 0, 127, 0), D("DECAY", F.TIME, 0, 127, 60), D("SUSTAIN", F.PCT, 0, 127, 0),
     D("RELEASE", F.TIME, 0, 127, 40), D("ENV 3", F.INT, -63, 63, 0));
-  const P_COUNT = 191, G_COUNT = 45, NSTEP = 64, P_E0 = 183, G_ENGSEL = 20, P_SLCR = 45;
+  const P_COUNT = 191, G_COUNT = 55, NSTEP = 64, P_E0 = 183, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* six tracks (firmware v3; Skiff phase 6), a synth part each; engine / preset / p / step below are the selected track's */

@@ -172,6 +172,10 @@ enum {                          /* global parameters */
     G_DA, G_DB, G_DC, G_DD,     /* (mutable-seq) GSID 28..: the DELAY MODE's own values (fx.c DM_DESC names them by MODE) */
     G_DREV, G_DCHO,             /* (mutable-seq) the delay's return into the REVERB, the CHORUS */
     G_RPRE, G_RDIFF, G_RMOD,    /* (mutable-seq) PLATE's PRE-DELAY, DIFFUSION, MOD */
+    G_DSYNC, G_DMS,             /* (mutable-seq, ms12) DLY TIME: SYNC (TIME's note values) or FREE (MS: F_TIME's, to 1.4 s) */
+    G_DDRIFT, G_DDUCK,          /* .. DRIFT (the echoes' time wandering: each repeat a little out of tune), DUCK */
+    G_DFILT, G_DRES, G_DDIFF,   /* .. DLY TONE: the feedback's FILTER (LP BP HP at COLOR), its RES, DIFFUSE (fx.c dx) */
+    G_RLOW, G_RHIGH, G_RDUCK,   /* .. REV TONE: the reverb's LOW CUT, HIGH CUT (its send), DUCK */
     G_M1, G_M8 = G_M1 + 7,      /* (mutable-seq) the 8 MACROs (mod.c: sources M1..M8, destinations MACRO 1..8); not by
                                  * GSID: SKF4 is full, a project keeps them in its REPS bytes' spare bits (project.c) */
     G_COUNT
@@ -227,7 +231,9 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 _Static_assert(P_FM4_LEVEL == P_M5DST, "DIGITAL's 20 ids: LFO B..D's 18, slot 5's SRC DST");
 #define P_LX(j, f) (P_XBRATE + 6u * (j) + (f))         /* LFO B + j's field f (LXF_*) */
 enum { LXF_RATE, LXF_SHAPE, LXF_SLOPE, LXF_SMOOTH, LXF_MODE, LXF_SYNC };
-enum { LXM_CYCLE, LXM_SHOT, LXM_RANDOM };            /* LFO B..D's MODE */
+enum { LXM_CYCLE, LXM_SHOT, LXM_RANDOM, LXM_TRIG, LXM_RTRIG, LXM_N };   /* LFO B..D's MODE ((mutable-seq) TRIG: CYCLE
+                                                    * from its start at each note; RND TRG: RANDOM, a new value) */
+#define LXM_BASE(m) ((m) == LXM_TRIG ? LXM_CYCLE : (m) == LXM_RTRIG ? LXM_RANDOM : (m) % 3u)   /* how it runs */
 /* (mutable-seq) the matrix's 8 slots: slot k's SRC DST AMT (f 0..2). 1..4 as ever, 5 in reclaimed ids, 6..8 appended */
 #define NMSLOT (FELUCCA_FM4 ? 4u : 8u)                /* (a build with DIGITAL (tests alone): its ids, the 4 slots) */
 #define MSL(k, f) ((k) < 4u ? P_M1SRC + 3u * (k) + (f) : (k) == 4u ? ((f) == 2u ? (uint32_t)P_M5AMT : P_M5SRC + (f)) \

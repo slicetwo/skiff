@@ -52,7 +52,7 @@ enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR,
        MS_ENV3,                     /* ((mutable-seq) ENV 3: voice.c eg3_tick) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_MAC = MD_FX + 17, MD_N = MD_MAC + 8 };   /*
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_MAC = MD_FX + 17, MD_GATE = MD_MAC + 8, MD_N };   /*
                                                          * ((mutable-seq) INS: the INSERT's A B C MIX, per block) */   /* ((mutable-seq) LX: LFO
                                                          * B, C, D's RATE SHAPE SLOPE, lfox.c lfox_tick) */   /* (append only: the stored values keep
                                                          * their meaning; (mutable-seq) G1..G8: mod_gen) */
@@ -205,7 +205,7 @@ static void mod_macros(void)
         for (k = 0; k < NMSLOT; k++) {
             uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)];
             int32_t a = p[MSL(k, 2)];
-            if (d < MD_MAC || d >= MD_N || !s || !a || s >= MS_N)
+            if (d < MD_MAC || d >= MD_MAC + 8u || !s || !a || s >= MS_N)
                 continue;
             off[d - MD_MAC] += (((mod_tsrc(tr, s, mulq15(tr->lfo_val, tr->lfo_fade)) * a) >> 6) * 127) >> 15;
         }
@@ -234,7 +234,8 @@ static int mod_fx(int32_t *off)
         for (k = 0; k < NMSLOT; k++) {
             uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)], g;
             int32_t a = p[MSL(k, 2)], x, r;
-            if (d < MD_FX || d >= MD_N || !s || !a || s >= MS_N)
+            if (d < MD_FX || d >= MD_FX + MD_NFX || !s || !a || s >= MS_N)   /* ((mutable-seq) the FX alone: the MACROs
+                                                         * and GATE after them are not (ms8..11 read past FXD_G there) */
                 continue;
             g = FXD_G[d - MD_FX];
             r = g == 0xFFu || (g >= G_DA && g <= G_DD) ? 127 : GP[g].max - GP[g].min;
@@ -465,6 +466,15 @@ static __attribute__((noinline)) uint32_t mod_time(track_t *t, uint32_t note, ui
     q = clamp(mod_at_note(t, MD_TIME, note, vel, mod_rand()), 0, 32767);
     d = ((uint32_t)q * MOD_TIME_MAX) >> 15;
     return d < mx ? d : mx;
+}
+
+/* (mutable-seq) GATE (MD_GATE): the track's GATE id (P_SGATE, P_AGATE) with every slot on it (AMT 64: its whole range;
+ * the sources as the last block left them; a voice's own, ENV VEL KEY RAND ENV2/3, as the latest note's); 1 .. 127 */
+static __attribute__((noinline)) uint32_t mod_gate(track_t *t, uint32_t id)
+{
+    if (!mod_has(t, MD_GATE))
+        return (uint32_t)t->p[id];
+    return (uint32_t)clamp(t->p[id] + mod_dsum(t, MD_GATE, 127), 1, 127);
 }
 
 /* a MIDI controller for track t (seq.c events_block): CC1 / CC11 / channel aftertouch; CC121 resets them */
