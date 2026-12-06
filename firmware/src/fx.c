@@ -1210,7 +1210,7 @@ static __attribute__((noinline)) void ins_comb(ins_t *s, const track_t *t, int32
     int32_t tune = clamp(t->p[P_IA], -36, 36), g = clamp(t->p[P_IB], -63, 63) * 505, key = clamp(t->p[P_IC], 0, 127);
     int32_t p16 = (60 + tune) * 16 + (((int32_t)t->m_key - 60) * 16 * key) / 127, ag = g < 0 ? -g : g;
     int32_t gin = 32767 - mulq15(ag, 29000);
-    uint32_t i, inc = pitch_inc((uint32_t)clamp(p16, 0, 2047)), tgt = (uint32_t)((1ull << 48) / (inc ? inc : 1u));
+    uint32_t i, inc = pitch_inc((uint32_t)clamp(p16, 0, 2047)), tgt = (0xFFFFFFFFu / ((inc >> 8) | 1u)) << 8;   /* (2^48 / inc: no 64-bit divide on the unit) */
     while (tgt > ((IL_LEN - 4u) << 16))
         tgt >>= 1;
     tgt = tgt < (4u << 16) ? 4u << 16 : tgt;
