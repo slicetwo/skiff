@@ -130,7 +130,7 @@ static void graph_eg_curved(int32_t cc, int32_t x0, int32_t a, int32_t d, int32_
     int32_t e = 0, i, px = x0, py = bot, s24 = (int32_t)(((int64_t)sus << 24) / 1000);
     uint8_t st = 1;
     for (i = 1; i <= a; i++) {
-        e = eg_curved(e, &st, s24, (1u << 24) / (uint32_t)a, 301466u / (uint32_t)d, 301466u / (uint32_t)r, cc);
+        e = AUDIO_FAR(eg_curved)(e, &st, s24, (1u << 24) / (uint32_t)a, 301466u / (uint32_t)d, 301466u / (uint32_t)r, cc);
         if (st != 1u)
             e = 1 << 24;
         cv_line_t(px, py, x0 + i, EGQ(e), c, 2);
@@ -138,7 +138,7 @@ static void graph_eg_curved(int32_t cc, int32_t x0, int32_t a, int32_t d, int32_
     }
     st = 2;
     for (i = 1; i <= d; i++) {
-        e = eg_curved(e, &st, s24, 0, 301466u / (uint32_t)d, 0, cc);
+        e = AUDIO_FAR(eg_curved)(e, &st, s24, 0, 301466u / (uint32_t)d, 0, cc);
         cv_line_t(px, py, px + 1, EGQ(e), c, 2);
         px++, py = EGQ(e);
     }
@@ -146,7 +146,7 @@ static void graph_eg_curved(int32_t cc, int32_t x0, int32_t a, int32_t d, int32_
     px = x3;
     st = 3;
     for (i = 1; i <= r; i++) {
-        e = st ? eg_curved(e, &st, 0, 0, 0, 301466u / (uint32_t)r, cc) : 0;
+        e = st ? AUDIO_FAR(eg_curved)(e, &st, 0, 0, 0, 301466u / (uint32_t)r, cc) : 0;
         cv_line_t(px, py, x3 + i, EGQ(e), c, 2);
         px = x3 + i, py = EGQ(e);
     }
@@ -164,12 +164,12 @@ static void graph_curve(const track_t *t, const page_t *pg, uint16_t c)
         cv_rect(x0, bot, w, 1, T_LINE);
         for (i = 1; i <= w; i++) {
             if (i <= h)
-                e = cc ? eg_curved(e, &st, 0, (1u << 24) / (uint32_t)h, 0, 0, cc)
+                e = cc ? AUDIO_FAR(eg_curved)(e, &st, 0, (1u << 24) / (uint32_t)h, 0, 0, cc)
                        : (int32_t)(((int64_t)i << 24) / h);
             else {
                 if (!fall)
                     fall = 1, st = 3, e = 1 << 24;
-                e = cc ? (st ? eg_curved(e, &st, 0, 0, 0, 301466u / (uint32_t)h, cc) : 0)
+                e = cc ? (st ? AUDIO_FAR(eg_curved)(e, &st, 0, 0, 0, 301466u / (uint32_t)h, cc) : 0)
                        : e - mulq16(e, 301466u / (uint32_t)h);
             }
             {
