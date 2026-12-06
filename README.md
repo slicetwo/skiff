@@ -601,15 +601,16 @@ loads. Presets of ms4 and before still load (their DIGITAL-era ids at defaults);
 ### Delay modes, PLATE, DLY SENDS, FX modulation (mutable-seq)
 
 DLY MODE (GLO › DELAY, the PRESETS knob) adds four modes after MONO, STEREO and PING, each in the delay's one line:
-**TAPE** (WOW, FLUTTER, DRIVE, AGE: DRIVE squashes the loud echoes and never adds gain, so FEEDBACK behaves as MONO's),
+**TAPE** (WOW, FLUTTER, DRIVE, AGE: DRIVE squashes the loud echoes and never adds gain, so FEEDBACK behaves as MONO's;
+AGE's hiss sits under the echoes only and goes with them),
 **REVERSE** (the last TIME played backwards), **DIFFUSE** (DIFFUSE, MOD: the echoes smear into a wash) and **MULTI**
 (PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode that has them. (SHIMMER and
 CLOUDS are gone: projects saved with them load as DIFFUSE.)
 
 **More delay (ms12)**, on GLO after DELAY:
 - **DLY TIME**:
-  - **SYNC** switches between SYNC (TIME's note values) and **FREE**.
-  - **MS** sets the time in milliseconds when FREE, from 1 ms to 1.41 s.
+  - **SYNC** switches between SYNC and **FREE**.
+  - **TIME** (here and on DELAY) shows and sets note values (1/8, 1/4D ..) on SYNC, milliseconds (1 ms to 1.41 s) on FREE; each keeps its own setting.
   - **DRIFT** makes the delay time wander slowly at random, so each repeat is a little sharp or flat.
   - **DUCK** turns the echoes down while you play and lets them swell back in the gaps.
 - **DLY TONE**: **FILTER** puts an LP, BP or HP filter in the feedback at COLOR, with **RES**. The peaks are softly limited, so the loop rings but doesn't run away. **DIFFUSE** smears each repeat a little more than the last, in every mode.

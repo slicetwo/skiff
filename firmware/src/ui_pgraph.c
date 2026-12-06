@@ -20,7 +20,8 @@ static const uint16_t DLY_6TH[] = {24, 12, 6, 3, 8, 4, 48, 96, 192, 384, 18, 9, 
                                                                                        * ((1.3) the dotted ones too) */
 static void graph_delay(uint16_t c)
 {
-    uint32_t tap = DLY_6TH[song.g[G_DTIME] % 13], win = tap * 4u > 96u ? tap * 4u : 96u, unit = win > 96u ? 96u : 24u;
+    uint32_t tap = song.g[G_DSYNC] ? (uint32_t)clamp((int32_t)(delay_samples() * 24u / (beat_samples() | 1u)), 1, 384) :
+                                     DLY_6TH[song.g[G_DTIME] % 13], win = tap * 4u > 96u ? tap * 4u : 96u, unit = win > 96u ? 96u : 24u;
     int32_t lvl = 1000, i, n = (int32_t)(win / unit), w = (int32_t)(tap * 208u / win) - 3;
     int32_t send = cur_page()->graph == GR_FXDLY ? TSEL->p[P_DLY] : 127;   /* ((2.5) FX > DELAY: the track's echoes */
     char b[8];

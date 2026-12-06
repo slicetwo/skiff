@@ -8199,6 +8199,30 @@ static int test_keep_sends(void)
         ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit) && MIDI_BYTE == m0;
         bad += check("(mutable-seq) INIT on an engine switch: its plain sound, the sends, the MOD slots and the mix the "
                      "track's", ok);
+        {   /* (ms12.1) TIME: its note value on SYNC, its milliseconds on FREE, on DELAY and DLY TIME alike */
+            char v[16];
+            const char *u = "";
+            ui_power_on();
+            go_title("DLY TIME"); frame();
+            ok = cur_page()->id[1] == G_DTIME && song.g[G_DSYNC] == 0;
+            turn(EN_K2, 1);
+            ok &= song.g[G_DTIME] != GP[G_DTIME].def && song.g[G_DMS] == GP[G_DMS].def;
+            turn(EN_K1, 1);
+            ok &= song.g[G_DSYNC] == 1;
+            turn(EN_K2, -3);
+            ok &= song.g[G_DMS] == GP[G_DMS].def - 3;
+            {
+                int16_t *vp;
+                const param_desc_t *d = page_desc(cur_page(), 1, &vp);
+                ok &= vp == &song.g[G_DMS] && d == &GP[G_DMS];
+                param_format(d, *vp, v, &u);
+                ok &= str_eq(u, "ms");
+            }
+            go_title("DELAY"); frame();                 /* (FX > DELAY: KNOB 2 TIME) */
+            turn(EN_K2, 1);
+            ok &= song.g[G_DMS] == GP[G_DMS].def - 2;
+            bad += check("(ms12.1) TIME: SYNC its note value, FREE its ms (DLY TIME's SYNC), on FX > DELAY and DLY TIME", ok);
+        }
     }
     return bad;
 }

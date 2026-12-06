@@ -4,7 +4,7 @@
  * MODE's own (params.c DLY_DESC; fxg: as the matrix moves them). Included by fx.c after dly_stereo.
  *   TAPE: the line read with a slow WOW and a quick FLUTTER of its length; DRIVE a soft saturation in the feedback,
  *     its gain at low levels 1 whatever DRIVE (louder echoes squashed, never grown: FEEDBACK as MONO's); AGE a darker
- *     loop, a little hiss.
+ *     loop, a little hiss under the echoes (none once they are gone).
  *   (SHIMMER and CLOUDS were here: too thin at this rate and size; gone, project.c PROJ_F_DM7.)
  *   REVERSE: the last TIME of the line played backwards, a TIME at a time, faded at its ends.
  *   DIFFUSE: each echo through four allpasses (their lines: the line's last 2048 samples), DIFFUSE their gain, MOD a
@@ -13,7 +13,7 @@
 
 static struct {
     uint32_t ph[2];                      /* TAPE: WOW, FLUTTER; DIFFUSE: [0] the drift */
-    int32_t lp2, sat;                    /* TAPE: AGE's low-pass */
+    int32_t lp2, sat, hev;               /* TAPE: AGE's low-pass; (ms12.1) its hiss's level: the loop's */
     uint32_t rs;                         /* the hiss's own generator (never the shared rng: renders) */
     uint32_t rc;                         /* REVERSE: where in its TIME */
     uint32_t rw0;                        /* REVERSE: where the line was as this TIME began */
@@ -95,7 +95,7 @@ static __attribute__((noinline)) void dly_mono_mod(const int32_t *in, int32_t *w
 static inline int32_t dm_sat(int32_t x, int32_t g, int32_t kc)
 {
     int32_t v = clamp((x * g) >> 12, -32767, 32767), v3 = (((v * v) >> 15) * v) >> 15;
-    return mulq15((3 * v - v3) >> 1, kc);
+    return mulq15z((3 * v - v3) >> 1, kc);   /* ((ms12.1) towards 0: no offset held round the loop) */
 }
 
 static __attribute__((noinline)) void dly_tape(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col,
@@ -110,16 +110,21 @@ static __attribute__((noinline)) void dly_tape(const int32_t *in, int32_t *wet, 
     if (!fx.dlq)
         fx.dlq = t;
     for (i = 0; i < n; i++) {
-        int32_t q, x, y;
+        int32_t q, x, y, f;
         dm.ph[0] += 48695u;                             /* WOW 0.5 Hz, FLUTTER 6.3 Hz */
         dm.ph[1] += 613566u;
         q = dly_step(t) + ((osc_sine(dm.ph[0]) * wow) >> 9) + ((osc_sine(dm.ph[1]) * flut) >> 12) + (34 << 8);
         x = dget(w, q, L);
-        dm.lp2 += mulq15(dly_fbf(x, col) - dm.lp2, ka);   /* (AGE: darker each time round) */
+        f = dx.on ? dly_fbf(x, col) : (fx.dly_lp += mulq15z(x - fx.dly_lp, col));   /* ((ms12.1) COLOR towards 0 */
+        dm.lp2 += mulq15z(f - dm.lp2, ka);              /* (AGE: darker each time round) */
         y = dm_sat(dm.lp2, g, kc);
-        if (age)
-            y += (((int32_t)(dm_rng() >> 23) - 256) * age) >> 8;   /* (its hiss) */
-        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(y, fb), -32768, 32767);
+        if (age) {                                      /* (its hiss: (ms12.1) only under what the loop carries, as a
+                                                         * tape's is heard: none in an empty loop, none piling up) */
+            int32_t a = dm.lp2 < 0 ? -dm.lp2 : dm.lp2;
+            dm.hev += a > dm.hev ? (a - dm.hev) >> 4 : (a - dm.hev) >> 11;
+            y += mulq15((((int32_t)(dm_rng() >> 23) - 256) * age) >> 8, clamp((dm.hev - 256) * 8, 0, 32767));   /* (below -42 dB none: it never holds itself up) */
+        }
+        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15z(y, fb), -32768, 32767);
         w = w + 1u == L ? 0u : w + 1u;
         wet[i] += mulq15(x << 1, dmix);
     }

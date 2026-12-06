@@ -763,7 +763,7 @@ static const page_t PAGES[] = {
     {"MACRO A", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1, G_M1 + 1, G_M1 + 2, G_M1 + 3}},   /* ((mutable-seq) the MACROs: mod.c */
     {"MACRO B", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1 + 4, G_M1 + 5, G_M1 + 6, G_M8}},   /* M1..M8, MACRO 1..8) */
     {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* ((U3, N4) the buses: FX's before) */
-    {"DLY TIME", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DSYNC, G_DMS, G_DDRIFT, G_DDUCK}},   /* ((mutable-seq, ms12)) */
+    {"DLY TIME", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DSYNC, G_DTIME, G_DDRIFT, G_DDUCK}},   /* ((ms12) TIME: page_desc, its note or MS */
     {"DELAY 2", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DA, G_DB, G_DC, G_DD}},   /* ((mutable-seq) the MODE's own: DLY_DESC) */
     {"DLY TONE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DFILT, G_DCOLOR, G_DRES, G_DDIFF}},   /* ((mutable-seq, ms12)) */
     {"DLY SENDS", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, 0xFF, 0xFF}},   /* ((mutable-seq) its return onward */
@@ -834,6 +834,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
+    if (id == G_DTIME && song.g[G_DSYNC])               /* ((ms12.1) TIME: its note value SYNC, its MS FREE) */
+        id = G_DMS;
     if (pg->graph == GR_FXDLY || pg->graph == GR_FXREV) {   /* (2.5) FX > DELAY, REVERB: KNOB 1 the track's send, */
         static const param_desc_t SEND = PD("SEND", F_PCT, 0, 127, 0);   /* named as such; 2..4 the bus's own */
         if (slot)

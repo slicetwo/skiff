@@ -150,6 +150,21 @@ static void test_modes(void)
         snprintf(what, sizeof what, "TAPE, FEEDBACK 127, DRIVE 127: echoes dying away (%d, %d, %d)", p1, p2, p3);
         check(what, p1 > 2000 && p2 < p1 && p3 < p2 && p3 < p1 / 3);
     }
+    {   /* (ms12.1) TAPE's AGE hiss only under echoes: an empty loop silent, whatever FEEDBACK */
+        int32_t q, q2, q3;
+        fresh(DM_TAPE, RT_ROOM);
+        song.g[G_DFDBK] = 120;
+        song.g[G_DD] = 127;
+        run(0, 0, 0, 0, 3u * FS);
+        q = peak(L, FS, 3u * FS);
+        run(0, burst, 0, BURST, 2u * FS);
+        q2 = peak(L, 0, 2u * FS);
+        run(0, 0, 0, 0, 10u * FS);   /* (RUNMAX: 12 s) */
+        q3 = peak(L, 9u * FS, 10u * FS);
+        snprintf(what, sizeof what, "TAPE AGE 127, FEEDBACK 120, nothing played: silent (%d); echoes still come (%d), and "
+                 "go, the hiss with them (%d 12 s on)", q, q2, q3);
+        check(what, q <= 2 && q2 > 2000 && q3 < 8);
+    }
     {   /* REVERSE: a rising ramp burst comes back falling */
         int32_t a, b;
         fresh(DM_REVERSE, RT_ROOM);
