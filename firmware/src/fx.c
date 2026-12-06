@@ -1042,8 +1042,8 @@ static int32_t send_c[CTL], send_d[CTL], send_e[CTL], send_r[CTL], wet[CTL], mix
  * recordings) comes after, so its edges stay sharp and a STUT repeats the processed sound. State in the pool, per track
  * (ins[], 580 B each: a track's render is one core's, so the second core needs no copy); noinline, its own loops: the
  * part's path gains one test (track_t ins_run). The TYPEs (IT_*) and the drives' shapes (ins_shape): above DRIVE's */
-#define IL_LEN 512u                    /* FLANG / CHOR, (mutable-seq) COMB: the line, samples (a power of 2: masked; 512 for
-                                         * COMB's notes down to F2, 87 Hz: lower ones an octave up) */
+#define IL_LEN 256u                    /* FLANG / CHOR, (mutable-seq) COMB: the line, samples (a power of 2: masked; COMB's
+                                         * notes down to F3, 175 Hz: lower ones an octave up (512 would not fit the pool) */
 #define IN_ST 4u                        /* PHASR: all-pass stages */
 static const uint8_t INS_HOLD[16] = {64, 48, 40, 32, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1};   /* CRUSH RATE */
 /* PHASR: the stages' coefficient a (Q14) for a break of 150 Hz * 2^(5 i / 32): a = (g - 1) / (g + 1), g = tan(pi f / fs) */
@@ -1201,7 +1201,7 @@ static __attribute__((noinline)) void ins_filter(ins_t *s, int32_t *z, const tra
 
 /* (mutable-seq) COMB: a feedback comb, y = x + g y[-D], D the period of a note: C4 + TUNE (A, -36 .. 36), and KEY (C)
  * of the way with the track's latest note (t->m_key: 100 % plays the note, 0 % stays put); notes below the line's
- * reach (F2) an octave up till they fit. FDBK (B, -63 .. 63): g to +-0.97, the peaks at the note's harmonics (+), or
+ * reach (F3) an octave up till they fit. FDBK (B, -63 .. 63): g to +-0.97, the peaks at the note's harmonics (+), or
  * (-) the odd ones only, an octave below (hollow, clarinet-like). D glides (~2 ms) between notes, read between samples;
  * a gentle low-pass in the loop (each round darker, as a string), its feedback soft-clipped; the input made smaller as
  * |g| grows (the peaks' 1 / (1 - g)). The line at an eighth (FLANG's), s->ph D (Q16), s->lp1 the loop's low-pass */

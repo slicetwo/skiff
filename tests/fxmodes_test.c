@@ -394,7 +394,7 @@ static void test_comb(void)
              "low notes an octave up (%u); FDBK -: the other way up (%d)", d0, d1, d2, d4, sg2);
     comb_ring(0, 50, 127, 60, &sg, &a1, &a4);
     check(what, d0 >= 166u && d0 <= 171u && d1 >= 82u && d1 <= 86u && d2 >= 82u && d2 <= 86u && d3 == d0 &&
-                sg > 0 && sg2 < 0 && a4 < a1 && a4 > a1 / 20 && d4 <= 508u && d4 >= 200u);
+                sg > 0 && sg2 < 0 && a4 < a1 && a4 > a1 / 20 && d4 <= 252u && d4 >= 100u);
 }
 
 int main(void)

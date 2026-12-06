@@ -609,7 +609,7 @@ CLOUDS are gone: projects saved with them load as DIFFUSE.)
 **INSERT › COMB** (FX › INSERT, every track): a tuned feedback comb. **TUNE** (-36 .. +36 semitones from C4, or
 from the note), **FDBK** (-63 .. 63: right rings at the note and its harmonics; left the odd harmonics only, an octave
 down, hollow) and **KEY** (keyboard tracking: 100 % follows the track's latest note, 0 % stays at C4 + TUNE). Notes
-below F2 ring an octave up. The INSERT matrix destinations move it like any other insert.
+below F3 ring an octave up (or two). The INSERT matrix destinations move it like any other insert.
 
 **DLY SENDS**: TO REV and TO CHO feed the delay's return into the reverb and the chorus (before its MIX, so MIX 0
 hears the echoes only through them).
