@@ -110,7 +110,7 @@ static struct {                          /* HALL's state (in the pool: no .bss) 
 #define rev_side (hl.sd)
 
 /* (Skiff 1.3) FX > INSERT's TYPEs (track_insert, below); (2.0, D 2A) the drives' and CRUSH's shapes are DRIVE's too */
-enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANGER, IT_CHORUS, IT_FILTER, IT_N };   /* ((2.5)
+enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANGER, IT_CHORUS, IT_FILTER, IT_COMB, IT_N };   /* ((2.5)
                                                      * FILTR, the user's 6B: stored, appended) */
 /* the drives' and CRUSH's shape of v (a voice's full scale 32768; v already through the drive): the curve the INSERT
  * and DRIVE graphs draw too (ui_pgraph.c graph_insert, graph_drive) */
@@ -1042,7 +1042,8 @@ static int32_t send_c[CTL], send_d[CTL], send_e[CTL], send_r[CTL], wet[CTL], mix
  * recordings) comes after, so its edges stay sharp and a STUT repeats the processed sound. State in the pool, per track
  * (ins[], 580 B each: a track's render is one core's, so the second core needs no copy); noinline, its own loops: the
  * part's path gains one test (track_t ins_run). The TYPEs (IT_*) and the drives' shapes (ins_shape): above DRIVE's */
-#define IL_LEN 256u                    /* FLANG / CHOR: the line, samples (a power of 2: masked) */
+#define IL_LEN 512u                    /* FLANG / CHOR, (mutable-seq) COMB: the line, samples (a power of 2: masked; 512 for
+                                         * COMB's notes down to F2, 87 Hz: lower ones an octave up) */
 #define IN_ST 4u                        /* PHASR: all-pass stages */
 static const uint8_t INS_HOLD[16] = {64, 48, 40, 32, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1};   /* CRUSH RATE */
 /* PHASR: the stages' coefficient a (Q14) for a break of 150 Hz * 2^(5 i / 32): a = (g - 1) / (g + 1), g = tan(pi f / fs) */
@@ -1198,6 +1199,41 @@ static __attribute__((noinline)) void ins_filter(ins_t *s, int32_t *z, const tra
     }
 }
 
+/* (mutable-seq) COMB: a feedback comb, y = x + g y[-D], D the period of a note: C4 + TUNE (A, -36 .. 36), and KEY (C)
+ * of the way with the track's latest note (t->m_key: 100 % plays the note, 0 % stays put); notes below the line's
+ * reach (F2) an octave up till they fit. FDBK (B, -63 .. 63): g to +-0.97, the peaks at the note's harmonics (+), or
+ * (-) the odd ones only, an octave below (hollow, clarinet-like). D glides (~2 ms) between notes, read between samples;
+ * a gentle low-pass in the loop (each round darker, as a string), its feedback soft-clipped; the input made smaller as
+ * |g| grows (the peaks' 1 / (1 - g)). The line at an eighth (FLANG's), s->ph D (Q16), s->lp1 the loop's low-pass */
+static __attribute__((noinline)) void ins_comb(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
+{
+    int32_t tune = clamp(t->p[P_IA], -36, 36), g = clamp(t->p[P_IB], -63, 63) * 505, key = clamp(t->p[P_IC], 0, 127);
+    int32_t p16 = (60 + tune) * 16 + (((int32_t)t->m_key - 60) * 16 * key) / 127, ag = g < 0 ? -g : g;
+    int32_t gin = 32767 - mulq15(ag, 29000);
+    uint32_t i, inc = pitch_inc((uint32_t)clamp(p16, 0, 2047)), tgt = (uint32_t)((1ull << 48) / (inc ? inc : 1u));
+    while (tgt > ((IL_LEN - 4u) << 16))
+        tgt >>= 1;
+    tgt = tgt < (4u << 16) ? 4u << 16 : tgt;
+    if (!s->ph)
+        s->ph = tgt;
+    for (i = 0; i < n; i++) {
+        int32_t x = b[i], r0, r1, v, fr, y;
+        s->w += clamp(tw - s->w, -SL_SLOPE, SL_SLOPE);
+        s->ph = (uint32_t)((int32_t)s->ph + (((int32_t)tgt - (int32_t)s->ph) >> 7));
+        r0 = (int32_t)(s->wp - (s->ph >> 16)) & (int32_t)(IL_LEN - 1u);
+        r1 = (r0 - 1) & (int32_t)(IL_LEN - 1u);
+        fr = (int32_t)((s->ph >> 1) & 0x7FFFu);
+        v = s->line[r0] + (((s->line[r1] - s->line[r0]) * fr) >> 15);
+        s->lp1 += mulq15(v - s->lp1, 26000);            /* (the loop's low-pass: ~9 kHz) */
+        y = clamp(mulq15(clamp(x, -262143, 262143) >> 3, gin) + (softclip(mulq15(s->lp1, g) * 2) >> 1), -32767, 32767);
+        s->line[s->wp] = (int16_t)y;
+        s->wp = (uint16_t)((s->wp + 1u) & (IL_LEN - 1u));
+        y <<= 3;                                        /* (y: back from an eighth) */
+        s->dc += ((y << 8) - s->dc) >> 9;               /* DC blocker */
+        b[i] = pf_mix(x, y - (s->dc >> 8), s->w);
+    }
+}
+
 /* the INSERT at rest at once (mix_part: TYPE turned OFF while the part was silent, its fade never ran) */
 static __attribute__((noinline)) AUDIO_RAM void ins_rest(track_t *t)
 {
@@ -1233,7 +1269,9 @@ static __attribute__((noinline)) void track_insert(track_t *t, int32_t *b, int32
             s->w = w0;
             ins_filter(s, s->py, t, e, n, tw);
         }
-    } else if (s->type >= IT_PHASER)
+    } else if (s->type == IT_COMB)                      /* ((mutable-seq)) */
+        ins_comb(s, t, b, n, tw);
+    else if (s->type >= IT_PHASER)
         ins_swept(s, t, b, n, tw);
     else
         ins_drive(s, t, b, n, tw);

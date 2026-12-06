@@ -1030,7 +1030,7 @@ int main(void)
             uint32_t k2;
             for (k2 = 0; k2 < 8u; k2++)
                 m.g[G_M1 + k2] = MV[k2];
-            ok = proj_pack2(&st2, &m, PROJ_SKF) && st2.raw[9] == 1u && proj_import(&c, &st2, (int)PROJ_STORE4) &&
+            ok = proj_pack2(&st2, &m, PROJ_SKF) && st2.raw[9] == 3u && proj_import(&c, &st2, (int)PROJ_STORE4) &&
                  !memcmp(c.g, m.g, sizeof m.g) && !memcmp(c.ent, m.ent, sizeof m.ent);
             st2.raw[9] = 0;                             /* (a record of before: no MACROs in it) */
             for (k2 = 0; k2 < NTRK * NENT; k2++)
@@ -1044,6 +1044,26 @@ int main(void)
                 ok &= c.g[G_M1 + k2] == GP[G_M1 + k2].def;
             bad += check("  (mutable-seq) the 8 MACROs kept in the REPS bytes (REPS, CHAIN as they were); a record before "
                          "them: their defaults", ok);
+        }
+        {   /* (mutable-seq) a record of before SHIMMER and CLOUDS went (no flags bit 1): its MODE renumbered */
+            static const int16_t OLD[4] = {3, 4, 5, 6}, NEW[4] = {DM_TAPE, DM_DIFFUSE, DM_DIFFUSE, DM_REVERSE};
+            project_t m = a;
+            uint32_t k2;
+            ok = 1;
+            for (k2 = 0; k2 < 4u; k2++) {
+                uint32_t sum2;
+                m.g[G_DMODE] = OLD[k2];
+                m.g[G_DA] = 7;
+                ok &= proj_pack2(&st2, &m, PROJ_SKF) && proj_import(&c, &st2, (int)PROJ_STORE4) &&
+                      c.g[G_DMODE] == OLD[k2];          /* (as saved now: as it is) */
+                st2.raw[9] &= (uint8_t)~2u;
+                sum2 = proj_hash(st2.raw, PROJ_STORE4 - 4u);
+                memcpy(st2.raw + PROJ_STORE4 - 4u, &sum2, 4);
+                ok &= proj_import(&c, &st2, (int)PROJ_STORE4) && c.g[G_DMODE] == NEW[k2] &&
+                      c.g[G_DA] == (OLD[k2] == 4 || OLD[k2] == 5 ? 90 : 7);
+            }
+            bad += check("  (mutable-seq) DELAY MODEs of a record before SHIMMER, CLOUDS went: TAPE kept, SHIMMER and "
+                         "CLOUDS as DIFFUSE (its own values), REVERSE two down", ok);
         }
         (void)proj_pack2(&st, &a, PROJ_SKF);
         (void)proj_import(&d, &st, (int)PROJ_STORE4);

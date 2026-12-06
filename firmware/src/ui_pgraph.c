@@ -385,6 +385,13 @@ static int32_t pg_ins_curve(const pg_curve_t *k, int32_t x)
     int32_t y;
     if (!k->type || !k->mix)
         return x;
+    if (k->type == IT_COMB) {                        /* ((mutable-seq) COMB: its response over four of the note's
+                                                       * harmonics, |H|^2 to 1 at the peaks: (1 - |g|)^2 / (1 + g^2 - 2 g
+                                                       * cos); FDBK below 0 the peaks between) */
+        int32_t g = clamp(k->b, -63, 63) * 505, ag = g < 0 ? -g : g, cs = osc_sine(((uint32_t)(x + 32768) << 18) + 0x40000000u);
+        int32_t den = 32768 + ((g * g) >> 15) - ((2 * g >> 4) * (cs >> 4) >> 7), num = ((32768 - ag) * (32768 - ag)) >> 15;
+        return (int32_t)clamp((int32_t)(((int64_t)num * 65535) / (den > 64 ? den : 64)) - 32768, -32768, 32767);
+    }
     if (k->type >= IT_PHASER) {                      /* (x: the place in the sweep's cycle) */
         uint32_t ph = (uint32_t)(x + 32768) << 16;      /* (one whole cycle across: the end wraps to the start) */
         int32_t s = k->type == IT_CHORUS ? osc_sine(ph) : (int32_t)ins_tri(ph) - 32768;

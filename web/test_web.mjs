@@ -348,7 +348,7 @@ async function editorMock() {
     const [d25, d26, d27] = await Promise.all(inert);
     ok(rd.label === "TYPE" && rd.def === 0 && eq(rd.names, ["ROOM", "SPRING", "HALL", "PLATE"]) && r1.value === 3 && r0.value === 0 &&
        d25.label === "MODE" && eq(d25.names, ["CHORUS", "FLANGER", "PHASER"]) && d26.label === "FEEDBACK" && d26.max === 127 &&
-       d27.label === "DLY MODE" && eq(d27.names, ["MONO", "STEREO", "PING", "TAPE", "SHIMMER", "CLOUDS", "REVERSE", "DIFFUSE", "MULTI"]) && d27.def === 1 && info.gcount === 45,
+       d27.label === "DLY MODE" && eq(d27.names, ["MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE", "MULTI"]) && d27.def === 1 && info.gcount === 45,
       "editor: REVERB TYPE (ROOM / SPRING / HALL, global id 24); (phase 9) CHORUS MODE, FEEDBACK (25, 26); (2.5) DLY MODE (27)");
   }
   const st = E.parse[E.CMD.STEP_SET](await rq(E.req.stepSet(5, { n: 2, notes: [60, 64], time: 0, flags: 1, vel: 100 })));

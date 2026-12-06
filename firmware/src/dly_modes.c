@@ -2,29 +2,22 @@
  * 1.49 s; 1.11 s with PLATE on, which has the rest) at the full rate, mono in, the stereo ones' difference into sd. My
  * code; the ideas are the classic ones. TIME, FEEDBACK, COLOR (the feedback's low-pass), MIX as MONO's; A .. D each
  * MODE's own (params.c DLY_DESC; fxg: as the matrix moves them). Included by fx.c after dly_stereo.
- *   TAPE: the line read with a slow WOW and a quick FLUTTER of its length; DRIVE a soft saturation in the feedback;
- *     AGE a darker loop, a little hiss.
- *   SHIMMER: each echo pitch shifted (two heads sweeping a 2048-sample window, crossfaded), PITCH its interval, AMOUNT
- *     how much of the echo the shifted one is (in the loop too: it climbs), SPREAD the two heads apart in stereo.
- *   CLOUDS: grains (up to 8) from the line as it records, as Mutable Instruments' Clouds does (its ideas, not its
- *     code): POSITION how far back, SIZE each grain's length (23 .. 370 ms), DENSITY how often (sparse .. 4 at once),
- *     PITCH theirs (-24 .. +24), COLOR their window (clicky .. smooth), FEEDBACK the cloud back into the line; each
- *     grain somewhere in stereo. TIME does nothing.
+ *   TAPE: the line read with a slow WOW and a quick FLUTTER of its length; DRIVE a soft saturation in the feedback,
+ *     its gain at low levels 1 whatever DRIVE (louder echoes squashed, never grown: FEEDBACK as MONO's); AGE a darker
+ *     loop, a little hiss.
+ *   (SHIMMER and CLOUDS were here: too thin at this rate and size; gone, project.c PROJ_F_DM7.)
  *   REVERSE: the last TIME of the line played backwards, a TIME at a time, faded at its ends.
  *   DIFFUSE: each echo through four allpasses (their lines: the line's last 2048 samples), DIFFUSE their gain, MOD a
  *     drift of the first two: the echoes smear into a wash.
  *   MULTI: four taps up to TIME (PATTERN: where), the last fed back, SPREAD them across the stereo field. */
 
 static struct {
-    uint32_t ph[2];                      /* TAPE: WOW, FLUTTER; SHIMMER, DIFFUSE: [0] the heads, the drift */
+    uint32_t ph[2];                      /* TAPE: WOW, FLUTTER; DIFFUSE: [0] the drift */
     int32_t lp2, sat;                    /* TAPE: AGE's low-pass */
-    uint32_t rs;                         /* the hiss's, the grains' own generator (never the shared rng: renders) */
-    int32_t cl_y;                        /* CLOUDS: its last output (the FEEDBACK) */
-    uint32_t cl_next, rc;                /* .. samples to the next grain; REVERSE: where in its TIME */
+    uint32_t rs;                         /* the hiss's own generator (never the shared rng: renders) */
+    uint32_t rc;                         /* REVERSE: where in its TIME */
     uint32_t rw0;                        /* REVERSE: where the line was as this TIME began */
     uint16_t api[4];                     /* DIFFUSE: the allpasses' write indices */
-    struct { uint32_t pos, inc, rcp; uint16_t len, at; int16_t pan; uint8_t on, pad; } gr[8];   /* CLOUDS' grains: where (Q8,
-                                                                                            * in the line), how fast */
 } dm;
 
 static void dly_modes_reset(void)
@@ -98,11 +91,12 @@ static __attribute__((noinline)) void dly_mono_mod(const int32_t *in, int32_t *w
         fx.dlq = 0;                                     /* (back where it was: dly_mono's own loop again) */
 }
 
-/* a soft saturation (x, its drive g Q12): 1.5 v - 0.5 v^3 of v = x g, the rails at 1 */
-static inline int32_t dm_sat(int32_t x, int32_t g)
+/* a soft saturation (x, its drive g Q12, kc its make-down Q15: 2 / (3 g)): 1.5 v - 0.5 v^3 of v = x g, the rails at
+ * 1, back down by kc so a quiet x comes out as it went in and a loud one squashed: never more than x */
+static inline int32_t dm_sat(int32_t x, int32_t g, int32_t kc)
 {
     int32_t v = clamp((x * g) >> 12, -32767, 32767), v3 = (((v * v) >> 15) * v) >> 15;
-    return (3 * v - v3) >> 1;
+    return mulq15((3 * v - v3) >> 1, kc);
 }
 
 static __attribute__((noinline)) void dly_tape(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col,
@@ -111,6 +105,7 @@ static __attribute__((noinline)) void dly_tape(const int32_t *in, int32_t *wet, 
     uint32_t i, L = fx.dlen, w = fx.dly_w % L;
     int32_t wow = clamp(FXG(G_DA), 0, 127), flut = clamp(FXG(G_DB), 0, 127);
     int32_t g = 4096 + clamp(FXG(G_DC), 0, 127) * 96, age = clamp(FXG(G_DD), 0, 127);
+    int32_t kc = (int32_t)((2u << 27) / (3u * (uint32_t)g));   /* (Q15: 2 / (3 g / 4096)) */
     int32_t ka = 32767 - age * 200, t = dly_target(delay_samples());
     t = clamp(t, 40 << 8, ((int32_t)L - 48) << 8);      /* (room for the wow either way) */
     if (!fx.dlq)
@@ -123,114 +118,12 @@ static __attribute__((noinline)) void dly_tape(const int32_t *in, int32_t *wet, 
         x = dget(w, q, L);
         fx.dly_lp += mulq15(x - fx.dly_lp, col);
         dm.lp2 += mulq15(fx.dly_lp - dm.lp2, ka);       /* (AGE: darker each time round) */
-        y = dm_sat(dm.lp2, g);
+        y = dm_sat(dm.lp2, g, kc);
         if (age)
             y += (((int32_t)(dm_rng() >> 23) - 256) * age) >> 8;   /* (its hiss) */
         dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(y, fb), -32768, 32767);
         w = w + 1u == L ? 0u : w + 1u;
         wet[i] += mulq15(x << 1, dmix);
-    }
-    fx.dly_w = w;
-}
-
-#define SH_W 2048                                       /* SHIMMER's window, samples */
-static const int32_t SH_RATIO[8] = {32768, 43781, 49104, 87427, 98193, 131072, 196386, 262144};   /* Q16: -12 .. +24 */
-static __attribute__((noinline)) void dly_shimmer(const int32_t *in, int32_t *wet, int32_t *sd, uint32_t n, int32_t fb,
-                                                  int32_t col, int32_t dmix)
-{
-    uint32_t i, L = fx.dlen, w = fx.dly_w % L;
-    int32_t dp = (SH_RATIO[clamp(FXG(G_DA), 0, 7)] - 65536) >> 8;   /* (the heads' sweep, Q8 a sample) */
-    int32_t amt = clamp(FXG(G_DB), 0, 127) * 258, spr = clamp(FXG(G_DC), 0, 127) * 200;
-    int32_t t = clamp(dly_target(delay_samples()), 16 << 8, ((int32_t)L - SH_W - 8) << 8);
-    if (!fx.dlq)
-        fx.dlq = t;
-    for (i = 0; i < n; i++) {
-        int32_t q = dly_step(t), x = dget(w, q, L), p = (int32_t)dm.ph[0], p2, g1, g2, h1, h2, ys, y;
-        p += dp;                                        /* (the first head, Q8 in the window; the second half way) */
-        p = p < 0 ? p + (SH_W << 8) : p >= (SH_W << 8) ? p - (SH_W << 8) : p;
-        dm.ph[0] = (uint32_t)p;
-        p2 = p + (SH_W << 7);
-        p2 = p2 >= (SH_W << 8) ? p2 - (SH_W << 8) : p2;
-        g1 = p < (SH_W << 7) ? p >> 3 : ((SH_W << 8) - p) >> 3;   /* (triangles, Q15: 1 half way) */
-        g2 = p2 < (SH_W << 7) ? p2 >> 3 : ((SH_W << 8) - p2) >> 3;
-        g1 = g1 > 32767 ? 32767 : g1;
-        g2 = g2 > 32767 ? 32767 : g2;
-        h1 = mulq15(dget(w, q + (SH_W << 8) - p, L), g1);
-        h2 = mulq15(dget(w, q + (SH_W << 8) - p2, L), g2);
-        ys = h1 + h2;
-        y = x + mulq15(ys - x, amt);
-        fx.dly_lp += mulq15(y - fx.dly_lp, col);
-        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
-        w = w + 1u == L ? 0u : w + 1u;
-        wet[i] += mulq15(y << 1, dmix);
-        sd[i] += mulq15(mulq15((h1 - h2) << 1, spr), mulq15(amt, dmix));
-    }
-    fx.dly_w = w;
-}
-
-/* CLOUDS: a grain's window at at of len (Q15): a triangle steepened by COLOR's TEXTURE (clicky at 0), smoothstepped */
-static inline int32_t cl_win(uint32_t at, uint32_t len, uint32_t rcp, int32_t k)   /* (rcp: 2^30 / len) */
-{
-    int32_t tri = (int32_t)(((at < len / 2u ? at : len - at) * rcp) >> 14), e;   /* (0 .. 32768) */
-    e = clamp((tri * k) >> 8, 0, 32767);
-    return (((e * e) >> 15) * (98304 - 2 * e)) >> 16;
-}
-static const int32_t CL_SEMI[12] = {65536, 69433, 73562, 77936, 82570, 87480, 92682, 98193, 104032, 110218, 116772, 123715};
-static const int32_t CL_GAIN[5] = {32767, 27000, 23170, 19500, 16384};   /* (the overlap's: ~1 / sqrt) */
-static __attribute__((noinline)) void dly_clouds(const int32_t *in, int32_t *wet, int32_t *sd, uint32_t n, int32_t fb,
-                                                 int32_t dmix)
-{
-    uint32_t i, k, L = fx.dlen, w = fx.dly_w % L;
-    int32_t pos = clamp(FXG(G_DA), 0, 127), size = clamp(FXG(G_DB), 0, 127), dens = clamp(FXG(G_DC), 0, 127);
-    int32_t semi = clamp(FXG(G_DD), -24, 24), oct = (semi + 24) / 12 - 2, sm = (semi + 24) % 12;
-    int32_t ratio = oct < 0 ? CL_SEMI[sm] >> -oct : CL_SEMI[sm] << oct;   /* (Q16) */
-    uint32_t glen = 1024u << ((uint32_t)size * 4u / 128u), e = (uint32_t)dens * 5u / 128u;
-    int32_t kw = 2048 - FXG(G_DCOLOR) * 14, gg = CL_GAIN[e];
-    glen += (glen * (uint32_t)(size * 4 % 128)) >> 7;   /* (between the powers of two) */
-    glen = glen > 16384u ? 16384u : glen;
-    for (i = 0; i < n; i++) {
-        int32_t m = 0, s = 0;
-        if (!dm.cl_next) {                              /* a new grain: the first free one */
-            for (k = 0; k < 8u && dm.gr[k].on; k++)
-                ;
-            if (k < 8u) {
-                uint32_t back = (uint32_t)(((uint64_t)glen * (uint32_t)(ratio > 65536 ? ratio : 65536)) >> 16) + 64u +
-                                (uint32_t)pos * (L / 2u) / 127u + (dm_rng() >> 22);
-                back = back > L - 512u ? L - 512u : back;
-                dm.gr[k].on = 1;
-                dm.gr[k].pos = dwrap((int32_t)w - (int32_t)back, L) << 8;
-                dm.gr[k].inc = (uint32_t)ratio >> 8;
-                dm.gr[k].len = (uint16_t)(glen - 1u);
-                dm.gr[k].rcp = (1u << 30) / (glen - 1u);
-                dm.gr[k].at = 0;
-                dm.gr[k].pan = (int16_t)((int32_t)(dm_rng() >> 16) - 32768);
-            }
-            dm.cl_next = ((glen * 4u) >> e) * (192u + (dm_rng() >> 25)) / 256u + 1u;   /* (+- a quarter) */
-        }
-        dm.cl_next--;
-        for (k = 0; k < 8u; k++) {
-            uint32_t ix, f;
-            int32_t a, c, y;
-            if (!dm.gr[k].on)
-                continue;
-            ix = dm.gr[k].pos >> 8;
-            f = dm.gr[k].pos & 255u;
-            a = dly_buf[ix];
-            c = dly_buf[ix + 1u >= L ? 0u : ix + 1u];
-            y = mulq15(mulq15(a + (((c - a) * (int32_t)f) >> 8), cl_win(dm.gr[k].at, dm.gr[k].len, dm.gr[k].rcp, kw)), gg);
-            m += y;
-            s += mulq15(y, dm.gr[k].pan >> 1);
-            dm.gr[k].pos += dm.gr[k].inc;
-            if (dm.gr[k].pos >= L << 8)
-                dm.gr[k].pos -= L << 8;
-            if (++dm.gr[k].at >= dm.gr[k].len)
-                dm.gr[k].on = 0;
-        }
-        dm.cl_y = clamp(m, -32767, 32767);
-        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(dm.cl_y, fb), -32768, 32767);
-        w = w + 1u == L ? 0u : w + 1u;
-        wet[i] += mulq15(m << 1, dmix);
-        sd[i] += mulq15(s << 1, dmix);
     }
     fx.dly_w = w;
 }
@@ -338,12 +231,6 @@ static void dly_run(const int32_t *in, const int32_t *inr, int32_t *wet, int32_t
         break;
     case DM_TAPE:
         dly_tape(in, wet, n, fb, col, dmix);
-        break;
-    case DM_SHIMMER:
-        dly_shimmer(in, wet, sd, n, fb, col, dmix);
-        break;
-    case DM_CLOUDS:
-        dly_clouds(in, wet, sd, n, fb, dmix);
         break;
     case DM_REVERSE:
         dly_reverse(in, wet, n, fb, col, dmix);

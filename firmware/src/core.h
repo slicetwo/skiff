@@ -177,7 +177,8 @@ enum {                          /* global parameters */
     G_COUNT
 };
 enum { DM_MONO, DM_STEREO, DM_PING,   /* G_DMODE; (mutable-seq) then the modes of their own (fx_dly.c) */
-       DM_TAPE, DM_SHIMMER, DM_CLOUDS, DM_REVERSE, DM_DIFFUSE, DM_MULTI, DM_N };
+       DM_TAPE, DM_REVERSE, DM_DIFFUSE, DM_MULTI, DM_N };   /* ((mutable-seq) SHIMMER, CLOUDS out: project.c
+                                                            * PROJ_F_DM7 renumbers a record of before) */
 enum { RT_ROOM, RT_SPRING, RT_HALL, RT_PLATE, RT_N };   /* G_RTYPE ((mutable-seq) PLATE: fx_plate.c) */
 
 #define P_RECLAIMED(i) (((i) >= P_XBRATE && (i) <= P_M5DST) || (i) == P_M5AMT)   /* (one of the 21 reclaimed ids) */

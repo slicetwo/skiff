@@ -51,7 +51,7 @@ static const char *const N_LXMODE[] = {"CYCLE", "SHOT", "RANDOM"};   /* ((mutabl
 static const char *const N_LTRIG[] = {"NOTE", "FREE"};
 static const char *const N_LPOL[] = {"BI", "UNI"};
 static const char *const N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR",
-                                      "FILTR"};   /* ((2.5, the user's 6B) appended: stored) */
+                                      "FILTR", "COMB"};   /* ((2.5, the user's 6B) appended: stored; (mutable-seq) COMB) */
 /* the INSERT's CRUSH: BITS 1..16 and RATE (the held sample's rate, fx.c INS_HOLD) over the range in 16 even parts */
 /* (Skiff 1.3, from Felucca 1.5's #175) ENV SYNC (voice.c esync_coef): ATK DEC REL as note values of the tempo, shortest
  * first. 0..127 split evenly over these 25 (param_format's F_INT name list); ESYNC_UNITS: each in 1/384 of a bar of 4/4
@@ -84,7 +84,7 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 static const char *const N_DASH[] = {"--"};
 static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};   /* ((mutable-seq) PLATE: fx_plate.c) */   /* G_RTYPE: the reverb bus's model (fx.c) */
 static const char *const N_CMODE[] = {"CHORUS", "FLANGER", "PHASER"};   /* (Skiff phase 9) G_CMODE (fx.c cho_mode) */
-static const char *const N_DMODE[] = {"MONO", "STEREO", "PING", "TAPE", "SHIMMER", "CLOUDS", "REVERSE", "DIFFUSE",
+static const char *const N_DMODE[] = {"MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE",
                                       "MULTI"};   /* ((mutable-seq) TAPE ..: fx_dly.c) */        /* (2.5) G_DMODE: DM_MONO .. DM_PING (fx.c) */
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
@@ -308,15 +308,10 @@ static const param_desc_t GP[G_COUNT] = {
 
 /* (mutable-seq) the DELAY MODE's own values (G_DA .. G_DD) as each MODE means them (fx_dly.c); a MODE's knob with
  * nothing: none (page_desc gives no value). The values, -64 .. 127 in GP, are clamped to these wherever read */
-static const char *const N_SHPITCH[] = {"-12", "-7", "-5", "+5", "+7", "+12", "+19", "+24"};
 static const char *const N_MTAP[] = {"EVEN", "DOTTED", "TRIPLET", "SWING", "GALLOP", "RUSH", "SCATTER", "BOUNCE"};
 static const param_desc_t DLY_DESC[DM_N][4] = {
     [DM_TAPE] = {PD("WOW", F_PCT, 0, 127, 40), PD("FLUTTER", F_PCT, 0, 127, 30), PD("DRIVE", F_PCT, 0, 127, 40),
                  PD("AGE", F_PCT, 0, 127, 30)},
-    [DM_SHIMMER] = {PE("PITCH", N_SHPITCH, 5), PD("AMOUNT", F_PCT, 0, 127, 80), PD("SPREAD", F_PCT, 0, 127, 64),
-                    {0}},
-    [DM_CLOUDS] = {PD("POSITION", F_PCT, 0, 127, 40), PD("SIZE", F_PCT, 0, 127, 64), PD("DENSITY", F_PCT, 0, 127, 64),
-                   PD("PITCH", F_SEMI, -24, 24, 0)},
     [DM_DIFFUSE] = {PD("DIFFUSE", F_PCT, 0, 127, 90), PD("MOD", F_PCT, 0, 127, 30), {0}, {0}},
     [DM_MULTI] = {PE("PATTERN", N_MTAP, 0), PD("SPREAD", F_PCT, 0, 127, 100), {0}, {0}},
 };
@@ -334,19 +329,21 @@ static int32_t dly_val(uint32_t k)                     /* G_DA + k as the MODE r
 /* (Skiff 1.3, from Felucca 1.5) the INSERT's A B C as its TYPE means them (TP's ranges and defaults): the drives DRIVE
  * TONE LEVEL, CRUSH BITS RATE LPF, the swept ones RATE DEPTH FDBK, (2.5) FILTR CUTOFF RES SHAPE; OFF TP's own */
 #define PU(l, f, df, n, u) {l, n, 0, 127, df, f, u}
-static const param_desc_t INS_DESC[4][3] = {
+static const param_desc_t INS_DESC[5][3] = {
     {PU("DRIVE", F_PCT, 64, 0, 0), PU("TONE", F_CUTOFF, 96, 0, 0), PU("LEVEL", F_DB, 96, 0, 0)},
     {PU("BITS", F_INT, 64, N_IBITS, 0), PU("RATE", F_INT, 96, N_IRATE, U_HZ), PU("LPF", F_CUTOFF, 96, 0, 0)},
     {PU("RATE", F_LFOHZ, 64, 0, 0), PU("DEPTH", F_PCT, 96, 0, 0), PU("FDBK", F_PCT, 96, 0, 0)},
     {PU("CUTOFF", F_CUTOFF, 64, 0, 0), PU("RES", F_PCT, 32, 0, 0), PU("SHAPE", F_SHAPE, 0, 0, 0)},
+    {PD("TUNE", F_SEMI, -36, 36, 0), PD("FDBK", F_INT, -63, 63, 40), PD("KEY", F_PCT, 0, 127, 127)},   /* ((mutable-seq)
+                       * COMB: TUNE from C4 or the note, FDBK (- hollow: an octave down, odd harmonics), KEY tracking) */
 };
 #undef PU
 static const param_desc_t *ins_desc(int32_t type, uint32_t k)
 {
     if (type <= 0 || type >= (int32_t)NELEM(N_ITYPE))
         return &TP[P_IA + k];
-    return &INS_DESC[type < 5 ? 0 : type == 5 ? 1 : type < 9 ? 2 : 3][k];   /* (IT_SOFT .. IT_FUZZ, IT_CRUSH, the swept
-                                                                              * ones, IT_FILTER) */
+    return &INS_DESC[type < 5 ? 0 : type == 5 ? 1 : type < 9 ? 2 : type == 9 ? 3 : 4][k];   /* (IT_SOFT .. IT_FUZZ,
+                                                                              * IT_CRUSH, the swept ones, IT_FILTER, IT_COMB) */
 }
 
 /* (mutable-seq) the generator block's values (P_G0..P_G23) as the generator owning them reads them (gen.c) */

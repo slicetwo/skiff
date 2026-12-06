@@ -600,12 +600,16 @@ loads. Presets of ms4 and before still load (their DIGITAL-era ids at defaults);
 
 ### Delay modes, PLATE, DLY SENDS, FX modulation (mutable-seq)
 
-DLY MODE (GLO › DELAY, the PRESETS knob) adds six modes after MONO, STEREO and PING, each in the delay's one line:
-**TAPE** (WOW, FLUTTER, DRIVE, AGE), **SHIMMER** (PITCH -12 .. +24, AMOUNT, SPREAD: each echo pitch shifted, climbing
-with FEEDBACK), **CLOUDS** (POSITION, SIZE, DENSITY, PITCH; COLOR the grains' TEXTURE; TIME unused: granular, after
-Mutable Instruments' Clouds), **REVERSE** (the last TIME played backwards), **DIFFUSE** (DIFFUSE, MOD: the echoes
-smear into a wash) and **MULTI** (PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode
-that has them.
+DLY MODE (GLO › DELAY, the PRESETS knob) adds four modes after MONO, STEREO and PING, each in the delay's one line:
+**TAPE** (WOW, FLUTTER, DRIVE, AGE: DRIVE squashes the loud echoes and never adds gain, so FEEDBACK behaves as MONO's),
+**REVERSE** (the last TIME played backwards), **DIFFUSE** (DIFFUSE, MOD: the echoes smear into a wash) and **MULTI**
+(PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode that has them. (SHIMMER and
+CLOUDS are gone: projects saved with them load as DIFFUSE.)
+
+**INSERT › COMB** (FX › INSERT, every track): a tuned feedback comb. **TUNE** (-36 .. +36 semitones from C4, or
+from the note), **FDBK** (-63 .. 63: right rings at the note and its harmonics; left the odd harmonics only, an octave
+down, hollow) and **KEY** (keyboard tracking: 100 % follows the track's latest note, 0 % stays at C4 + TUNE). Notes
+below F2 ring an octave up. The INSERT matrix destinations move it like any other insert.
 
 **DLY SENDS**: TO REV and TO CHO feed the delay's return into the reverb and the chorus (before its MIX, so MIX 0
 hears the echoes only through them).

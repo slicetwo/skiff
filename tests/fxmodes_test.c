@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* (mutable-seq) The DELAY's MODEs of their own (src/dly_modes.c: TAPE SHIMMER CLOUDS REVERSE DIFFUSE MULTI), the PLATE
+/* (mutable-seq) The DELAY's MODEs of their own (src/dly_modes.c: TAPE REVERSE DIFFUSE MULTI), the PLATE
  * reverb (src/rev_plate.c), the delay's returns into the reverb and the chorus (DLY SENDS), the matrix on the FX
  * (mod.c mod_fx, fx.c fx_mod), through hostsim.c as stdelay_test.c.
  *   build/host/fxmodes_test
  * Each MODE: a burst echoes (TIME's, or its grains'), bounded, the stereo ones with a side, and silent again once its
- * FEEDBACK is 0; MULTI EVEN's four taps where they belong; SHIMMER +12 an echo an octave up; REVERSE an attack heard
+ * FEEDBACK is 0; MULTI EVEN's four taps where they belong; TAPE at full FEEDBACK and DRIVE dying away; REVERSE an attack heard
  * as a swell. PLATE: a long tail, wider than mono, longer with SIZE; the delay beside it keeps off its quarter of the
  * line and still echoes. Every MODE and TYPE changed into every other while ringing: no fault (run_tests: ASan too).
  * DLY SENDS: the delay's return heard through the reverb, the chorus. The matrix: a track's MOD WHEEL on DLY MIX takes
@@ -45,8 +45,6 @@ static void fresh(int16_t mode, int16_t rt)
     song.g[G_DREV] = song.g[G_DCHO] = 0;
     for (k = 0; k < 4u; k++)
         song.g[G_DA + k] = mode == DM_MULTI && !k ? 0 : (int16_t)GP[G_DA + k].def;
-    if (mode == DM_SHIMMER)
-        song.g[G_DA] = 5, song.g[G_DB] = 127;           /* (+12, all of it) */
     for (k = 0; k < 80u && (fx.dmode != (uint8_t)mode || fx.dclr || fx.rtype != (uint8_t)rt); k++)
         fx_buses(zero, zero, zero, zero, w, CTL);
 }
@@ -99,10 +97,10 @@ static uint32_t crossings(const int32_t *x, uint32_t a, uint32_t b)
 
 static void test_modes(void)
 {
-    static const int16_t M[6] = {DM_TAPE, DM_SHIMMER, DM_CLOUDS, DM_REVERSE, DM_DIFFUSE, DM_MULTI};
+    static const int16_t M[4] = {DM_TAPE, DM_REVERSE, DM_DIFFUSE, DM_MULTI};
     uint32_t k, D;
     char what[200];
-    for (k = 0; k < 6u; k++) {
+    for (k = 0; k < 4u; k++) {
         int32_t pk, tail;
         double e, es;
         fresh(M[k], RT_ROOM);
@@ -118,7 +116,7 @@ static void test_modes(void)
         snprintf(what, sizeof what, "%-8s a burst echoes (peak %d, %.2g), side %.2g; FEEDBACK 0: silent after (%d)",
                  N_DMODE[M[k]], pk, e, es, tail);
         check(what, e > 1e9 && pk < 400000 && tail <= 4 &&
-                    ((M[k] != DM_SHIMMER && M[k] != DM_CLOUDS && M[k] != DM_MULTI) || es > 1e7));
+                    (M[k] != DM_MULTI || es > 1e7));
         (void)D;
     }
     {   /* MULTI EVEN: the taps at a quarter, half, three quarters of TIME and TIME */
@@ -133,23 +131,19 @@ static void test_modes(void)
         }
         check("MULTI EVEN: echoes at TIME / 4, 2 / 4, 3 / 4, TIME, nothing between", ok);
     }
-    {   /* SHIMMER +12: the echo an octave up (twice the zero crossings) */
-        uint32_t c0, c1;
-        fresh(DM_SHIMMER, RT_ROOM);
+    {   /* TAPE, FEEDBACK and DRIVE all the way: the echoes die away, never grow, never pinned to the rails */
+        int32_t p1, p2, p3;
+        fresh(DM_TAPE, RT_ROOM);
+        song.g[G_DFDBK] = 127;
+        song.g[G_DC] = 127;
+        song.g[G_DD] = 0;
         D = delay_samples();
-        run(0, burst, 0, BURST, D + 6000u);
-        {   /* (crossings over 400 samples round the echo's loudest, against the burst's middle 400) */
-            uint32_t t, at = D;
-            int32_t m = 0;
-            for (t = D; t < D + 3u * 2048u; t++)
-                if (abs(L[t]) > m)
-                    m = abs(L[t]), at = t;
-            c0 = crossings(burst, BURST / 2u - 200u, BURST / 2u + 200u);
-            c1 = crossings(L, at - 200u, at + 200u);
-            snprintf(what, sizeof what, "SHIMMER +12: the echo an octave up (%u zero crossings in 400 samples, the "
-                     "burst's %u)", c1, c0);
-            check(what, c1 > c0 * 16u / 10u && c1 < c0 * 26u / 10u);
-        }
+        run(0, burst, 0, BURST, 12u * D);
+        p1 = peak(L, D - 400u, 2u * D - 400u);
+        p2 = peak(L, 5u * D - 400u, 6u * D - 400u);
+        p3 = peak(L, 11u * D - 400u, 12u * D - 400u);
+        snprintf(what, sizeof what, "TAPE, FEEDBACK 127, DRIVE 127: echoes dying away (%d, %d, %d)", p1, p2, p3);
+        check(what, p1 > 2000 && p2 < p1 && p3 < p2 && p3 < p1 / 3);
     }
     {   /* REVERSE: a rising ramp burst comes back falling */
         int32_t a, b;
@@ -360,6 +354,49 @@ static void test_matrix(void)
                                                              str_eq(N_MDST[MD_MAC - 1], "CHO FDBK"));
 }
 
+/* (mutable-seq) the INSERT's COMB: an impulse rings at the note's period (C4 + TUNE, KEY with the track's latest note),
+ * each round a little smaller; FDBK below 0: each round the other way up (the odd harmonics, an octave down) */
+static uint32_t comb_ring(int32_t tune, int32_t fb, int32_t key, uint32_t note, int32_t *sgn, int32_t *r1, int32_t *r4)
+{
+    static int32_t b[4096];
+    track_t *t = &trk[0];
+    uint32_t i, best = 0;
+    int32_t bv = 0;
+    memset(&ins[0], 0, sizeof ins[0]);
+    t->p[P_ITYPE] = IT_COMB; t->p[P_IA] = (int16_t)tune; t->p[P_IB] = (int16_t)fb; t->p[P_IC] = (int16_t)key;
+    t->p[P_IMIX] = 127;
+    t->m_key = (uint8_t)note;
+    memset(b, 0, sizeof b);
+    for (i = 0; i < 4096u; i += CTL)                    /* (MIX faded in: the impulse after it) */
+        track_insert(t, b + i, 0, 0, CTL);
+    memset(b, 0, sizeof b);
+    b[0] = 200000;
+    for (i = 0; i < 4096u; i += CTL)
+        track_insert(t, b + i, 0, 0, CTL);
+    for (i = 40; i < 700u; i++)                         /* the first ring after the impulse */
+        if (abs(b[i]) > abs(bv))
+            bv = b[i], best = i;
+    *sgn = bv;
+    *r1 = abs(bv);
+    *r4 = 0;
+    for (i = 4u * best - 8u; i < 4u * best + 8u; i++)
+        *r4 = abs(b[i]) > *r4 ? abs(b[i]) : *r4;
+    return best;
+}
+static void test_comb(void)
+{
+    int32_t sg, a1, a4, sg2, b1, b4;
+    uint32_t d0 = comb_ring(0, 50, 127, 60, &sg, &a1, &a4), d1 = comb_ring(0, 50, 127, 72, &sg, &a1, &a4);
+    uint32_t d2 = comb_ring(12, 50, 0, 72, &sg, &a1, &a4), d3 = comb_ring(0, -50, 127, 60, &sg2, &b1, &b4);
+    uint32_t d4 = comb_ring(-36, 63, 127, 36, &sg, &a1, &a4);
+    char what[200];
+    snprintf(what, sizeof what, "INSERT COMB: rings at C4's period (%u), C5's with KEY (%u), C5's by TUNE without (%u), "
+             "low notes an octave up (%u); FDBK -: the other way up (%d)", d0, d1, d2, d4, sg2);
+    comb_ring(0, 50, 127, 60, &sg, &a1, &a4);
+    check(what, d0 >= 166u && d0 <= 171u && d1 >= 82u && d1 <= 86u && d2 >= 82u && d2 <= 86u && d3 == d0 &&
+                sg > 0 && sg2 < 0 && a4 < a1 && a4 > a1 / 20 && d4 <= 508u && d4 >= 200u);
+}
+
 int main(void)
 {
     uint32_t i;
@@ -373,6 +410,7 @@ int main(void)
     test_switches();
     test_sends();
     test_matrix();
+    test_comb();
     printf("%s\n", bad ? "FXMODES TEST FAILED" : "fxmodes test passed");
     return bad != 0;
 }

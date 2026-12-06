@@ -2163,7 +2163,7 @@ static int test_presets_knob(void)
     mode_ok &= song.g[G_DMODE] == DM_PING;
     turn(EN_PRESET, 9);                                 /* ((mutable-seq) on to MULTI, the last) */
     mode_ok &= song.g[G_DMODE] == DM_MULTI;
-    turn(EN_PRESET, -7);
+    turn(EN_PRESET, -5);
     mode_ok &= song.g[G_DMODE] == DM_STEREO;
     turn(EN_PRESET, -5);
     mode_ok &= song.g[G_DMODE] == DM_MONO;
