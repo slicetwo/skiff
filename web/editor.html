@@ -891,7 +891,7 @@ const parse = {
   [CMD.DESC](a) {
     const r = new Reader(a);
     const o = { ...widIn(r.b(), r.b()), fmt: r.b(), min: r.v(), max: r.v(), def: r.v(), label: r.s(), unit: r.s(), names: [] };
-    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 48; i++) o.names.push(r.s());   /* ((mutable-seq) up to 48: editor.c ED_DESC) */
+    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 64; i++) o.names.push(r.s());   /* ((mutable-seq) up to 64: editor.c ED_DESC) */
     return o;
   },
   [CMD.STEP_GET](a) {
@@ -2357,7 +2357,9 @@ function makeMockDevice(opt = {}) {
   const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
     "DEPTH", "VEL", "TIME",                        /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
     "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
-    "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE", "D RATE", "D SHAPE", "D SLOPE", "INS A", "INS B", "INS C", "INS MIX"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
+    "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE", "D RATE", "D SHAPE", "D SLOPE", "INS A", "INS B", "INS C", "INS MIX",
+    "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D", "DLY>REV", "DLY>CHO", "REV SIZE",
+    "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE", "CHO DPTH", "CHO FDBK"];   /* ((mutable-seq) the FX) */   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
   const TP = [
     D("LEVEL", F.DB, 0, 127, 104),
     D("ATTACK", F.TIME, 0, 127, 10), D("DECAY", F.TIME, 0, 127, 70), D("SUSTAIN", F.PCT, 0, 127, 90), D("RELEASE", F.TIME, 0, 127, 60),
@@ -2383,11 +2385,17 @@ function makeMockDevice(opt = {}) {
     E("ENGINE", ["ANALOG", "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL",
       "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DRUM-X"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
-    E("TYPE", ["ROOM", "SPRING", "HALL"], 0),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model ((Skiff phase 9) HALL) */
+    E("TYPE", ["ROOM", "SPRING", "HALL", "PLATE"], 0),   /* ((mutable-seq) PLATE) G_RTYPE (id 24, was G_DRCH): the reverb's model ((Skiff phase 9) HALL) */
     E("MODE", ["CHORUS", "FLANGER", "PHASER"], 0), D("FEEDBACK", F.PCT, 0, 127, 0),   /* 25, 26: (Skiff phase 9) the CHORUS bus
                                                        (G_CMODE, G_CFDBK; G_DRLVL, G_DRREV before: inert since 1.0) */
-    E("DLY MODE", ["MONO", "STEREO", "PING"], 1),   /* 27: (2.5) the DELAY's MODE (G_DMODE, a new id; SKF4 holds it by GSID;
-                                                     * the unit: GLO > DELAY's PRESETS; STEREO new, MONO the older) */
+    E("DLY MODE", ["MONO", "STEREO", "PING", "TAPE", "SHIMMER", "CLOUDS", "REVERSE", "DIFFUSE", "MULTI"], 1),   /* 27: (2.5) the
+                                                     * DELAY's MODE (G_DMODE, a new id; SKF4 holds it by GSID; the unit:
+                                                     * GLO > DELAY's PRESETS; STEREO new, MONO the older; (mutable-seq)
+                                                     * TAPE ..) */
+    D("A", F.INT, -64, 127, 40), D("B", F.INT, -64, 127, 40), D("C", F.INT, -64, 127, 40), D("D", F.INT, -64, 127, 64),   /* 28..31:
+                                                     * (mutable-seq) the DELAY MODE's own (the unit names them by MODE) */
+    D("TO REV", F.PCT, 0, 127, 0), D("TO CHO", F.PCT, 0, 127, 0),   /* 32, 33: DLY SENDS */
+    D("PRE", F.PCT, 0, 127, 10), D("DIFFUSE", F.PCT, 0, 127, 100), D("MOD", F.PCT, 0, 127, 40),   /* 34..36: PLATE's */
   ];
   const NONE = D("-", F.INT, 0, 0, 0);
   const RATIO = [".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"];
@@ -2635,7 +2643,7 @@ function makeMockDevice(opt = {}) {
   for (let k = 0; k < 24; k++) TP.push(D("GEN " + k, F.INT, -64, 127, 0));   /* 143..166: the generator's values */
   for (const k of [6, 7, 8]) TP.push(E("SRC" + k, MSRC, 0), E("DEST" + k, MDST, 0), D("AMT" + k, F.BIPCT, -64, 63, 0));   /* 167..175:
                                                        (mutable-seq) matrix slots 6..8 */
-  const P_COUNT = 184, G_COUNT = 28, NSTEP = 64, P_E0 = 176, G_ENGSEL = 20, P_SLCR = 45;
+  const P_COUNT = 184, G_COUNT = 37, NSTEP = 64, P_E0 = 176, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* six tracks (firmware v3; Skiff phase 6), a synth part each; engine / preset / p / step below are the selected track's */
@@ -3222,7 +3230,7 @@ function makeMockDevice(opt = {}) {
         const d = desc(...wid(a[0], a[1]));
         if (!d) return null;
         b(a[0]); b(a[1]); b(d.fmt); v(d.min); v(d.max); v(d.def); s(d.label); s(d.unit || "");
-        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 48; i++) s(d.names[i]);   /* ((mutable-seq) up to 48, as editor.c */
+        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 64; i++) s(d.names[i]);   /* ((mutable-seq) up to 64, as editor.c */
         break;
       }
       case CMD.STEP_GET: case CMD.STEP_SET: {

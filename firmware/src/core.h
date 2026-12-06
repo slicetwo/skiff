@@ -165,9 +165,14 @@ enum {                          /* global parameters */
                                  * (project.c proj_drums_to_part), then sets them 0 (proj_import) */
     G_DMODE,                    /* (2.5) the DELAY's MODE (DM_*, fx.c): MONO (every project before), STEREO (new ones), PING; the
                                  * chorus too in the stereo ones. GSID 27: SKF4 holds it, the fixed layouts don't */
+    G_DA, G_DB, G_DC, G_DD,     /* (mutable-seq) GSID 28..: the DELAY MODE's own values (fx.c DM_DESC names them by MODE) */
+    G_DREV, G_DCHO,             /* (mutable-seq) the delay's return into the REVERB, the CHORUS */
+    G_RPRE, G_RDIFF, G_RMOD,    /* (mutable-seq) PLATE's PRE-DELAY, DIFFUSION, MOD */
     G_COUNT
 };
-enum { DM_MONO, DM_STEREO, DM_PING };   /* G_DMODE */
+enum { DM_MONO, DM_STEREO, DM_PING,   /* G_DMODE; (mutable-seq) then the modes of their own (fx_dly.c) */
+       DM_TAPE, DM_SHIMMER, DM_CLOUDS, DM_REVERSE, DM_DIFFUSE, DM_MULTI, DM_N };
+enum { RT_ROOM, RT_SPRING, RT_HALL, RT_PLATE, RT_N };   /* G_RTYPE ((mutable-seq) PLATE: fx_plate.c) */
 
 #define P_RECLAIMED(i) (((i) >= P_XBRATE && (i) <= P_M5DST) || (i) == P_M5AMT)   /* (one of the 21 reclaimed ids) */
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was

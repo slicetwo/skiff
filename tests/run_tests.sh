@@ -408,6 +408,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "REVERB TYPE: ROOM bit-identical, SPRING decay / chirp / stability / level, model change, cost, demos" "$OUT/reverb_test" build/fx_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/stdelay_test" tests/stdelay_test.c -lm
     run "(2.5) DELAY MODE: MONO bit for bit as 2.2, STEREO sides, PING crossing, feedback, corners, a change, stereo chorus, sends; demos" "$OUT/stdelay_test" build/fx_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fxmodes_test" tests/fxmodes_test.c -lm
+    run "(mutable-seq) DELAY MODEs TAPE .. MULTI, PLATE, DLY SENDS, the matrix on the FX" "$OUT/fxmodes_test"
+    $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all \
+        -o "$OUT/fxmodes_asan" tests/fxmodes_test.c -lm
+    run "(mutable-seq) the same under ASan / UBSan" "$OUT/fxmodes_asan"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     # (Skiff 1.3) the second core (MENU > CPU 2 CORES: fx.c mix_block, tests/c1_host.h): a thread renders the tracks

@@ -55,7 +55,8 @@ static const layer_t LAYERS[LAYER_N] = {
     {B_FX, LK_HOLD, FAM_HOME, "[FX] HOLD", {{KC_WHITE, "EFFECTS"}, {KC_BLACK, "MUTE"}, {KC_K14, "MACROS"}}},   /* (LET GO: the
                                                      * header's HOLD; (2.0, D 1A) BLACK: GLO's MUTE) */
     {B_GLO, LK_SET, FAM_HOME, "[GLO] SET", {{KC_PLAY, "RESTART"}, {KC_OCTDN, "UNDO"}, {KC_GLO, "DONE"}}},
-    {B_SCL, LK_SET, FAM_SCL, "[SEL] SET", {{KC_KEYS, "ROOT"}, {KC_OCTDN, "UNDO"}, {KC_SCL, "DONE"}}},
+    {B_SCL, LK_SET, FAM_SCL, "[SEL] SET", {{KC_KEYS, "ROOT"}, {KC_OCTUP, "ALL"}, {KC_OCTDN, "UNDO"}}},   /* ((mutable-seq)
+                                                     * OCT+: the scale to every track, layer_oct) */
     {B_EDIT, LK_SET, FAM_HOME, "[EDIT] SET", {{KC_KEYS, "ENGINE"}, {KC_OCTDN, "UNDO"}, {KC_EDIT, "DONE"}}},
     {B_SEQ, LK_SET, FAM_SEQ, "[SEQ] TOOLS", {{KC_KEYS, "TOOLS"}, {KC_OCTDN, "UNDO"}, {KC_SEQ, "DONE"}}},
     {B_REC, LK_SET, FAM_HOME, "[REC] SET", {{KC_KEYS, "RECORDING"}, {KC_OCTDN, "UNDO"}, {KC_REC, "DONE"}}},
@@ -96,6 +97,7 @@ static struct {
     uint32_t quiet_t;                  /* LY_QUIET_MS (fm1_ms) */
     uint32_t clr_t;                    /* (Skiff U2) REC's CLEAR key pressed (fm1_ms | 1; 0: none): it clears when held */
     uint8_t mute[NTRK];                /* ((1.3) EDIT: the DRUM lanes' mutes when it opened (eng_drum.c drum_mute; OCT-) */
+    int16_t sall[NTRK][2];             /* ((mutable-seq) SCL: every track's ROOT, SCALE when it opened (OCT+ ALL, OCT-) */
 } lys;
 #define LY_BPM (2u * NTRK)             /* lys.v: the BPM's */
 #define LY_QUIET_MS 250u
@@ -266,6 +268,10 @@ static void layer_opened(uint32_t l)
             lys.v[k] = TSEL->p[P_ROOT + k];
             lys.v[4u + k] = k < 2u ? TSEL->p[P_CHRD + k] : 0;
         }
+    for (k = 0; l == LAYER_SCL && k < NTRK; k++) {     /* ((mutable-seq) OCT+ ALL's undo) */
+        lys.sall[k][0] = trk[k].p[P_ROOT];
+        lys.sall[k][1] = trk[k].p[P_SCALE];
+    }
     for (k = 0; l == LAYER_GLO && k < NTRK; k++) {
         lys.v[k] = trk[k].p[P_MUTE];
         lys.v[NTRK + k] = trk[k].p[P_LEVEL];
@@ -736,6 +742,16 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
         ui.force = 1;
         mine = 0;
     }
+    if ((mine & 2u) && lys.l == LAYER_SCL) {            /* ((mutable-seq) OCT+: this track's ROOT and SCALE to every
+                                                         * other's, a kit's apart; OCT- puts them all back) */
+        for (k = 0; k < NTRK; k++)
+            if (k != song.sel && !drum_track(&trk[k])) {
+                trk[k].p[P_ROOT] = TSEL->p[P_ROOT];
+                trk[k].p[P_SCALE] = TSEL->p[P_SCALE];
+            }
+        ui_message("SCALE TO ALL TRACKS");
+        ui.force = 1;
+    }
     if ((mine & 2u) && lys.l == LAYER_EDIT && drum_track(TSEL)) {   /* ((2.0.1, #54) OCT+: every lane on at once, as a */
         drum_mute[song.sel] = 0;                        /* build-up's release (the black keys mute them one by one) */
         ui_message("ALL LANES ON");
@@ -777,6 +793,10 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
             song.g[G_BPM] = lys.v[LY_BPM];
             ui_message("UNDONE: MIX");
         } else {
+            for (k = 0; k < NTRK; k++) {                /* ((mutable-seq) every track's, OCT+ ALL's too) */
+                trk[k].p[P_ROOT] = lys.sall[k][0];
+                trk[k].p[P_SCALE] = lys.sall[k][1];
+            }
             for (k = 0; k < 4u; k++)
                 trk[lys.trk % NTRK].p[P_ROOT + k] = lys.v[k];
             trk[lys.trk % NTRK].p[P_CHRD] = lys.v[4];

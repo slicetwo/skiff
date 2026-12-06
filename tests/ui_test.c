@@ -2159,9 +2159,11 @@ static int test_presets_knob(void)
     ui_power_on();
     go_page(GR_DELAY);
     frame();
-    turn(EN_PRESET, 5);
+    turn(EN_PRESET, 1);
     mode_ok &= song.g[G_DMODE] == DM_PING;
-    turn(EN_PRESET, -1);
+    turn(EN_PRESET, 9);                                 /* ((mutable-seq) on to MULTI, the last) */
+    mode_ok &= song.g[G_DMODE] == DM_MULTI;
+    turn(EN_PRESET, -7);
     mode_ok &= song.g[G_DMODE] == DM_STEREO;
     turn(EN_PRESET, -5);
     mode_ok &= song.g[G_DMODE] == DM_MONO;
@@ -2171,7 +2173,7 @@ static int test_presets_knob(void)
         mode_ok &= str_eq(kb, "PRESETS: MODE");
     }
     bad += check("(2.5) PRESETS on GLO > DELAY and FX > DELAY: the delay's MODE (MONO STEREO PING, to its ends); the sound "
-                 "and the steps stay", mode_ok && n_mode == 2u);
+                 "and the steps stay ((mutable-seq) .. MULTI; DLY SENDS too)", mode_ok && n_mode == 3u);
     bad += check("(2.5) PRESETS on FX > INSERT: its MIX (INSERT 2's page gone), no sound loaded", mix_ok && n_mix == 1u);
     bad += check("#94 PRESETS on USER, PATTERNS, PROJECT, AUTOMATION, SONG: the selection (KNOB 1's); nothing loaded", sel_ok);
     bad += check("#94 PRESETS elsewhere (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, GLOBAL, ...): the next sound, the steps stay",
@@ -2224,11 +2226,12 @@ static int test_product_ux(void)
     bad += check("MIXER K3 edits reverb, never sequence length", TSEL->p[P_SLEN] == len && TSEL->p[P_REV] == send + 1);
     frames(320);                                       /* (taps further apart than a double tap: #83) */
     press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "DELAY");
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY SENDS");   /* ((mutable-seq) DELAY 2: a MODE's own */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REVERB");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "CHORUS");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "GLOBAL");
     press(B_GLO); ok &= cur_page()->graph == GR_TRK;
-    bad += check("(U3) GLO cycles MIXER > DELAY > REVERB > CHORUS > GLOBAL > MIXER", ok);
+    bad += check("(U3) GLO cycles MIXER > DELAY > (mutable-seq) DLY SENDS > REVERB > CHORUS > GLOBAL > MIXER", ok);
     go_home(); hold(B_SEQ);
     bad += check("(U2) long SEQ anywhere: the SEQ TOOLS map (a peek), no page", ui.home && !ui.layer);
     ui_power_on(); open_family(FAM_EDIT);
@@ -2564,7 +2567,9 @@ static int test_layer(void)
     turn(EN_K1, 1);
     ok &= song.g[G_RTYPE] == 1 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "SPRING");
     turn(EN_K1, 5);
-    ok &= song.g[G_RTYPE] == 2 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "HALL");   /* ((phase 9) the last) */
+    ok &= song.g[G_RTYPE] == RT_PLATE && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "PLATE");   /* ((mutable-seq) the last */
+    turn(EN_K1, -1);
+    ok &= song.g[G_RTYPE] == 2 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "HALL");
     turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 1;
     song.playing = 0;
@@ -2572,7 +2577,7 @@ static int test_layer(void)
     turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 0;
     project_load(2);
-    bad += check("REVERB page: TYPE ROOM -> SPRING -> HALL on KNOB 1 (SIZE, DAMP beside it); a project keeps SPRING",
+    bad += check("REVERB page: TYPE ROOM -> SPRING -> HALL -> (mutable-seq) PLATE on KNOB 1 (SIZE, DAMP beside it); a project keeps SPRING",
                  ok && song.g[G_RTYPE] == 1);
     go_title("CHORUS");
     bad += check("  CHORUS page (GLO's): RATE DEPTH (U3: were CRT CDP), (phase 9) MODE FEEDBACK",
@@ -3536,6 +3541,7 @@ static int test_samples_page(void)
 static uint32_t black(uint32_t b) { return key_at(1, b); }
 static void lay_combo(uint32_t btn, uint32_t k) { btn_down(btn); key_down(k); frame(); }
 static void oct_back(void) { btn_down(B_OCTDN); frame(); btn_up(B_OCTDN); frame(); }
+static void oct_up_tap(void) { btn_down(B_OCTUP); frame(); btn_up(B_OCTUP); frame(); }
 
 static int test_quick_layers(void)
 {
@@ -3702,6 +3708,29 @@ static int test_quick_layers(void)
     oct_back();
     btn_up(B_SCL); frame();
     bad += check("  OCT- in SCL: ROOT and SCL as the layer opened", ok && TSEL->p[P_ROOT] == 7 && TSEL->p[P_SCALE] == 2);
+    {   /* (mutable-seq) OCT+ ALL: this track's ROOT and SCALE to every other (a kit's apart), OCT- them all back */
+        uint32_t k, kit = NTRK;
+        int16_t r0[NTRK], s0[NTRK];
+        for (k = 0; k < NTRK; k++) {
+            if (k != song.sel && kit == NTRK && drum_track(&trk[k]))
+                kit = k;
+            r0[k] = trk[k].p[P_ROOT];
+            s0[k] = trk[k].p[P_SCALE];
+        }
+        btn_down(B_SCL); frame(); key_down(white(3)); key_up(white(3)); frame(); turn(EN_K2, 20);   /* (B HUNG-ish) */
+        oct_up_tap();
+        ok = 1;
+        for (k = 0; k < NTRK; k++)
+            ok &= drum_track(&trk[k]) ? trk[k].p[P_ROOT] == r0[k] && trk[k].p[P_SCALE] == s0[k]
+                           : trk[k].p[P_ROOT] == TSEL->p[P_ROOT] && trk[k].p[P_SCALE] == TSEL->p[P_SCALE];
+        ok &= TSEL->p[P_SCALE] == 22 && msg_is("SCALE TO ALL TRACKS");
+        oct_back();
+        btn_up(B_SCL); frame();
+        for (k = 0; k < NTRK; k++)
+            ok &= trk[k].p[P_ROOT] == r0[k] && trk[k].p[P_SCALE] == s0[k];
+        bad += check("  (mutable-seq) OCT+ in SCL: ROOT and SCALE to every track (a kit apart); OCT- every track back",
+                     ok && kit < NTRK);
+    }
 
     /* EDIT: the engines from F3 (NENGINES of them), sound loads with UNDO, INIT with the dialog */
     ui_power_on();
@@ -6344,8 +6373,9 @@ static int test_layer_lock(void)
     press(B_GLO); frames(400);
     ok = str_eq(cur_page()->title, "DELAY") && !ui.lock;
     press(B_GLO); frames(400);
-    ok &= str_eq(cur_page()->title, "REVERB") && !ui.lock && !ui.layer;
-    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO);   /* (CHORUS, GLOBAL, MIXER) */
+    ok &= str_eq(cur_page()->title, "DLY SENDS") && !ui.lock && !ui.layer;   /* ((mutable-seq)) */
+    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO);   /* (REVERB, CHORUS,
+                                                                                                      * GLOBAL, MIXER) */
     btn_down(B_GLO); frames(500);
     ok &= ui.layer == LAYER_GLO && !ui.lock;
     btn_up(B_GLO); frame();
@@ -8601,10 +8631,10 @@ static int test_u3(void)
     ui_power_on();                                      /* N6: GLO's count */
     press(B_GLO); frame();
     page_title(ti);
-    ok = str_eq(ti, "MIXER 1/5");
+    ok = str_eq(ti, "MIXER 1/6");                      /* ((mutable-seq) DLY SENDS: 6) */
     press(B_GLO); frame();
     page_title(ti);
-    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/5, DELAY 2/5", ok && str_eq(ti, "DELAY 2/5"));
+    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/6, DELAY 2/6", ok && str_eq(ti, "DELAY 2/6"));
     ui_power_on();                                      /* R8: the unit's TUNE */
     song.g[G_TUNE] = 7;
     project_save(1);
@@ -8833,8 +8863,10 @@ static int test_select_pages(void)
     turn(EN_SELECT, 1);
     ok &= str_eq(cur_page()->title, "DELAY");
     turn(EN_SELECT, 1);
+    ok &= str_eq(cur_page()->title, "DLY SENDS");      /* ((mutable-seq)) */
+    turn(EN_SELECT, 1);
     ok &= str_eq(cur_page()->title, "REVERB");
-    turn(EN_SELECT, -2);
+    turn(EN_SELECT, -3);
     ok &= cur_page()->fam == FAM_TRK;
     bad += check("SELECT on GLO's pages: MIXER, DELAY, REVERB and back, as GLO's button steps them", ok);
     go_title("NOTES"); frame();

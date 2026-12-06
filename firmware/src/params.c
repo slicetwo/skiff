@@ -82,9 +82,10 @@ static const char *const N_ROUTE[] = {"CH1-" TRK_STR(NTRK), "SEL"};   /* MIDI IN
                                                                          * ignored / all -> selected */
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
-static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL"};   /* G_RTYPE: the reverb bus's model (fx.c) */
+static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};   /* ((mutable-seq) PLATE: fx_plate.c) */   /* G_RTYPE: the reverb bus's model (fx.c) */
 static const char *const N_CMODE[] = {"CHORUS", "FLANGER", "PHASER"};   /* (Skiff phase 9) G_CMODE (fx.c cho_mode) */
-static const char *const N_DMODE[] = {"MONO", "STEREO", "PING"};        /* (2.5) G_DMODE: DM_MONO .. DM_PING (fx.c) */
+static const char *const N_DMODE[] = {"MONO", "STEREO", "PING", "TAPE", "SHIMMER", "CLOUDS", "REVERSE", "DIFFUSE",
+                                      "MULTI"};   /* ((mutable-seq) TAPE ..: fx_dly.c) */        /* (2.5) G_DMODE: DM_MONO .. DM_PING (fx.c) */
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
@@ -98,7 +99,10 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
                                      "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE",
                                      "D RATE", "D SHAPE", "D SLOPE",
-                                     "INS A", "INS B", "INS C", "INS MIX"};   /* ((mutable-seq) the INSERT's) */   /* ((mutable-seq) the generator's
+                                     "INS A", "INS B", "INS C", "INS MIX",   /* ((mutable-seq) the INSERT's) */
+                                     "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D",
+                                     "DLY>REV", "DLY>CHO", "REV SIZE", "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE",
+                                     "CHO DPTH", "CHO FDBK"};   /* ((mutable-seq) the FX: mod.c MD_FX) */   /* ((mutable-seq) the generator's
                                                          * block P_G0..P_G7 at each step (mod.c mod_gen): its names */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6",
@@ -277,7 +281,42 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DMODE] = PE("DLY MODE", N_DMODE, DM_STEREO), /* (GLO > DELAY's PRESETS: not a card; the editor's list: apart
                                                      * from the chorus's MODE, in its 8 letters, editor.c. STEREO
                                                      * new; a project before 2.5 loads MONO, as it played: project.c) */
+    /* (mutable-seq) the DELAY MODE's own values (their names by MODE: dly_desc), the delay's returns, PLATE's */
+    [G_DA] = PD("A", F_INT, -64, 127, 40),
+    [G_DB] = PD("B", F_INT, -64, 127, 40),
+    [G_DC] = PD("C", F_INT, -64, 127, 40),
+    [G_DD] = PD("D", F_INT, -64, 127, 64),
+    [G_DREV] = PD("TO REV", F_PCT, 0, 127, 0),
+    [G_DCHO] = PD("TO CHO", F_PCT, 0, 127, 0),
+    [G_RPRE] = PD("PRE", F_PCT, 0, 127, 10),
+    [G_RDIFF] = PD("DIFFUSE", F_PCT, 0, 127, 100),
+    [G_RMOD] = PD("MOD", F_PCT, 0, 127, 40),
 };
+
+/* (mutable-seq) the DELAY MODE's own values (G_DA .. G_DD) as each MODE means them (fx_dly.c); a MODE's knob with
+ * nothing: none (page_desc gives no value). The values, -64 .. 127 in GP, are clamped to these wherever read */
+static const char *const N_SHPITCH[] = {"-12", "-7", "-5", "+5", "+7", "+12", "+19", "+24"};
+static const char *const N_MTAP[] = {"EVEN", "DOTTED", "TRIPLET", "SWING", "GALLOP", "RUSH", "SCATTER", "BOUNCE"};
+static const param_desc_t DLY_DESC[DM_N][4] = {
+    [DM_TAPE] = {PD("WOW", F_PCT, 0, 127, 40), PD("FLUTTER", F_PCT, 0, 127, 30), PD("DRIVE", F_PCT, 0, 127, 40),
+                 PD("AGE", F_PCT, 0, 127, 30)},
+    [DM_SHIMMER] = {PE("PITCH", N_SHPITCH, 5), PD("AMOUNT", F_PCT, 0, 127, 80), PD("SPREAD", F_PCT, 0, 127, 64),
+                    {0}},
+    [DM_CLOUDS] = {PD("POSITION", F_PCT, 0, 127, 40), PD("SIZE", F_PCT, 0, 127, 64), PD("DENSITY", F_PCT, 0, 127, 64),
+                   PD("PITCH", F_SEMI, -24, 24, 0)},
+    [DM_DIFFUSE] = {PD("DIFFUSE", F_PCT, 0, 127, 90), PD("MOD", F_PCT, 0, 127, 30), {0}, {0}},
+    [DM_MULTI] = {PE("PATTERN", N_MTAP, 0), PD("SPREAD", F_PCT, 0, 127, 100), {0}, {0}},
+};
+static const param_desc_t *dly_desc(uint32_t mode, uint32_t k)   /* (0: none) */
+{
+    const param_desc_t *d = &DLY_DESC[mode % DM_N][k & 3u];
+    return d->label ? d : 0;
+}
+static int32_t dly_val(uint32_t k)                     /* G_DA + k as the MODE running reads it */
+{
+    const param_desc_t *d = dly_desc((uint32_t)song.g[G_DMODE], k);
+    return d ? clamp(song.g[G_DA + k], d->min, d->max) : 0;
+}
 
 /* (Skiff 1.3, from Felucca 1.5) the INSERT's A B C as its TYPE means them (TP's ranges and defaults): the drives DRIVE
  * TONE LEVEL, CRUSH BITS RATE LPF, the swept ones RATE DEPTH FDBK, (2.5) FILTR CUTOFF RES SHAPE; OFF TP's own */
@@ -689,7 +728,10 @@ static const page_t PAGES[] = {
                                                                                      * (1.3) SPREAD) */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* GLO button; LEVEL PAN REV MUTE */
     {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* ((U3, N4) the buses: FX's before) */
+    {"DELAY 2", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DA, G_DB, G_DC, G_DD}},   /* ((mutable-seq) the MODE's own: DLY_DESC) */
+    {"DLY SENDS", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, 0xFF, 0xFF}},   /* ((mutable-seq) its return onward */
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* TYPE: ROOM / SPRING / HALL */
+    {"PLATE", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RPRE, G_RDIFF, G_RMOD, 0xFF}},   /* ((mutable-seq) TYPE PLATE's own */
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_CHORUS, {G_CRATE, G_CDEPTH, G_CMODE, G_CFDBK}},   /* ((phase 9) MODE, FEEDBACK) */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_GLOBAL, {G_BPM, G_SWING, 0xFF, 0xFF}},   /* ((U3, R8) CLK TUNE: the MENU's) */
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
@@ -766,6 +808,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
     if (pg->scope == SC_GLOBAL) {
+        if (id >= G_DA && id <= G_DD) {                 /* ((mutable-seq) by the DELAY MODE: DLY_DESC) */
+            const param_desc_t *d = dly_desc((uint32_t)song.g[G_DMODE], id - G_DA);
+            if (d)                                      /* (another MODE's value: into this one's range) */
+                song.g[id] = (int16_t)clamp(song.g[id], d->min, d->max);
+            *valp = d ? &song.g[id] : 0;
+            return d;
+        }
         *valp = &song.g[id];
         return &GP[id];
     }

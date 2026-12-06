@@ -1026,10 +1026,16 @@ int main(void)
         bad += check("  an SKF3 project saved as SKF4: the same project", ok);
         (void)proj_pack2(&st, &a, PROJ_SKF);
         (void)proj_import(&d, &st, (int)PROJ_STORE4);
-        skf4_edit(&st2, &st, p0 + 1u + SID_COUNT, 5, p0, 5);                 /* (a newer firmware's: 5 more on T1, */
-        skf4_edit(&st2, &st2, g0 + 1u + 2u * G_COUNT, 4, g0, 2);             /* 2 more globals) */
-        ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(&c, &d, sizeof c);
-        bad += check("  a newer record (more globals, more parameters): theirs passed over, the same project", ok);
+        if (p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT + 6u <= 2544u) {   /* ((mutable-seq) the record is full now:
+                                                         * 37 globals, 184 ids a track fill its 2544 bytes; a newer one
+                                                         * could hold no more in this format) */
+            skf4_edit(&st2, &st, p0 + 1u + SID_COUNT, 2, p0, 2);             /* (a newer firmware's: 2 more on T1, */
+            skf4_edit(&st2, &st2, g0 + 1u + 2u * G_COUNT, 4, g0, 2);         /* 2 more globals) */
+            ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(&c, &d, sizeof c);
+        } else
+            ok = p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT == 2544u;
+        bad += check("  a newer record (more globals, more parameters): theirs passed over, the same project ((mutable-seq) "
+                     "or the record full: none can be)", ok);
         skf4_edit(&st2, &st, p1 + 1u + 100u, -(int)(SID_COUNT - 100u), p1, -(int)(SID_COUNT - 100u));
         skf4_edit(&st2, &st2, g0 + 1u + 2u * 20u, -2 * (int)(G_COUNT - 20u), g0, -(int)(G_COUNT - 20u));
         ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(c.t[0].p, a.t[0].p, sizeof a.t[0].p) &&
@@ -1041,7 +1047,8 @@ int main(void)
         for (i = 0; i < G_COUNT; i++)
             ok &= c.g[i] == (i < 20u ? a.g[i] : i == G_DMODE ? DM_MONO : GP[i].def);
         bad += check("  an older record (20 globals, 100 parameters on T2): the rest at their defaults (the delay MONO)", ok);
-        skf4_edit(&st2, &st, g0 + 1u + 2u * G_DMODE, -2, g0, -1);          /* ((2.5) 2.2's record: 27 globals */
+        skf4_edit(&st2, &st, g0 + 1u + 2u * G_DMODE, -2 * (int)(G_COUNT - G_DMODE), g0,   /* ((2.5) 2.2's record: 27 */
+                  -(int)(G_COUNT - G_DMODE));                                      /* globals; (mutable-seq) 37 now) */
         ok = proj_import(&c, &st2, (int)PROJ_STORE4) && !memcmp(c.g, a.g, 2u * G_DMODE) && a.g[G_DMODE] != DM_MONO &&
              c.g[G_DMODE] == DM_MONO && st2.raw[g0] == 27u && GP[G_DMODE].def == DM_STEREO;
         bad += check("  (2.5) 2.2's record (27 globals): the delay MONO, as it played (a new project: STEREO)", ok);

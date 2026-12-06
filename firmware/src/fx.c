@@ -30,7 +30,20 @@ static struct {
                                           * being cleared (dly_clear), 0 none */
     int32_t dly_lpr, dpl, dpr, dmp, dsp;   /* (2.5) STEREO / PING: the right line's low-pass (dly_lp the left's), the
                                             * sends' last samples (1 2 1), the last mid and side out */
-} fx;
+    uint8_t dplate;                      /* ((mutable-seq) the line's layout running: PLATE has its last quarter) */
+    uint32_t dlen;                       /* (.. its length: DLY_LEN, DLY_PLATE with PLATE; dly_w within it) */
+    int32_t dlq, tmod;                   /* (.. the delay's length as read (Q8: glides to DLY TIME's modulation), the
+                                          * matrix's offset of it (-127 .. 127: -/+ half)) */
+} fx = {.dlen = 65536u};
+/* (mutable-seq) the FX's globals as the block runs them: song.g with the matrix's offsets (fx_mod, mod.c mod_fx) */
+static int16_t fxg[G_COUNT];
+static uint8_t fxg_on;                   /* (some slot on the FX: fxg; none: song.g as it is) */
+#define FXG(id) (fxg_on ? fxg[id] : song.g[id])
+static void dly_mono_mod(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col, int32_t dmix, uint32_t dl);
+static uint32_t dly_glide(uint32_t dl);
+static void dly_modes_reset(void);
+static void dly_run(const int32_t *in, const int32_t *inr, int32_t *wet, int32_t *sd, uint32_t n, int32_t fb,
+                    int32_t col, int32_t dmix);
 
 /* SPRING (G_RTYPE 1): one spring of a spring tank, mono like the other buses, in the ROOM's own buffers (no
  * RAM of its own): the input and the loop's return -> a low cut (~110 Hz: a spring carries little bass) ->
@@ -355,18 +368,20 @@ static uint32_t div_samples(uint32_t div)
 /* the delay's TIME (params.c N_DTIME): N_DIV's ten (div_samples), then (Skiff 1.3, from Felucca 1.5.1) the dotted 1/8D
  * 1/16D 1/4D (10, 11, 12: 3/4, 3/8, 3/2 of a quarter); at most DLY_LEN - 1 samples: a long one clamps at slow tempos */
 static const uint8_t DIV_DOT[3] = {2, 3, 1};           /* 3 quarters >> this */
+#define DLY_PLATE 49152u                       /* ((mutable-seq) the line with PLATE on: its last 16384 PLATE's (1.11 s) */
 static uint32_t delay_samples(void)
 {
     uint32_t d = (uint32_t)song.g[G_DTIME];
     uint32_t s = d - 10u < 3u ? (beat_samples() * 3u) >> DIV_DOT[d - 10u] : div_samples(d);
-    return s < 16u ? 16u : s >= DLY_LEN ? DLY_LEN - 1u : s;
+    uint32_t L = fx.dlen == DLY_PLATE ? DLY_PLATE : DLY_LEN;   /* ((mutable-seq) PLATE's layout: its line) */
+    return s < 16u ? 16u : s >= L ? L - 1u : s;
 }
 
 /* ROOM (G_RTYPE 0): 4 damped combs + 2 allpasses (Freeverb-like, mono), added to out */
 static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     uint32_t i, k;
-    int32_t size = 25000 + song.g[G_RSIZE] * 50, damp = 32767 - song.g[G_RDAMP] * 200;
+    int32_t size = 25000 + FXG(G_RSIZE) * 50, damp = 32767 - FXG(G_RDAMP) * 200;
     for (i = 0; i < n; i++) {
         int32_t a = 0;
         int16_t *c = rev_comb;
@@ -483,11 +498,11 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
 {
     int16_t *b = rev_comb, *a = rev_ap;
     uint32_t i, k, s, m, d;
-    int32_t kd = HL_KD(song.g[G_RDAMP]);
+    int32_t kd = HL_KD(FXG(G_RDAMP));
     int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s;
     (void)n;
-    if (hl.sz != song.g[G_RSIZE] + 1)
-        hall_gains(song.g[G_RSIZE]);
+    if (hl.sz != FXG(G_RSIZE) + 1)
+        hall_gains(FXG(G_RSIZE));
     for (i = 0; i < HL_NC; i++) {
         int32_t x = (xp + 2 * rev_in[2u * i] + rev_in[2u * i + 1u]) >> 2, v;   /* every other sample, 1 2 1 */
         xp = rev_in[2u * i + 1u];
@@ -570,9 +585,9 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
 /* SPRING (see the top), added to out */
 static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
-    uint32_t i, k, s = (uint32_t)song.g[G_RSIZE];
+    uint32_t i, k, s = (uint32_t)FXG(G_RSIZE);
     int32_t g = 19661 + (int32_t)s * 85;                /* the loop's gain: 0.6 .. 0.93 */
-    int32_t kl = 26000 - song.g[G_RDAMP] * 160;         /* its low-pass: ~9 kHz .. ~1.3 kHz */
+    int32_t kl = 26000 - FXG(G_RDAMP) * 160;         /* its low-pass: ~9 kHz .. ~1.3 kHz */
     int32_t len = (int32_t)(1323u + ((s * 1323u) >> 7)) << 8, L, L2, L3, f, w;
     int16_t *ln = rev_comb;
     int32_t *ap = rev_u.sp;
@@ -612,6 +627,9 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
 }
 
 /* the reverb's buffers and states to silence (the model changed) */
+#define PL_OUT 2                                         /* ((mutable-seq) PLATE's outputs' gain) */
+#include "rev_plate.c"                                   /* ((mutable-seq) PLATE) */
+
 static void rev_clear(void)
 {
     uint32_t i;
@@ -628,7 +646,9 @@ static void rev_clear(void)
 }
 static void rev_model(uint32_t m, const int32_t *rev_in, int32_t *out, uint32_t n)   /* G_RTYPE m, added to out */
 {
-    if (m == 1u)
+    if (m == RT_PLATE)
+        rev_plate(rev_in, out, n);
+    else if (m == 1u)
         rev_spring(rev_in, out, n);
     else if (m == 2u)
         rev_hall(rev_in, out, n);
@@ -659,7 +679,7 @@ static inline int32_t cho_read(int32_t r)               /* the line r (Q8) back,
 static __attribute__((noinline)) void cho_mode(const int32_t *cho_in, int32_t *wet, uint32_t n, uint32_t cinc)
 {
     uint32_t i, k, mode = (uint32_t)song.g[G_CMODE];
-    int32_t fb = song.g[G_CFDBK] * 240, depth = song.g[G_CDEPTH];
+    int32_t fb = FXG(G_CFDBK) * 240, depth = FXG(G_CDEPTH);
     if (mode == 2u) {                                   /* PHASER: a = -0.95 .. -0.15 by the LFO (Q15) */
         int32_t lfo = (osc_sine(fx.cho_ph) + 32768) >> 1, a;   /* 0 .. 32767 */
         fx.cho_ph += cinc * n;
@@ -690,7 +710,7 @@ static __attribute__((noinline)) void cho_mode(const int32_t *cho_in, int32_t *w
 static __attribute__((noinline)) void cho_st(const int32_t *cho_in, int32_t *wet, int32_t *sd, uint32_t n, uint32_t cinc)
 {
     uint32_t i, mode = (uint32_t)song.g[G_CMODE];
-    int32_t fb = song.g[G_CFDBK] * 240, depth = song.g[G_CDEPTH];
+    int32_t fb = FXG(G_CFDBK) * 240, depth = FXG(G_CDEPTH);
     for (i = 0; i < n; i++) {
         int32_t y, y2;
         cho_buf[fx.cho_w & (CHO_LEN - 1u)] = (int16_t)clamp((cho_in[i] >> 1) + mulq15(fx.cho_y, fb), -32768, 32767);
@@ -710,14 +730,20 @@ static __attribute__((noinline)) void cho_st(const int32_t *cho_in, int32_t *wet
 static __attribute__((noinline)) void dly_mono(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col,
                                                int32_t dmix)
 {
-    uint32_t i, dl = delay_samples();
+    uint32_t i, dl = delay_samples(), L = fx.dlen, w = fx.dly_w % L;   /* ((mutable-seq) L: 65536 (the masks of before, the
+                                                         * same samples) or PLATE's DLY_PLATE) */
+    if (fx.tmod || fx.dlq) {                            /* ((mutable-seq) DLY TIME modulated, or gliding back: */
+        dly_mono_mod(in, wet, n, fb, col, dmix, dl);
+        return;
+    }
     for (i = 0; i < n; i++) {
-        int32_t x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
+        int32_t x = dly_buf[w >= dl ? w - dl : w + L - dl];
         fx.dly_lp += mulq15(x - fx.dly_lp, col);
-        dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)clamp((in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
-        fx.dly_w++;
+        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
+        w = w + 1u == L ? 0u : w + 1u;
         wet[i] += mulq15(x << 1, dmix);
     }
+    fx.dly_w = w;
 }
 
 /* (2.5) the DELAY in STEREO and PING (the user's pick: true stereo at half the rate): dly_buf as two lines, the left
@@ -738,13 +764,15 @@ static inline int32_t mulq15z(int32_t x, int32_t g)     /* x g in Q15, towards 0
 static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32_t *inr, int32_t *wet, int32_t *sd,
                                                  int32_t fb, int32_t col, int32_t dmix)
 {
-    uint32_t i, dl = delay_samples() >> 1, ping = fx.dmode == DM_PING;
+    uint32_t i, dl = dly_glide(delay_samples()) >> 1, ping = fx.dmode == DM_PING, H = fx.dlen / 2u;   /* ((mutable-seq) H:
+                                                         * a line's length; DLY TIME's modulation a step a block) */
     int32_t kd = 32768 - (2 * col - ((col * col) >> 15));   /* the low-pass for two samples: (1 - c)^2 of the step left */
     int32_t pl = fx.dpl, pr = fx.dpr, mp = fx.dmp, sp = fx.dsp;
-    int16_t *bl = dly_buf, *br = dly_buf + DLY_HALF;
+    int16_t *bl = dly_buf, *br = dly_buf + H;
+    fx.dly_w %= H;
     for (i = 0; i < HL_NC; i++) {
         int32_t xl = (pl + 2 * inl[2u * i] + inl[2u * i + 1u]) >> 2, xr = (pr + 2 * inr[2u * i] + inr[2u * i + 1u]) >> 2;
-        uint32_t w = fx.dly_w & (DLY_HALF - 1u), r = (fx.dly_w - dl) & (DLY_HALF - 1u);
+        uint32_t w = fx.dly_w, r = w >= dl ? w - dl : w + H - dl;
         int32_t yl = bl[r], yr = br[r], m, s;
         pl = inl[2u * i + 1u];
         pr = inr[2u * i + 1u];
@@ -757,7 +785,7 @@ static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32
             bl[w] = (int16_t)clamp((xl >> 1) + mulq15z(fx.dly_lp, fb), -32768, 32767);
             br[w] = (int16_t)clamp((xr >> 1) + mulq15z(fx.dly_lpr, fb), -32768, 32767);
         }
-        fx.dly_w++;
+        fx.dly_w = w + 1u == H ? 0u : w + 1u;
         yl = mulq15(yl << 1, dmix);
         yr = mulq15(yr << 1, dmix);
         m = (yl + yr) >> 1;
@@ -772,6 +800,8 @@ static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32
     fx.dpl = pl, fx.dpr = pr, fx.dmp = mp, fx.dsp = sp;
 }
 
+#include "dly_modes.c"                                  /* ((mutable-seq) TAPE .. MULTI) */
+
 /* (2.5) a MODE change: this block the old mode's return fades out (rendered apart, ramped in: as rev_switch); then the
  * line is cleared a 32nd a block (32 blocks, 23 ms with no echoes: the two layouts don't read each other's), and the new
  * mode starts from silence. dly_tw, dly_ts: that block's return and side */
@@ -785,10 +815,7 @@ static __attribute__((noinline)) void dly_switch(const int32_t *in, const int32_
     uint32_t i;
     for (i = 0; i < n; i++)
         dly_tw[i] = dly_ts[i] = 0;
-    if (fx.dmode == DM_MONO)
-        dly_mono(in, dly_tw, n, fb, col, dmix);
-    else
-        dly_stereo(in, inr, dly_tw, dly_ts, fb, col, dmix);
+    dly_run(in, inr, dly_tw, dly_ts, n, fb, col, dmix);   /* ((mutable-seq) the mode running, any) */
     for (i = 0; i < n; i++, g -= d) {
         wet[i] += mulq16(dly_tw[i], (uint32_t)g);
         if (sd)
@@ -796,15 +823,20 @@ static __attribute__((noinline)) void dly_switch(const int32_t *in, const int32_
     }
     fx.dclr = 1;
 }
-static __attribute__((noinline)) void dly_clear(uint32_t want)   /* a 32nd of the line; the last: the new MODE */
+static __attribute__((noinline)) void dly_clear(uint32_t want, uint32_t plate)   /* a 32nd of the line; the last: the new
+                                                         * MODE ((mutable-seq) and layout: the line PLATE leaves it) */
 {
-    uint32_t i, at = (fx.dclr - 1u) * (DLY_LEN / DLY_NCLR);
-    for (i = 0; i < DLY_LEN / DLY_NCLR; i++)
+    uint32_t i, L = plate ? DLY_PLATE : DLY_LEN, at = (fx.dclr - 1u) * (L / DLY_NCLR);
+    for (i = 0; i < L / DLY_NCLR; i++)
         dly_buf[at + i] = 0;
     if (++fx.dclr > DLY_NCLR) {
         fx.dclr = 0;
         fx.dmode = (uint8_t)want;
+        fx.dplate = (uint8_t)plate;
+        fx.dlen = L;
+        fx.dly_w = 0;
         fx.dly_lp = fx.dly_lpr = fx.dpl = fx.dpr = fx.dmp = fx.dsp = 0;
+        dly_modes_reset();
     }
 }
 
@@ -854,29 +886,88 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
         rev_side[i] = mulq16(rev_side[i], (uint32_t)g);   /* (HALL only: hl.side set) */
     }
     rev_clear();
+    if (rt == RT_PLATE)                                 /* ((mutable-seq) its lines, the delay line's last quarter too: */
+        pl_clear();                                     /* the delay, running on, wrote there this block) */
     fx.rtype = (uint8_t)rt;
+}
+
+/* (mutable-seq) the FX's globals for this block: song.g, the matrix's offsets on them (every track's slots: mod.c
+ * mod_fx), each within its range (a DELAY MODE value: the MODE's); DLY TIME's apart (fx.tmod: the delay's length) */
+static void fx_mod(void)
+{
+    int32_t off[MD_NFX];
+    uint32_t i;
+    fx.tmod = 0;
+    fxg_on = 0;
+    if (!mod_fx(off))
+        return;
+    for (i = 0; i < G_COUNT; i++)
+        fxg[i] = song.g[i];
+    fxg_on = 1;
+    fx.tmod = clamp(off[0], -127, 127);
+    for (i = 1; i < MD_NFX; i++) {
+        uint32_t g = FXD_G[i];
+        const param_desc_t *d = g >= G_DA && g <= G_DD ? dly_desc((uint32_t)song.g[G_DMODE], g - G_DA) : &GP[g];
+        if (off[i] && d)
+            fxg[g] = (int16_t)clamp(clamp(song.g[g], d->min, d->max) + off[i], d->min, d->max);
+    }
+}
+
+/* the delay's block: its line clearing after a MODE (or layout: PLATE's) change, the change, or the MODE running */
+static void dly_block(const int32_t *in, const int32_t *inr, int32_t *wet, int32_t *sd, uint32_t n, int32_t fb,
+                      int32_t col, int32_t dmix, uint32_t want, uint32_t plate)
+{
+    if (fx.dclr)                                        /* ((2.5) its MODE changed, the line clearing; */
+        dly_clear(want, plate);
+    else if (want != fx.dmode || plate != fx.dplate)    /* changing now; */
+        dly_switch(in, inr, wet, sd, n, fb, col, dmix);
+    else                                                /* the MODE running) */
+        dly_run(in, inr, wet, sd, n, fb, col, dmix);
 }
 
 /* process the three buses for one block; sends in (the delay's left and right: (2.5) dly_inr in a stereo MODE only),
  * wet out (the same to both sides; HALL's stereo difference in rev_side, hl.side set; (2.5) the chorus's and the
- * delay's in a stereo MODE too) */
+ * delay's in a stereo MODE too). (mutable-seq) The delay's return into the chorus and the reverb (DLY SENDS): then
+ * the delay first, its return apart (fx_dret), the chorus and the reverb fed it too */
 static int32_t fx_sd[CTL] __attribute__((section(".pool")));   /* (2.5) the chorus's and the delay's left minus right */
+static int32_t fx_dret[CTL], fx_cin[CTL], fx_rin[CTL];   /* ((mutable-seq) .bss: the pool is full) */
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *dly_inr, const int32_t *rev_in,
                      int32_t *wet, uint32_t n)
 {
-    uint32_t i, want = (uint32_t)song.g[G_DMODE] <= DM_PING ? (uint32_t)song.g[G_DMODE] : DM_MONO;
-    int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
-    int32_t dmix = song.g[G_DMIX] * 258;
-    int32_t depth = song.g[G_CDEPTH], rt;
-    uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL;
+    uint32_t i, want, plate, rt;
+    int32_t fb, col, dmix, depth, gc, gr;
+    uint32_t cinc;
     int32_t *sd = fx.dmode != DM_MONO ? fx_sd : 0;      /* ((2.5) a stereo MODE running: the sides) */
+    fx_mod();                                           /* ((mutable-seq) the matrix's: fxg) */
+    want = (uint32_t)song.g[G_DMODE] < DM_N ? (uint32_t)song.g[G_DMODE] : DM_MONO;
+    rt = (uint32_t)song.g[G_RTYPE] < RT_N ? (uint32_t)song.g[G_RTYPE] : RT_ROOM;   /* ((phase 9) HALL; (mutable-seq) */
+    plate = rt == RT_PLATE;                             /* PLATE) */
+    fb = FXG(G_DFDBK) * 230, col = 2000 + FXG(G_DCOLOR) * 240;
+    dmix = FXG(G_DMIX) * 258;
+    depth = FXG(G_CDEPTH);
+    cinc = LFO_INC[FXG(G_CRATE) & 127] / CTL;
+    gc = FXG(G_DCHO) * 258, gr = FXG(G_DREV) * 258;
     perf_dub_dly(&fb, &dmix);                           /* ((phase 9) DUB's) */
     if (sd)
         for (i = 0; i < n; i++)
             sd[i] = 0;
+    if (gc | gr) {                                      /* ((mutable-seq) the delay first, its return apart */
+        for (i = 0; i < n; i++)
+            fx_dret[i] = 0;
+        dly_block(dly_in, dly_inr, fx_dret, sd, n, fb, col, 32767, want, plate);
+        if (sd)
+            for (i = 0; i < n; i++)
+                sd[i] = mulq15(sd[i], dmix);
+        for (i = 0; i < n; i++) {
+            fx_cin[i] = cho_in[i] + mulq15(fx_dret[i], gc);
+            fx_rin[i] = rev_in[i] + mulq15(fx_dret[i], gr);
+        }
+        cho_in = fx_cin;
+        rev_in = fx_rin;
+    }
     if (sd && song.g[G_CMODE] != 2)                     /* ((2.5) a stereo MODE: CHORUS, FLANGER in stereo) */
         cho_st(cho_in, wet, sd, n, cinc);
-    else if (song.g[G_CMODE] || song.g[G_CFDBK])        /* (Skiff phase 9) another MODE, FEEDBACK: cho_mode */
+    else if (song.g[G_CMODE] || FXG(G_CFDBK))           /* (Skiff phase 9) another MODE, FEEDBACK: cho_mode */
         cho_mode(cho_in, wet, n, cinc);
     else
     for (i = 0; i < n; i++) {                           /* chorus: modulated short delay, 5..15 ms */
@@ -885,20 +976,16 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         wet[i] = cho_read(cho_sweep(0u, fx.cho_ph, depth)) << 1;   /* (Q8: read between samples) */
         fx.cho_w++;
     }
-    if (fx.dclr)                                        /* ((2.5) the delay: its MODE changed, the line clearing; */
-        dly_clear(want);
-    else if (want != fx.dmode)                          /* changing now; */
-        dly_switch(dly_in, dly_inr, wet, sd, n, fb, col, dmix);
-    else if (sd)                                        /* STEREO, PING; */
-        dly_stereo(dly_in, dly_inr, wet, sd, fb, col, dmix);
-    else                                                /* MONO, as before) */
-        dly_mono(dly_in, wet, n, fb, col, dmix);
-    rt = song.g[G_RTYPE] == 1 || song.g[G_RTYPE] == 2 ? song.g[G_RTYPE] : 0;   /* (phase 9) HALL) */
+    if (gc | gr)
+        for (i = 0; i < n; i++)
+            wet[i] += mulq15(fx_dret[i], dmix);
+    else
+        dly_block(dly_in, dly_inr, wet, sd, n, fb, col, dmix, want, plate);
     hl.side = 0;
     if (rt != fx.rtype)
-        rev_switch(rev_in, wet, n, rt);
+        rev_switch(rev_in, wet, n, (int32_t)rt);
     else
-        rev_model((uint32_t)rt, rev_in, wet, n);
+        rev_model(rt, rev_in, wet, n);
     if (sd) {                                           /* ((2.5) the chorus's and the delay's sides, with HALL's) */
         for (i = 0; i < n; i++)
             rev_side[i] = (hl.side ? rev_side[i] : 0) + sd[i];

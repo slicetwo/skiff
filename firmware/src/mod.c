@@ -50,7 +50,7 @@ enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR,
        MS_LFOB, MS_LFOC, MS_LFOD,   /* ((mutable-seq) LFO B, C, D: lfox.c) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_N = MD_INS + 4 };   /*
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_N = MD_FX + 17 };   /*
                                                          * ((mutable-seq) INS: the INSERT's A B C MIX, per block) */   /* ((mutable-seq) LX: LFO
                                                          * B, C, D's RATE SHAPE SLOPE, lfox.c lfox_tick) */   /* (append only: the stored values keep
                                                          * their meaning; (mutable-seq) G1..G8: mod_gen) */
@@ -65,6 +65,12 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P
                            ((s) >= MS_LFOB && (s) <= MS_LFOD && (t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT))
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
 #define MD_BLOCK(d) ((d) < MD_DEPTH || ((d) >= MD_INS && (d) < MD_INS + 4u))   /* (set into t->p for the block) */
+/* (mutable-seq) FX: the delay's, the reverb's, the chorus's globals, every track's slots on them summed (mod_fx; fx.c
+ * fx_mod): DLY TIME (the delay's length, -/+ half), then each one's G_ (0xFF: TIME's) */
+#define MD_NFX 17u
+static const uint8_t FXD_G[MD_NFX] = {0xFF, G_DFDBK, G_DCOLOR, G_DMIX, G_DA, G_DB, G_DC, G_DD, G_DREV, G_DCHO,
+                                      G_RSIZE, G_RDAMP, G_RDIFF, G_RMOD, G_CRATE, G_CDEPTH, G_CFDBK};
+_Static_assert(MD_N == MD_FX + MD_NFX, "a DST a FX global");
 _Static_assert(P_IB == P_IA + 1 && P_IC == P_IA + 2 && P_IMIX == P_IA + 3, "the INSERT's A B C MIX in a row");
 
 /* the track parameter of a per-block destination */
@@ -174,6 +180,31 @@ static int32_t mod_dsum(const track_t *t, uint32_t dst, int32_t range)   /* ((mu
     }
     return off;
 }
+/* (mutable-seq) every track's slots on the FX (MD_FX ..): their offsets into off[MD_NFX] (AMT 64: the global's whole
+ * range; DLY TIME's 127, fx.c fx_mod). 0: none */
+static int mod_fx(int32_t *off)
+{
+    uint32_t t, k;
+    int any = 0;
+    for (k = 0; k < MD_NFX; k++)
+        off[k] = 0;
+    for (t = 0; t < NTRK; t++) {
+        const track_t *tr = &trk[t];
+        const int16_t *p = tr->p;
+        for (k = 0; k < NMSLOT; k++) {
+            uint32_t s = (uint32_t)p[MSL(k, 0)], d = (uint32_t)p[MSL(k, 1)], g;
+            int32_t a = p[MSL(k, 2)], x, r;
+            if (d < MD_FX || d >= MD_N || !s || !a || s >= MS_N)
+                continue;
+            g = FXD_G[d - MD_FX];
+            r = g == 0xFFu || (g >= G_DA && g <= G_DD) ? 127 : GP[g].max - GP[g].min;
+            x = mod_tsrc(tr, s, mulq15(tr->lfo_val, tr->lfo_fade));
+            off[d - MD_FX] += (((x * a) >> 6) * r) >> 15;
+            any = 1;
+        }
+    }
+    return any;
+}
 static int32_t mod_gen(const track_t *t, uint32_t id, int32_t lo, int32_t hi)
 {
     int32_t v = t->p[id];
@@ -229,7 +260,7 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     mw->on = 0;
     for (k = 0; k < NMSLOT; k++)                        /* ((1.3) VEL and TIME: at the notes, not here) */
         if (p[MSL(k, 0)] && p[MSL(k, 1)] && p[MSL(k, 2)] && (p[MSL(k, 1)] < MD_VEL ||   /* ((mutable-seq) and the */
-                                                              (p[MSL(k, 1)] >= MD_INS && p[MSL(k, 1)] < MD_N)))   /* INSERT's) */
+                                                              (p[MSL(k, 1)] >= MD_INS && p[MSL(k, 1)] < MD_FX)))   /* INSERT's) */
             break;
     if (k == NMSLOT)
         return 0;
@@ -424,6 +455,9 @@ static const char *mod_dst_name(const track_t *t, int32_t v)
         str_cpy(b + str_len(b), " HITS", sizeof b - str_len(b));
         return b;
     }
+    if (v >= MD_FX + 4 && v < MD_FX + 8 && dly_desc((uint32_t)song.g[G_DMODE], (uint32_t)(v - MD_FX - 4)))   /*
+                                                         * ((mutable-seq) DLY A..D by the MODE's names) */
+        return dly_desc((uint32_t)song.g[G_DMODE], (uint32_t)(v - MD_FX - 4))->label;
     if (v >= MD_INS && v < MD_INS + 3 && t->p[P_ITYPE])   /* ((mutable-seq) the INSERT's A B C by its TYPE's labels) */
         return track_desc(t, P_IA + (uint32_t)(v - MD_INS))->label;
     if (MD_ENGINE(v)) {

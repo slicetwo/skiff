@@ -662,6 +662,10 @@ static int page_visible(uint32_t i)
                                                          * the generator GENERATE picked, if the track can play it) */
         return gen_mode(TSEL) == (PAGES[i].graph == GR_EUCLID ? GEN_EUCLID : PAGES[i].graph == GR_GRIDS ? GEN_GRIDS :
                                   GEN_MARBLES);
+    if (id == G_DA && PAGES[i].scope == SC_GLOBAL)      /* ((mutable-seq) DELAY 2: a MODE with values of its own */
+        return dly_desc((uint32_t)song.g[G_DMODE], 0) != 0;
+    if (id == G_RPRE && PAGES[i].scope == SC_GLOBAL)    /* ((mutable-seq) PLATE: the reverb's TYPE) */
+        return song.g[G_RTYPE] == RT_PLATE;
     if (PAGES[i].graph == GR_LMIX)                      /* ((2.0, #36) a kit's: DRUM, DRUM-X) */
         return drum_engine(TSEL->eng_req % NENGINES);
     if (PAGES[i].graph == GR_SMIX)                     /* ((#21) a SAMPLE track's on a USR set with samples) */
@@ -1308,7 +1312,8 @@ static void open_global(void)
 {
     uint32_t i, last = ui.fam_last[FAM_GLO];
     if (!ui.home && (cur_page()->fam == FAM_TRK || cur_page()->fam == FAM_GLO)) {
-        for (i = ui.page + 1u; i < NPAGES && PAGES[i].fam != FAM_GLO; i++) {}
+        for (i = ui.page + 1u; i < NPAGES && (PAGES[i].fam != FAM_GLO || !page_visible(i)); i++) {}   /* ((mutable-seq)
+                                                         * DELAY 2, PLATE: only with their MODE, TYPE) */
         ui.page = (uint8_t)(cur_page()->fam == FAM_TRK ? page_first(FAM_GLO) : i < NPAGES ? i : page_first(FAM_TRK));
     } else {
         ui.page = (uint8_t)(last && last < NPAGES && (PAGES[last].fam == FAM_GLO || PAGES[last].fam == FAM_TRK) ? last :

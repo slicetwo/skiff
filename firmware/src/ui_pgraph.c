@@ -82,7 +82,7 @@ static void graph_delay(uint16_t c)
 static void graph_reverb(uint16_t c)
 {
     static const uint8_t ER[5] = {84, 60, 72, 46, 52};
-    int32_t hall = song.g[G_RTYPE] == 2;
+    int32_t hall = song.g[G_RTYPE] >= 2;            /* ((mutable-seq) PLATE: as long) */
     int32_t i, x, e = 32768, len = (40 + song.g[G_RSIZE] * 144 / 127) * (hall ? 2 : 1), k = 32768 - 98304 / len;
     int32_t dim = 20 + song.g[G_RDAMP] * 60 / 127;   /* % of the tail's height dimmed */
     int32_t amp = cur_page()->graph == GR_FXREV ? TSEL->p[P_REV] : 127, hmax = 84 * amp / 127;   /* ((2.5) FX >
@@ -110,7 +110,7 @@ static void graph_reverb(uint16_t c)
                 cr_ch(x, 17, &AF_S, '~', T_MID);
             pg_text(12, 17, "SPRING", T_MID);
         } else
-            pg_text(12, 17, hall ? "HALL" : "ROOM", T_MID);
+            pg_text(12, 17, N_RTYPE[clamp(song.g[G_RTYPE], 0, RT_N - 1)], T_MID);
         return;
     }
     for (i = 0; i < 5; i++) {                        /* ((Skiff phase 9) NEON: lit tubes; QUARK: calorimeter towers) */
@@ -143,7 +143,7 @@ static void graph_reverb(uint16_t c)
         for (x = 64; x <= 228; x++)
             cv_pset(x, 13 + sine_i((uint32_t)(x - 64) * 0x0D000000u) * 3 / 32768, T_MID);
     } else
-        pg_text(12, 17, hall ? "HALL" : "ROOM", T_MID);
+        pg_text(12, 17, N_RTYPE[clamp(song.g[G_RTYPE], 0, RT_N - 1)], T_MID);
 }
 
 /* (Skiff phase 9) FLANGER's and PHASER's response at x of 0 .. 216 (low .. high), Q15 (32768: as the dry; up to

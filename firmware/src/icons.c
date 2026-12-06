@@ -283,6 +283,8 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
     d = clamp(d, 0, MD_N - 1);
     if (d < MD_E1)
         return I[d];
+    if (d >= MD_FX)                                     /* ((mutable-seq) the delay's, the reverb's, the chorus's) */
+        return d < MD_FX + 10 ? ICON_DELAY : d < MD_FX + 14 ? ICON_REVERB : ICON_CHORUS;
     if (d >= MD_INS)                                    /* ((mutable-seq) the INSERT's A B C MIX) */
         return d == MD_INS + 3 ? ICON_MIX : ICON_DRIVE;
     if (d >= MD_LX)                                     /* ((mutable-seq) LFO B..D's RATE SHAPE SLOPE) */

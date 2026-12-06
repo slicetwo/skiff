@@ -598,6 +598,29 @@ sound alone (record version 7): the engine and its values, the envelopes, the LF
 SLICER; not the arp, the scale, the pattern, the generators, LEVEL, PAN or MUTE, which stay the track's when one
 loads. Presets of ms4 and before still load (their DIGITAL-era ids at defaults); projects too.
 
+### Delay modes, PLATE, DLY SENDS, FX modulation (mutable-seq)
+
+DLY MODE (GLO › DELAY, the PRESETS knob) adds six modes after MONO, STEREO and PING, each in the delay's one line:
+**TAPE** (WOW, FLUTTER, DRIVE, AGE), **SHIMMER** (PITCH -12 .. +24, AMOUNT, SPREAD: each echo pitch shifted, climbing
+with FEEDBACK), **CLOUDS** (POSITION, SIZE, DENSITY, PITCH; COLOR the grains' TEXTURE; TIME unused: granular, after
+Mutable Instruments' Clouds), **REVERSE** (the last TIME played backwards), **DIFFUSE** (DIFFUSE, MOD: the echoes
+smear into a wash) and **MULTI** (PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode
+that has them.
+
+**DLY SENDS**: TO REV and TO CHO feed the delay's return into the reverb and the chorus (before its MIX, so MIX 0
+hears the echoes only through them).
+
+REVERB TYPE **PLATE**: Dattorro's plate (as Valley's Plateau builds on it; my code from his paper), stereo, with its
+own **PLATE** page: PRE (pre-delay to 186 ms), DIFFUSE, MOD; SIZE is its decay, DAMP its damping. It uses the delay
+line's last quarter, so while PLATE is on the delay reaches 1.11 s instead of 1.49 s.
+
+The matrix's DEST list goes on with the FX: DLY TIME (a glide of the delay's length, tape-like pitch bends), DLY
+FDBK, DLY COLR, DLY MIX, the MODE's own four (named by the mode: WOW, POSITION ..), DLY>REV, DLY>CHO, REV SIZE, REV
+DAMP, PLT DIFF, PLT MOD, CHO RATE, CHO DPTH, CHO FDBK. The FX are shared, so every track's slots on them add up.
+
+SCL layer: **OCT+ (ALL)** copies the track's ROOT and SCALE to every other track (drum tracks apart); OCT- puts them
+all back.
+
 ### USB HOST (mutable-seq)
 
 MENU › MIDI › **USB HOST** ON makes the USB-C port the host of a USB-MIDI device, typically a second FM-1 on a

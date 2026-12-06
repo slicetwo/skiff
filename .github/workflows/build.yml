@@ -1,0 +1,66 @@
+# (mutable-seq) Builds felucca.fwsc in the cloud on every push to mutable-seq (or by hand: Actions > build > Run
+# workflow). The file: the run's page, Artifacts, "skiff-<version>" (a zip holding felucca.fwsc). JieLi's toolchain
+# and AC79 SDK are fetched once and cached; Gitee is slow at times, so each fetch retries.
+name: build
+
+on:
+  push:
+    branches: [mutable-seq]
+  workflow_dispatch:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python packages
+        run: pip install Pillow fonttools
+
+      - name: Cache the JieLi toolchain and SDK
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK
+          key: jieli-ac79-v1.2.1-2023-12-13-v1
+
+      - name: JieLi toolchain
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          for i in 1 2 3 4 5; do
+            rm -rf ~/.jieli
+            sh tools/get_toolchain.sh && break
+            echo "toolchain fetch failed, retry $i"; sleep 20
+          done
+          test -x ~/.jieli/toolchain/pi32v2/bin/clang
+
+      - name: JieLi AC79 SDK
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          for i in 1 2 3 4 5; do
+            rm -rf ~/fw-AC79_AIoT_SDK
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break
+            echo "SDK clone failed, retry $i"; sleep 30
+          done
+          test -f ~/fw-AC79_AIoT_SDK/cpu/wl82/tools/uboot.boot
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Version
+        id: ver
+        run: echo "v=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skiff-${{ steps.ver.outputs.v }}
+          path: build/felucca.fwsc
+          if-no-files-found: error
