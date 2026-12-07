@@ -524,6 +524,41 @@ static int autosave_test(void)
                          n && pool_erases > 0u && pool_erases <= as_erases * n);
         }
     }
+    as_power_on();
+    autosave_boot(1);
+    song.playing = 0;
+    {   /* (ms12.5) the tracks' ROOT, SCALE (a scale of mutable-seq's, past the old ones), QUANT: back at power-on */
+        uint32_t k2;
+        as_edit(7);
+        for (k2 = 0; k2 < NTRK; k2++) {
+            trk[k2].p[P_ROOT] = (int16_t)(3 + k2);
+            trk[k2].p[P_SCALE] = (int16_t)(TP[P_SCALE].max - (int32_t)k2);
+        }
+        as_run(70000u);
+        as_power_on();
+        ok = trk[0].p[P_SCALE] != TP[P_SCALE].max;
+        ok &= autosave_boot(1) == 1;
+        for (k2 = 0; k2 < NTRK; k2++)
+            ok &= trk[k2].p[P_ROOT] == (int16_t)(3 + k2) && trk[k2].p[P_SCALE] == (int16_t)(TP[P_SCALE].max - (int32_t)k2);
+        bad += check("(ms12.5) autosave: every track's ROOT and SCALE (the newest scales too) back at power-on", ok);
+    }
+    {   /* .. changed while playing: no write till the transport stops (an erase stops the audio ~40 ms); 2 s after */
+        uint32_t w0;
+        as_run(70000u);
+        w0 = as.writes;
+        song.playing = 1;
+        trk[0].p[P_SCALE] = 5;
+        as_run(60000u);
+        ok = as.writes == w0;
+        song.playing = 0;
+        as_run(1500u);
+        ok &= as.writes == w0;
+        as_run(1500u);
+        printf("persist:   (scale changed while playing: writes %u during 60 s of play, %u 3 s after the stop)\n",
+               (unsigned)(as.writes - w0 - (as.writes - w0)), (unsigned)(as.writes - w0));
+        bad += check("(ms12.5) autosave: a SCALE changed while playing written only once stopped (2 s after)",
+                     ok && as.writes == w0 + 1u);
+    }
     return bad;
 }
 
