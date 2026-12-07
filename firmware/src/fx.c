@@ -785,7 +785,11 @@ static inline int32_t dx_diffuse(int32_t v, uint32_t set, uint32_t sh)   /* set 
     int16_t *a = dx_ap + (set ? DX_AP / 2u : 0u);
     uint32_t k;
     for (k = 0; k < 4u; k++) {                          /* v -> z + g u, u = v - g z: the allpass */
-        uint32_t len = DX_LEN[k] >> sh, wi = dx.api[4u * set + k], ri = wi + 1u == len ? 0u : wi + 1u;
+        uint32_t len = DX_LEN[k] >> sh, wi = dx.api[4u * set + k], ri;
+        if (wi >= len)                                  /* ((ms12.2) a MODE changed from the full lengths to STEREO's
+                                                         * halves: wrote past dx_ap, the unit crashed) */
+            wi = 0;
+        ri = wi + 1u == len ? 0u : wi + 1u;
         int32_t z = a[ri], u = clamp(v - dx_mulz(z, dx.dg), -32768, 32767);
         a[wi] = (int16_t)u;
         v = z + dx_mulz(u, dx.dg);

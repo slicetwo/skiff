@@ -486,6 +486,44 @@ static void test_ms12(void)
         check("DLY TONE BP RES 127, DIFFUSE 127, DRIFT 127 in every MODE: rings, bounded, silent at FEEDBACK 0; DRIFT moves "
               "TIME", ok);
     }
+    {   /* (ms12.2) DIFFUSE on, the MODE changed between the full-rate ones and STEREO / PING (their halves, shorter
+         * allpasses) and back, mid-echo: every allpass stays in its own line (ASan: dx_ap) */
+        static const int16_t SW[6] = {DM_MONO, DM_STEREO, DM_TAPE, DM_PING, DM_MULTI, DM_STEREO};
+        fresh(DM_MONO, RT_ROOM);
+        song.g[G_DDIFF] = 127; song.g[G_DFDBK] = 100;
+        for (k = 0; k < 6u; k++) {
+            song.g[G_DMODE] = SW[k];
+            run(0, burst, 0, BURST, FS / 3u);
+        }
+        check("DIFFUSE on through MONO > STEREO > TAPE > PING > MULTI > STEREO mid-echo: its allpasses in their lines",
+              peak(L, 0, FS / 3u) < 400000);
+    }
+    {   /* (ms12.2) a knob-twiddling walk: every delay and reverb setting turned at random, mid-sound, 600 times (ASan,
+         * UBSan watching): nothing out of its buffers, nothing out of bounds */
+        static const uint8_t G[] = {G_DMODE, G_RTYPE, G_DFILT, G_DRES, G_DDIFF, G_DDRIFT, G_DDUCK, G_DSYNC, G_DMS, G_DTIME,
+                                    G_DFDBK, G_DCOLOR, G_DMIX, G_DA, G_DB, G_DC, G_DD, G_RLOW, G_RHIGH, G_RDUCK, G_RSIZE,
+                                    G_RDAMP, G_RPRE, G_RDIFF, G_RMOD, G_DREV, G_DCHO};
+        uint32_t rs = 12345u, it;
+        int32_t pk = 0;
+        fresh(DM_MONO, RT_ROOM);
+        for (it = 0; it < 600u; it++) {
+            uint32_t j, g;
+            for (j = 0; j < 3u; j++) {
+                const param_desc_t *d;
+                rs = rs * 1103515245u + 12345u;
+                g = G[(rs >> 16) % sizeof G];
+                d = &GP[g];
+                rs = rs * 1103515245u + 12345u;
+                song.g[g] = (int16_t)(d->min + (int32_t)((rs >> 16) % (uint32_t)(d->max - d->min + 1)));
+            }
+            if (song.g[G_DMODE] >= DM_N) song.g[G_DMODE] = DM_MONO;
+            run(0, it % 3u ? burst : 0, burst, BURST, 1024u);
+            pk = peak(L, 0, 1024u) > pk ? peak(L, 0, 1024u) : pk;
+        }
+        snprintf(what, sizeof what, "every delay and reverb setting turned at random, 600 times, mid-sound: in bounds, "
+                 "bounded (%d)", pk);
+        check(what, pk < 2000000);
+    }
     {   /* HP at COLOR 90: a 100 Hz echo's repeats gone; LP keeps them. DIFFUSE: the repeats smeared (their peak down) */
         int32_t lp2, hp2, d0, d1;
         double el, eh;

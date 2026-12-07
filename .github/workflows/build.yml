@@ -64,3 +64,9 @@ jobs:
           name: skiff-${{ steps.ver.outputs.v }}
           path: build/felucca.fwsc
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4          # (ms12.2) the ELF: a SKIFF CRASH screen's PC to a function
+        with:
+          name: skiff-${{ steps.ver.outputs.v }}-elf
+          path: build/felucca.elf
+          if-no-files-found: warn
