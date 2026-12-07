@@ -8222,6 +8222,36 @@ static int test_keep_sends(void)
             turn(EN_K2, 1);
             ok &= song.g[G_DMS] == GP[G_DMS].def - 2;
             bad += check("(ms12.1) TIME: SYNC its note value, FREE its ms (DLY TIME's SYNC), on FX > DELAY and DLY TIME", ok);
+            {   /* (ms12.3) FREE changes no page but the delay's TIME: a track page's RELEASE (the same number as
+                 * G_DTIME) stays RELEASE, every slot of every page as on SYNC */
+                uint32_t pi2, sl;
+                int ok3 = 1;
+                for (pi2 = 0; pi2 < NPAGES; pi2++)
+                    for (sl = 0; sl < 4u; sl++) {
+                        int16_t *v0, *v1;
+                        const param_desc_t *d0, *d1;
+                        song.g[G_DSYNC] = 0;
+                        d0 = page_desc(&PAGES[pi2], sl, &v0);
+                        song.g[G_DSYNC] = 1;
+                        d1 = page_desc(&PAGES[pi2], sl, &v1);
+                        if (PAGES[pi2].id[sl] == G_DTIME && (PAGES[pi2].scope == SC_GLOBAL || PAGES[pi2].graph == GR_FXDLY))
+                            ok3 &= v1 == &song.g[G_DMS];
+                        else if (d0 != d1 || v0 != v1) {
+                            ok3 = 0;
+                            printf("  (%s slot %u: %s on SYNC, %s on FREE)\n", PAGES[pi2].title, sl, d0 ? d0->label : "-",
+                                   d1 ? d1->label : "-");
+                        }
+                    }
+                go_title("ENV"); frame();
+                {
+                    int16_t *v2;
+                    const param_desc_t *d2 = page_desc(cur_page(), 3, &v2);
+                    ok3 &= str_eq(d2->label, "RELEASE") && v2 == &TSEL->p[P_REL];
+                }
+                song.g[G_DSYNC] = 0;
+                bad += check("(ms12.3) DLY FREE: ENV's RELEASE stays RELEASE (not GLIDE); no page but the delay's TIME "
+                             "changes", ok3);
+            }
         }
     }
     return bad;

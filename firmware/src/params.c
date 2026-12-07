@@ -834,7 +834,9 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
-    if (id == G_DTIME && song.g[G_DSYNC])               /* ((ms12.1) TIME: its note value SYNC, its MS FREE) */
+    if (id == G_DTIME && song.g[G_DSYNC] &&             /* ((ms12.1) TIME: its note value SYNC, its MS FREE; (ms12.3) */
+        (pg->scope == SC_GLOBAL || ((pg->graph == GR_FXDLY || pg->graph == GR_FXREV) && slot)))   /* a global's slot
+                                                         * only: on a track's page the same number is RELEASE */
         id = G_DMS;
     if (pg->graph == GR_FXDLY || pg->graph == GR_FXREV) {   /* (2.5) FX > DELAY, REVERB: KNOB 1 the track's send, */
         static const param_desc_t SEND = PD("SEND", F_PCT, 0, 127, 0);   /* named as such; 2..4 the bus's own */
