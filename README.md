@@ -607,12 +607,9 @@ AGE's hiss sits under the echoes only and goes with them),
 (PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode that has them. (SHIMMER and
 CLOUDS are gone: projects saved with them load as DIFFUSE.)
 
-**More delay (ms12)**, on GLO after DELAY:
-- **DLY TIME**:
-  - **SYNC** switches between SYNC and **FREE**.
-  - **TIME** (here and on DELAY) shows and sets note values (1/8, 1/4D ..) on SYNC, milliseconds (1 ms to 1.41 s) on FREE; each keeps its own setting.
-  - **DRIFT** makes the delay time wander slowly at random, so each repeat is a little sharp or flat.
-  - **DUCK** turns the echoes down while you play and lets them swell back in the gaps.
+**More delay (ms12)**, on GLO:
+- **DELAY**: **SYNC**, **TIME**, FEEDBACK, MIX. SYNC switches TIME between note values (1/8, 1/4D ..) and **FREE**, milliseconds (1 ms to 1.41 s); each keeps its own setting. (FX › DELAY's TIME follows it too.)
+- **DLY MORE** (was DLY SENDS): TO REV, TO CHO, **DRIFT** (the delay time wanders slowly at random, so each repeat is a little sharp or flat) and **DUCK** (the echoes down while you play, swelling back in the gaps).
 - **DLY TONE**: **FILTER** puts an LP, BP or HP filter in the feedback at COLOR, with **RES**. The peaks are softly limited, so the loop rings but doesn't run away. **DIFFUSE** smears each repeat a little more than the last, in every mode.
 - At their defaults (SYNC, DRIFT 0, DUCK 0, LP, RES 0, DIFFUSE 0) the delay sounds exactly as before.
 
@@ -629,7 +626,7 @@ from the note), **FDBK** (-63 .. 63: right rings at the note and its harmonics; 
 down, hollow) and **KEY** (keyboard tracking: 100 % follows the track's latest note, 0 % stays at C4 + TUNE). Notes
 below F3 ring an octave up (or two). The INSERT matrix destinations move it like any other insert.
 
-**DLY SENDS**: TO REV and TO CHO feed the delay's return into the reverb and the chorus (before its MIX, so MIX 0
+**DLY MORE** (DLY SENDS before ms12.4): TO REV and TO CHO feed the delay's return into the reverb and the chorus (before its MIX, so MIX 0
 hears the echoes only through them).
 
 REVERB TYPE **PLATE**: Dattorro's plate (as Valley's Plateau builds on it; my code from his paper), stereo, with its

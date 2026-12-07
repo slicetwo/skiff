@@ -2173,7 +2173,7 @@ static int test_presets_knob(void)
         mode_ok &= str_eq(kb, "PRESETS: MODE");
     }
     bad += check("(2.5) PRESETS on GLO > DELAY and FX > DELAY: the delay's MODE (MONO STEREO PING, to its ends); the sound "
-                 "and the steps stay ((mutable-seq) .. MULTI; DLY SENDS too)", mode_ok && n_mode == 5u);
+                 "and the steps stay ((mutable-seq) .. MULTI; DLY SENDS too)", mode_ok && n_mode == 4u);
     bad += check("(2.5) PRESETS on FX > INSERT: its MIX (INSERT 2's page gone), no sound loaded", mix_ok && n_mix == 1u);
     bad += check("#94 PRESETS on USER, PATTERNS, PROJECT, AUTOMATION, SONG: the selection (KNOB 1's); nothing loaded", sel_ok);
     bad += check("#94 PRESETS elsewhere (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, GLOBAL, ...): the next sound, the steps stay",
@@ -2228,15 +2228,14 @@ static int test_product_ux(void)
     press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "MACRO A");   /* ((mutable-seq) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "MACRO B");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DELAY");
-    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY TIME");    /* ((ms12)) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY TONE");    /* ((mutable-seq) DELAY 2: a MODE's own */
-    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY SENDS");
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY MORE");    /* ((ms12.4)) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REVERB");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REV TONE");    /* ((ms12)) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "CHORUS");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "GLOBAL");
     press(B_GLO); ok &= cur_page()->graph == GR_TRK;
-    bad += check("(U3) GLO cycles MIXER > (mutable-seq) MACRO A > MACRO B > DELAY > DLY TIME > DLY TONE > DLY SENDS > REVERB > REV TONE > CHORUS > GLOBAL > MIXER", ok);
+    bad += check("(U3) GLO cycles MIXER > (mutable-seq) MACRO A > MACRO B > DELAY > DLY TONE > DLY MORE > REVERB > REV TONE > CHORUS > GLOBAL > MIXER", ok);
     go_home(); hold(B_SEQ);
     bad += check("(U2) long SEQ anywhere: the SEQ TOOLS map (a peek), no page", ui.home && !ui.layer);
     ui_power_on(); open_family(FAM_EDIT);
@@ -6380,8 +6379,8 @@ static int test_layer_lock(void)
     press(B_GLO); frames(400);
     ok &= str_eq(cur_page()->title, "MACRO B") && !ui.lock && !ui.layer;
     press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400);
-    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400);
-    press(B_GLO);            /* (DELAY, DLY TIME, DLY TONE, DLY SENDS, REVERB, REV TONE, CHORUS, GLOBAL, MIXER) */
+    press(B_GLO); frames(400); press(B_GLO); frames(400); press(B_GLO); frames(400);
+    press(B_GLO);            /* (DELAY, DLY TONE, DLY MORE, REVERB, REV TONE, CHORUS, GLOBAL, MIXER) */
     btn_down(B_GLO); frames(500);
     ok &= ui.layer == LAYER_GLO && !ui.lock;
     btn_up(B_GLO); frame();
@@ -8203,8 +8202,12 @@ static int test_keep_sends(void)
             char v[16];
             const char *u = "";
             ui_power_on();
-            go_title("DLY TIME"); frame();
-            ok = cur_page()->id[1] == G_DTIME && song.g[G_DSYNC] == 0;
+            {                                           /* (GLO's DELAY: SYNC, TIME, FDBK, MIX) */
+                uint32_t gi;
+                for (gi = 0; gi < NPAGES && !(PAGES[gi].fam == FAM_GLO && str_eq(PAGES[gi].title, "DELAY")); gi++) {}
+                ui.home = 0; ui.page = (uint8_t)gi; page_entered(); frame();
+            }
+            ok = cur_page()->id[0] == G_DSYNC && cur_page()->id[1] == G_DTIME && song.g[G_DSYNC] == 0;
             turn(EN_K2, 1);
             ok &= song.g[G_DTIME] != GP[G_DTIME].def && song.g[G_DMS] == GP[G_DMS].def;
             turn(EN_K1, 1);
@@ -8221,7 +8224,7 @@ static int test_keep_sends(void)
             go_title("DELAY"); frame();                 /* (FX > DELAY: KNOB 2 TIME) */
             turn(EN_K2, 1);
             ok &= song.g[G_DMS] == GP[G_DMS].def - 2;
-            bad += check("(ms12.1) TIME: SYNC its note value, FREE its ms (DLY TIME's SYNC), on FX > DELAY and DLY TIME", ok);
+            bad += check("(ms12.1) TIME: SYNC its note value, FREE its ms (SYNC beside it), on GLO's and FX's DELAY", ok);
             {   /* (ms12.3) FREE changes no page but the delay's TIME: a track page's RELEASE (the same number as
                  * G_DTIME) stays RELEASE, every slot of every page as on SYNC */
                 uint32_t pi2, sl;
@@ -8720,10 +8723,10 @@ static int test_u3(void)
     ui_power_on();                                      /* N6: GLO's count */
     press(B_GLO); frame();
     page_title(ti);
-    ok = str_eq(ti, "MIXER 1/11");                     /* ((mutable-seq) DLY SENDS, MACRO A, B; DLY TIME, TONE, REV TONE) */
+    ok = str_eq(ti, "MIXER 1/10");                     /* ((mutable-seq) DLY SENDS, MACRO A, B; DLY TIME, TONE, REV TONE) */
     press(B_GLO); frame();
     page_title(ti);
-    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/11, (mutable-seq) MACRO A 2/11", ok && str_eq(ti, "MACRO A 2/11"));
+    bad += check("U3 N6: GLO's pages counted as one: MIXER 1/10, (mutable-seq) MACRO A 2/10", ok && str_eq(ti, "MACRO A 2/10"));
     ui_power_on();                                      /* R8: the unit's TUNE */
     song.g[G_TUNE] = 7;
     project_save(1);

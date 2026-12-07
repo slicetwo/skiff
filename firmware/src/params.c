@@ -762,11 +762,11 @@ static const page_t PAGES[] = {
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* GLO button; LEVEL PAN REV MUTE */
     {"MACRO A", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1, G_M1 + 1, G_M1 + 2, G_M1 + 3}},   /* ((mutable-seq) the MACROs: mod.c */
     {"MACRO B", FAM_GLO, SC_GLOBAL, GR_MACRO, {G_M1 + 4, G_M1 + 5, G_M1 + 6, G_M8}},   /* M1..M8, MACRO 1..8) */
-    {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* ((U3, N4) the buses: FX's before) */
-    {"DLY TIME", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DSYNC, G_DTIME, G_DDRIFT, G_DDUCK}},   /* ((ms12) TIME: page_desc, its note or MS */
+    {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DSYNC, G_DTIME, G_DFDBK, G_DMIX}},   /* ((U3, N4) the buses: FX's before;
+                                                    * (ms12.4) SYNC by TIME (page_desc: its note or MS), COLOR on DLY TONE */
     {"DELAY 2", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DA, G_DB, G_DC, G_DD}},   /* ((mutable-seq) the MODE's own: DLY_DESC) */
     {"DLY TONE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DFILT, G_DCOLOR, G_DRES, G_DDIFF}},   /* ((mutable-seq, ms12)) */
-    {"DLY SENDS", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, 0xFF, 0xFF}},   /* ((mutable-seq) its return onward */
+    {"DLY MORE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, G_DDRIFT, G_DDUCK}},   /* ((mutable-seq) its return onward; (ms12.4) DRIFT, DUCK) */
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* TYPE: ROOM / SPRING / HALL */
     {"REV TONE", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RLOW, G_RHIGH, G_RDUCK, 0xFF}},   /* ((mutable-seq, ms12)) */
     {"PLATE", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RPRE, G_RDIFF, G_RMOD, 0xFF}},   /* ((mutable-seq) TYPE PLATE's own */
