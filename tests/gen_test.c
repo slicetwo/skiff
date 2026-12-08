@@ -233,6 +233,43 @@ static int marbles(void)
             ok &= played[i][0] == 0u;
     }
     bad += check("gen: MARBLES T PATTERN: the pattern's NOTE steps only, re-pitched; a chord keeps its shape", ok);
+    {                                                   /* ((ms13) T MODE VARY) */
+        uint32_t same = 0, moved = 0, far = 0, up = 0;
+        int32_t dd;
+        int16_t keep[P_COUNT];
+        step_t ks[2] = {t->step[0], t->step[8]};
+        memcpy(keep, t->p, sizeof keep);
+        t->p[P_MBT] = MBT_VARY; t->p[P_MBSPRD] = 0; t->p[P_MBSTEPS] = 64; t->p[P_MBDEJA] = 0; t->p[P_MBXLOCK] = 0;
+        t->step[0] = (step_t){.note = {60, 64, 67}, .n = 3, .time = ST_NOTE};
+        t->step[8] = (step_t){.note = {62}, .n = 1, .time = ST_NOTE};
+        play_steps(t, 32);
+        for (ok = 1, i = 0; i < 32u; i++)
+            ok &= i % 8u ? played[i][0] == 0u : i % 16u ? played[i][0] == 1u && played[i][1] == 62u :
+                  played[i][0] == 3u && played[i][1] == 60u && played[i][3] == 67u;
+        bad += check("gen: (ms13) MARBLES VARY, SPREAD 0: the steps' own notes, as written, on the steps' own beats", ok);
+        t->p[P_MBSPRD] = 64; t->p[P_MBRANGE] = 1; t->p[P_MBBIAS] = 64;
+        play_steps(t, 96);
+        for (ok = 1, i = 0; i < 96u; i += 16u) {
+            dd = (int32_t)played[i][1] - 60;
+            ok &= played[i][0] == 3u && played[i][2] == played[i][1] + 4u && (!dd || in_scale(t, played[i][1]));
+            same += dd == 0; moved += dd != 0; far += dd > 3 || dd < -3; up += dd > 0;
+        }
+        for (i = 8; i < 96u; i += 16u) {
+            dd = (int32_t)played[i][1] - 62;
+            ok &= !dd || in_scale(t, played[i][1]);
+            same += dd == 0; moved += dd != 0; far += dd > 3 || dd < -3; up += dd > 0;
+        }
+        bad += check("gen: (ms13) MARBLES VARY, SPREAD half, RANGE 1: some steps as written, the others one scale "
+                     "note away, a chord's shape kept", ok && same >= 2u && moved >= 2u && !far);
+        t->p[P_MBSPRD] = 127; t->p[P_MBBIAS] = 127;
+        play_steps(t, 64);
+        for (ok = 1, i = 0; i < 64u; i += 16u)
+            ok &= played[i][1] > 60u && played[i][1] <= 63u && in_scale(t, played[i][1]);
+        bad += check("gen: (ms13) MARBLES VARY, SPREAD full, BIAS up: every step one scale note up", ok);
+        memcpy(t->p, keep, sizeof keep);
+        t->step[0] = ks[0]; t->step[8] = ks[1];
+        (void)up;
+    }
     t->p[P_MBT] = MBT_ALL; t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 1;
     memset(t->step, 0, sizeof t->step);
     t->step[0] = (step_t){.n = 0, .time = ST_REST};

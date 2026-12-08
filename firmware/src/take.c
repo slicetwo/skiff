@@ -67,7 +67,7 @@ static uint32_t take_stamp(const track_t *t, uint32_t *pass, int32_t *feel)
     uint32_t pos = t->seq_pos > TAKE_LAT ? t->seq_pos - TAKE_LAT : 0u;
     *pass = take_pass[trk_index(t)];
     if (t->seq_pos < 0x7FFFFFFFu && pos > step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u &&
-        t->p[P_DIR] != DIR_RAND) {                    /* (0x7FFFFFFF: PLAY, before the first block; RAND: no next) */
+        !DIR_RNDISH(t->p[P_DIR])) {                    /* (0x7FFFFFFF: PLAY, before the first block; RAND: no next) */
         if (seq_pass_last(t, len))
             ++*pass;                                  /* past the middle of the pass's last step: the next pass */
         idx = seq_peek(t, len);                       /* the next step in its direction (seq.c) */

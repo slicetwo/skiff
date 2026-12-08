@@ -169,7 +169,7 @@ Edge, over USB MIDI).
 | --- | --- |
 | **Tracks** | 6, each with its own engine, sound, sequence and mix; (2.5) up to 16 voices a track, 16 shared between them on two cores (MENU › CPU 2 CORES, the FM-1's default), 8 on one (T5 and T6 play every engine but PHYS and GRAIN) |
 | **Engines** | 14: ANALOG, FM6, PHASE, LOFI, SAMPLE, VOICE, TRIO, WHEEL, GRAIN, PHYS, NOISE, SLICE, DRUM, DRUM-X; 148 factory sounds, at least 8 an engine, each a BASS, LEAD, PAD, KEYS, PLUCK, DRUM or FX sound that SAVE › PRESETS lists by type; presets for all nine of DRUM's kits and eight DRUM-X kits among them; every value of an FM6 patch (6 operators, 32 algorithms) editable on the unit |
-| **Sequencer** | 64 steps a track; LENGTH 1–64; 1/1 to 1/32, triplets, 2 and 4 bars a step; chords of up to 4 notes, each note its own length (1–99 % of a step, or 1 to 128 steps, past its pattern's end on into a chain's next part) and free to overlap the next; velocity, accent, slide; per-step chance, ratchet ×1–4 or FLAM, 12 trig conditions (FILL, !FILL, 1:2 … 4:4), NUDGE (−32 to +31 64ths of a step); swing, gate; FWD, RVRS, PING or RAND; ranges of steps edited as one, copy, paste and delete |
+| **Sequencer** | 64 steps a track; LENGTH 1–64; 1/1 to 1/32, triplets, 2 and 4 bars a step; chords of up to 4 notes, each note its own length (1–99 % of a step, or 1 to 128 steps, past its pattern's end on into a chain's next part) and free to overlap the next; velocity, accent, slide; per-step chance, ratchet ×1–4 or FLAM, 12 trig conditions (FILL, !FILL, 1:2 … 4:4), NUDGE (−32 to +31 64ths of a step); swing, gate; FWD, RVRS, PING, RAND, (ms13) CONV, DIVG, PEND, ODEV, WALK or SHUF; ranges of steps edited as one, copy, paste and delete |
 | **Recording** | live with overdub, FEEL (keeps where you played), count-in and click; step recording; TAKE keeps the last loop you played, after the fact; (2.5) FREE TAKE: play with the transport stopped, and Skiff finds the tempo, the bars and the first beat |
 | **Automation** | knob moves and parameter locks (hold a step, turn a knob), 64 records, listed and edited on SEQ › AUTOMATION |
 | **Patterns and songs** | a pool of 64 patterns shared by every project; each track a list of 16 entries (A–P), each a pattern played 1–16 times, or chained into the next as one long pattern; SONG walks each track down its list, round and round or once |
@@ -384,7 +384,9 @@ the page: click or tap the buttons and keys, drag or scroll a knob, Shift-click 
   and key does on that page
 - **Sequencer:** 64 steps a track with chords, accent, slide, velocity, per-step chance and trig
   conditions (1:2, 3:4 ..), ratchets and **FLAM**, **NUDGE** (a step early or late, in 64ths), a step's own
-  GATE, play direction (FWD, RVRS, PING, RAND); a drum grid (white keys steps, black keys lanes; a step's chance,
+  GATE, play direction (FWD, RVRS, PING, RAND; (ms13) CONV the ends inward 1 8 2 7 .., DIVG the middle outward
+  4 5 3 6 .., PEND forward then back with the ends twice, ODEV the odd steps then the even, WALK a random step either
+  way, SHUF every step once a pass in an order new each pass); a drum grid (white keys steps, black keys lanes; a step's chance,
   ratchet and condition cover every hit on it); live loop recording with overdub, **FEEL** (recording keeps where
   you played), step recording, count-in and click. While playing, the step pages follow the playhead past step 16
   (1.3); MENU › STEP PREVIEW sounds the step the cursor lands on (1.3); QUANTIZE SEQ+T transposes the
@@ -563,7 +565,10 @@ Turn GENERATE to OFF and the pattern plays as it was.
 - **MARBLES** (the other engines): a note each time T fires, drawn by X. SEQ › MARBLES: SPREAD, BIAS, STEPS
   (chromatic → the track's SCALE → its strongest notes), DEJA VU (new each time → a loop at the middle → the loop
   shuffled). SEQ › MARBLES 2: LENGTH (the loop, 1–16), RANGE (octaves above the root), T MODE (PATTERN: re-pitch the
-  pattern's notes; COIN: each step by T BIAS's chance; ALL: every step), T BIAS.
+  pattern's notes; COIN: each step by T BIAS's chance; ALL: every step; (ms13) VARY: the pattern's own notes on its
+  own steps, some moved along the scale: SPREAD how often (0 never, full every step), RANGE how far (1–4 notes of
+  the set STEPS gives), BIAS which way (middle either, full up); a chord keeps its shape, DEJA VU loops the
+  variations), T BIAS.
 - **RESET**: FREE counts from PLAY; LOOP starts the rings and Grids' bar again with each pass of the pattern.
 - **PRINT** (GENERATE, KNOB 4, then OCT+): writes what the generator plays into steps 1..LENGTH, turns GENERATE OFF,
   and is one undo (SAVE held).
@@ -666,6 +671,12 @@ records of before load with every CURVE at 0 and ENV 3 at its defaults), user so
 No browser editor (Skiff Studio, USB SysEx editing, user sample upload, backups) and no cast; no song (SONG ON / ONCE,
 an entry's own sound): the pattern lists A..P stay, with REPS and CHAIN. The firmware updater over USB stays. No user
 sample slots either (only the editor fills USR1..3: they show, empty). Main RAM freed by both: about 7.5 KB.
+
+(ms13) No DRUM (the General MIDI kit engine) and no SLICE (its BREAK and FUNK loops gone from flash, and its presets
+with them): DRUM-X is the drum engine, T4 and T6 start on it, and a DRUM sound or track of before loads as DRUM-X's
+first kit (the same key map: its steps play the same drums). The lane grid, LANES' level and LANE MIX stay (DRUM-X's);
+the per-lane TUNE and DECAY were DRUM's. A local build drops SLICE with `FELUCCA_SLICE=0 ./build.sh`
+(the cloud build sets it; DRUM goes in every unit build).
 
 ### USB HOST (mutable-seq)
 

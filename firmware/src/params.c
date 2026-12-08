@@ -26,7 +26,7 @@ static const char *const N_VOICE[] = {"POLY", "MONO", "LEG", "UNI"};   /* V_POLY
 static const char *const N_GLMODE[] = {"RATE", "TIME"};
 static const char *const N_PRIO[] = {"LAST", "LOW", "HIGH"};
 static const char *const N_ALLOC[] = {"ROT", "REUSE"};
-static const char *const N_DIR[] = {"FWD", "RVRS", "PING", "RAND"};   /* ((Skiff U4, L2) RVRS: REV is reverb) */   /* (Skiff) DIR_* (seq.c seq_next) */
+static const char *const N_DIR[] = {"FWD", "RVRS", "PING", "RAND", "CONV", "DIVG", "PEND", "ODEV", "WALK", "SHUF"};   /* ((Skiff U4, L2) RVRS: REV is reverb) */   /* (Skiff) DIR_* (seq.c seq_next) */
 static const char *const N_DKSRC[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "T6"};   /* (Skiff) P_DKSRC: the track ducked under */
 _Static_assert(sizeof N_DKSRC / sizeof N_DKSRC[0] == NTRK + 1u, "DUCK's BY: OFF and every track");
 /* (2.1) chord follow (follow.c): P_FOLLOW names the track as DUCK's BY does; P_FMODE FM_*, P_FNOTE FN_* (append-only) */
@@ -37,7 +37,7 @@ static const char *const N_SDIR[] = {"DOWN", "UP", "ALT"};   /* (2.5) STRUM's DI
  * (append-only, as every list a project stores) */
 static const char *const N_GEN[] = {"OFF", "EUCLID", "GRIDS", "MARBLES"};
 static const char *const N_GRST[] = {"FREE", "LOOP"};
-static const char *const N_MBT[] = {"PATTERN", "COIN", "ALL"};   /* (MBT_*) */
+static const char *const N_MBT[] = {"PATTERN", "COIN", "ALL", "VARY"};   /* (MBT_*) */
 static const char *const N_EUHIT[] = {"GRID", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                       "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28",
                                       "29", "30", "31", "32"};

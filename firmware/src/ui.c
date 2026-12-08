@@ -658,7 +658,7 @@ static int page_visible(uint32_t i)
     if (sh)
         return TSEL->eng_req % NENGINES == sh->eng;
     if (PAGES[i].graph == GR_LANES)
-        return TSEL->eng_req % NENGINES == ENGI_DRUM;
+        return IS_DRUM(TSEL->eng_req % NENGINES);
     if (PAGES[i].graph == GR_EUCLID || PAGES[i].graph == GR_GRIDS || PAGES[i].graph == GR_MARBLES)   /* ((mutable-seq)
                                                          * the generator GENERATE picked, if the track can play it) */
         return gen_mode(TSEL) == (PAGES[i].graph == GR_EUCLID ? GEN_EUCLID : PAGES[i].graph == GR_GRIDS ? GEN_GRIDS :

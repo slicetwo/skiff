@@ -133,16 +133,46 @@ static uint32_t mb_t(gen_rt_t *r, uint32_t len, uint32_t d)
 /* the strongest notes of a scale first: the root, the fifth, the thirds, the sevenths, .. (STEPS' top third) */
 static const uint8_t MB_RANK[12] = {0, 7, 4, 3, 10, 11, 5, 2, 9, 8, 6, 1};
 /* X's value u as a note of t's range, STEPS applied */
+static uint32_t mb_set(const track_t *t, uint32_t st);
 static uint32_t mb_note(const track_t *t, uint32_t u)
 {
     int32_t sp = mod_gen(t, P_MBSPRD, 0, 127), c = mod_gen(t, P_MBBIAS, 0, 127) * 65535 / 127;
     int32_t tri = (int32_t)(((u & 0xFFFFu) + (u >> 16)) >> 1) - 32768, x, n, d, root = mod_gen(t, P_ROOT, 0, 11);
-    uint32_t r = (uint32_t)mod_gen(t, P_MBRANGE, 1, 4), st = (uint32_t)mod_gen(t, P_MBSTEPS, 0, 127), set, k, i;
+    uint32_t r = (uint32_t)mod_gen(t, P_MBRANGE, 1, 4), st = (uint32_t)mod_gen(t, P_MBSTEPS, 0, 127), set, k;
     x = clamp(c + tri * sp / 48, 0, 65535);     /* SPREAD 48: the whole range; past it the ends catch what overflows */
     n = 60 + root - 12 * (int32_t)(r / 2u) + (int32_t)(((uint32_t)x * (r * 12u + 1u)) >> 16);
     if (st < 43u)
         return (uint32_t)clamp(n, 0, 127);
-    set = (uint32_t)scale_mask(t) & 0xFFFu;      /* (pitch classes above the root) */
+    set = mb_set(t, st);
+    for (d = 0; d < 12; d++)                    /* the nearest of them (down first) */
+        for (k = 0; k < 2u; k++) {
+            int32_t m = k ? n + d : n - d;
+            if ((set >> (uint32_t)((m - root + 120) % 12)) & 1u)
+                return (uint32_t)clamp(m, 0, 127);
+        }
+    return (uint32_t)clamp(n, 0, 127);
+}
+/* ((ms13) T MODE VARY) a step's own note n, moved or not by X's value u: SPREAD how often (0: never, 127: always),
+ * RANGE how far (1..4 of the set's notes), BIAS which way (64 either, 127 up); the set STEPS gives (chromatic below
+ * 43, the SCALE, its strongest notes). DEJA VU loops the variations as it loops X */
+static uint32_t mb_vary(const track_t *t, uint32_t n, uint32_t u)
+{
+    int32_t root = mod_gen(t, P_ROOT, 0, 11), m = (int32_t)n, dir;
+    uint32_t st = (uint32_t)mod_gen(t, P_MBSTEPS, 0, 127), set = st < 43u ? 0xFFFu : mb_set(t, st), k, go;
+    if ((u & 0xFFFFu) >= (uint32_t)mod_gen(t, P_MBSPRD, 0, 127) * 516u)
+        return n;                               /* (SPREAD 127: 65532, every step) */
+    dir = ((u >> 16) & 0x7Fu) < (uint32_t)mod_gen(t, P_MBBIAS, 0, 127) ? 1 : -1;
+    go = 1u + (((u >> 23) * (uint32_t)mod_gen(t, P_MBRANGE, 1, 4)) >> 9);
+    for (k = 0; go && k < 48u; k++) {           /* the next of the set that way, go times */
+        m += dir;
+        if ((set >> (uint32_t)((m - root + 120) % 12)) & 1u)
+            go--;
+    }
+    return (uint32_t)clamp(m, 0, 127);
+}
+static uint32_t mb_set(const track_t *t, uint32_t st)
+{
+    uint32_t set = (uint32_t)scale_mask(t) & 0xFFFu, i;   /* (pitch classes above the root) */
     if (!set)
         set = 1u;
     if (st >= 85u) {                            /* fewer: K of the scale's notes, the strongest */
@@ -156,13 +186,7 @@ static uint32_t mb_note(const track_t *t, uint32_t u)
             }
         set = out;
     }
-    for (d = 0; d < 12; d++)                    /* the nearest of them (down first) */
-        for (k = 0; k < 2u; k++) {
-            int32_t m = k ? n + d : n - d;
-            if ((set >> (uint32_t)((m - root + 120) % 12)) & 1u)
-                return (uint32_t)clamp(m, 0, 127);
-        }
-    return (uint32_t)clamp(n, 0, 127);
+    return set;
 }
 static void mb_seed(gen_rt_t *r)
 {
@@ -184,12 +208,12 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
         return s;
     gen_adopt((track_t *)t);                    /* (GENERATE set from the editor or MIDI: its values) */
     if (m == GEN_MARBLES) {
-        uint32_t mode = (uint32_t)mod_gen(t, P_MBT, 0, 2), fire, note, k;
+        uint32_t mode = (uint32_t)mod_gen(t, P_MBT, 0, MBT_VARY), fire, note, k;
         if (!r->seeded)
             mb_seed(r);
         len = (uint32_t)mod_gen(t, P_MBLEN, 1, 16);
         d = (uint32_t)mod_gen(t, P_MBDEJA, 0, 127);
-        if (mode == MBT_PATTERN)
+        if (mode == MBT_PATTERN || mode == MBT_VARY)
             fire = s->time == ST_NOTE && s->n && !step_ties(s);
         else if (mode == MBT_COIN)
             fire = mb_t(r, len, t->p[P_MBTLOCK] ? 64u : d) * 127u <
@@ -198,10 +222,11 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
             fire = 1;
         r->fired = (uint8_t)fire;
         if (!fire)
-            return mode == MBT_PATTERN ? s : (*g = GEN_STEP0, g->time = ST_REST, g);
-        note = mb_note(t, mb_x(r, len, t->p[P_MBXLOCK] ? 64u : d));
+            return mode == MBT_PATTERN || mode == MBT_VARY ? s : (*g = GEN_STEP0, g->time = ST_REST, g);
+        k = mb_x(r, len, t->p[P_MBXLOCK] ? 64u : d);
+        note = mode == MBT_VARY ? mb_vary(t, s->note[0], k) : mb_note(t, k);
         r->note = (uint8_t)note;
-        if (mode == MBT_PATTERN) {              /* the step re-pitched: its chord's shape kept */
+        if (mode == MBT_PATTERN || mode == MBT_VARY) {              /* the step re-pitched: its chord's shape kept */
             int32_t sh = (int32_t)note - s->note[0];
             *g = *s;
             for (k = 0; k < g->n && k < 4u; k++)

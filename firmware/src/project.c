@@ -444,6 +444,46 @@ static void proj_power_on(project_t *q, uint32_t from)
     for (i = from; i < NTRK; i++)
         proj_power_on_trk(q, i);
 }
+/* ((mutable-seq, ms13) without the DRUM engine (SKIFF_DRUM 0, the unit): a DRUM track -> DRUM-X, its first kit's
+ * own values (the GM key map the same: its steps play the same drums), its mix, sends, MOD slots kept; its motion on
+ * the engine's values gone. Idempotent */
+static void proj_nodrum(project_t *q)
+{
+#if !SKIFF_DRUM
+    uint32_t k, i, n, hit = 0;
+    for (k = 0; k < NTRK; k++) {
+        proj_trk_t *d = &q->t[k];
+        if (d->engine != ENGI_DRUM)
+            continue;
+        d->engine = ENGI_DRUMX;
+        for (i = 0; i < 8u; i++)
+            d->p[P_E0 + i] = ENGINES[ENGI_DRUMX]->presets[0].e[i];
+        if (d->preset < PROJ_DEF_KEEP)
+            d->preset = 0;
+        d->user = 0;
+        hit |= 1u << k;
+    }
+    if (!hit)
+        return;
+#if FELUCCA_LEGACY
+    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
+        const motion_event_t *e = &q->motion.event[i];
+        if (((hit >> (e->place >> 6)) & 1u) && MOTION_ID(e) >= P_E0)
+            continue;
+        q->motion.event[n++] = *e;
+    }
+    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
+        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
+    q->motion.count = (uint8_t)n;
+#else
+    (void)n;                                    /* (motion is in the pattern bank: on DRUM-X's values, harmless) */
+#endif
+    q->sum = proj_sum(q);
+#else
+    (void)q;
+#endif
+}
+
 #if FELUCCA_LEGACY
 
 /* PHYS tracks of a project written before PROJ_PHYS (see the top) -> today's: DUST as MODAL bowed, MODEL
@@ -658,6 +698,7 @@ static int proj_import(project_t *q, const void *b, int n)
     proj_fm4(q);
     proj_perc(q);
 #endif
+    proj_nodrum(q);                                     /* ((ms13) after proj_perc: a PERC track's DRUM too) */
     for (k = NHEAVY; k < NTRK; k++)                /* (Skiff phase 6) a light track holding PHYS or GRAIN (no firmware */
         if (!eng_allowed(k, q->t[k].engine)) {     /* writes one): as at power-on, its list kept */
             proj_power_on_trk(q, k);
@@ -1544,6 +1585,7 @@ static int project_restore_runtime(const project_t *input)
     proj_phys(p);                                       /* .. before PHYS lost DUST and DRUM */
     proj_fm4(p);                                        /* .. that had DIGITAL tracks */
     proj_perc(p);                                       /* .. or SAMPLE PERC tracks */
+    proj_nodrum(p);                                     /* ((ms13) .. DRUM ones) */
 #endif
     transport_req = 2;
     panic_req = (1u << NTRK) - 1u;

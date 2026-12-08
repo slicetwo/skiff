@@ -566,7 +566,7 @@ static int card_dead(const page_t *pg, uint32_t c)
         return 1;
     if (id == P_SDIR && !t->p[P_STRUM])                 /* ((2.5) STRUM OFF: its DIR does nothing) */
         return 1;
-    return pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_DRUM && id == P_E6 &&
+    return pg->scope == SC_ENGINE && IS_DRUM(t->eng_req % NENGINES) && id == P_E6 &&
            drum_kit_plays(t->p[P_E0]) != DK_STD;
 }
 
@@ -584,7 +584,7 @@ static void foot_hint(char *a, char *b)
 static void sound_name(const track_t *t, char *b)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    uint32_t u = t->eng_req % NENGINES == ENGI_DRUM ? drum_user(t->p) : 0u;
+    uint32_t u = IS_DRUM(t->eng_req % NENGINES) ? drum_user(t->p) : 0u;
     b[0] = 0;
     if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), b);

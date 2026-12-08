@@ -28,7 +28,7 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     if (id >= P_LN0 && id <= P_LN7)
         return drum_track(t);
     if (id >= P_LTUNE0 && id <= P_LDECAY7)            /* ((Skiff phase 9) the lanes' TUNE and DECAY: DRUM's own) */
-        return t->eng_req % NENGINES == ENGI_DRUM;
+        return IS_DRUM(t->eng_req % NENGINES);
     d = track_desc(t, id);
     return d && d->label && d->label[0] && d->label[0] != '-' && d->max > d->min;
 }
@@ -48,7 +48,7 @@ static void ev_name(const track_t *t, uint32_t id, char *b)
     }
     str_cpy(b, pre, 12);
     str_cpy(b + str_len(b), id == P_LEVEL ? "LEVEL" : id == P_GLIDE ? "GLIDE" :
-                            id >= P_LN0 && id <= P_LN7 && t->eng_req % NENGINES == ENGI_DRUM ? drum_lane_name(t, id - P_LN0) :
+                            id >= P_LN0 && id <= P_LN7 && IS_DRUM(t->eng_req % NENGINES) ? drum_lane_name(t, id - P_LN0) :
                             track_desc(t, id)->label, 12 - str_len(b));   /* ((Skiff U4, L9) a lane: the kit's name, CONGA) */
 }
 /* the next parameter after id in direction dir (+1 / -1) that is free on track t's step (a record there: skipped);

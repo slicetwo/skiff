@@ -240,8 +240,8 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
     uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
-    if (t->engine == ENGI_DRUM || t->engine == ENGI_DRUMX) {
-        voice_t *v = t->engine == ENGI_DRUM ? drum_reuse(t, note) : drumx_reuse(t, note);
+    if (IS_DRUM(t->engine) || t->engine == ENGI_DRUMX) {
+        voice_t *v = IS_DRUM(t->engine) ? drum_reuse(t, note) : drumx_reuse(t, note);
         if (v)
             return voice_reuse(t, v);
     }
@@ -343,7 +343,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         t->sp_alt ^= 1u;                                /* sounding voice keeps its side: no jump) */
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
-    if (sounding && !e->sampled && !(t->engine == ENGI_DRUM && drum_user(t->p))) {   /* retrigger / steal: keep */
+    if (sounding && !e->sampled && !(IS_DRUM(t->engine) && drum_user(t->p))) {   /* retrigger / steal: keep */
         v->ph[0] = ph0;                                 /* phases and filter states (resetting them clicks); ((#35) a
                                                          * DRUM user kit's sample starts again: its declick, drum_note_on) */
         v->ph[1] = ph1;

@@ -1157,6 +1157,58 @@ static int direction(void)
     }
     bad += check("direction: FWD 1234, REV 4321, PING 1234321.., RAND any; a pass every 4 steps in each",
                  ok && seen == 0xFu);
+    {                                                 /* ((ms13) the orders, LEN 8: two passes each */
+        static const char *const W8[] = {"1827364518273645", "4536271845362718", "1234567887654321", "1357246813572468"};
+        static const uint32_t D8[] = {DIR_CONV, DIR_DIVG, DIR_PEND, DIR_ODEV};
+        char g8[17];
+        uint32_t j, m, walk_ok = 1, shuf_ok = 1, other = 0;
+        for (ok = 1, j = 0; j < 4u; j++) {
+            t = dir_track(D8[j]);
+            t->p[P_SLEN] = 8;
+            seq_stop(); seq_start(); seq_tick(t, CTL);
+            for (i = 0; i < 16u; i++) {
+                if (i) dir_next(t);
+                g8[i] = (char)('1' + t->seq_idx);
+            }
+            g8[16] = 0;
+            for (i = 0; i < 8u; i++) dir_next(t);
+            if (!str_eq(g8, W8[j]) || take_pass[0] != 3u) {
+                printf("dir:   %s played %s, %u passes\n", N_DIR[D8[j]], g8, take_pass[0]);
+                ok = 0;
+            }
+            seq_stop();
+        }
+        t = dir_track(DIR_SHUF);
+        t->p[P_SLEN] = 8;
+        seq_stop(); seq_start(); seq_tick(t, CTL);
+        {
+            uint8_t first[8];
+            for (j = 0; j < 6u; j++) {                /* six passes: each step once in each, not all alike */
+                for (m = 0, i = 0; i < 8u; i++) {
+                    if (i || j) dir_next(t);
+                    m |= 1u << t->seq_idx;
+                    if (!j) first[i] = (uint8_t)t->seq_idx;
+                    else other |= first[i] != t->seq_idx;
+                }
+                shuf_ok &= m == 0xFFu;
+            }
+        }
+        seq_stop();
+        t = dir_track(DIR_WALK);
+        t->p[P_SLEN] = 8;
+        seq_stop(); seq_start(); seq_tick(t, CTL);
+        for (m = t->seq_idx, i = 0; i < 200u; i++) {  /* a step at a time, either way (around the ends) */
+            dir_next(t);
+            j = (t->seq_idx + 8u - m) % 8u;
+            walk_ok &= j == 0u || j == 1u || j == 7u;
+            m = t->seq_idx;
+        }
+        walk_ok &= take_pass[0] == 26u;               /* (201 steps) */
+        seq_stop();
+        bad += check("direction: (ms13) CONV 18273645, DIVG 45362718, PEND 12345678 87654321, ODEV 13572468; SHUF each "
+                     "step once a pass, the order new; WALK a step at a time; a pass every LEN steps", ok && shuf_ok &&
+                     other && walk_ok);
+    }
     t = dir_track(DIR_REV);                           /* REV: step 4 opens each pass, 1:2 plays it on passes 1, 3 */
     t->step[3] = (step_t){{60}, 1, ST_NOTE, 0, 100};
     t->step[3].cond = TC_1_2;

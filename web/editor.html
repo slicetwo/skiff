@@ -2623,7 +2623,7 @@ function makeMockDevice(opt = {}) {
   TP.push(E("CHORD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW"], 0),   /* the chord keys 81, 82 */
     E("VOICING", ["CLOSE", "OPEN", "INV1", "INV2", "+OCT"], 0));
   for (const l of ["KICK", "SNARE", "CLAP", "CL HAT", "OP HAT", "TOM", "RIM", "BELL"]) TP.push(D(l, F.PCT, 0, 127, 127));   /* 83..90: DRUM lane levels */
-  TP.push(E("DIR", ["FWD", "RVRS", "PING", "RAND"], 0));   /* 91: (Skiff) the play direction */
+  TP.push(E("DIR", ["FWD", "RVRS", "PING", "RAND", "CONV", "DIVG", "PEND", "ODEV", "WALK", "SHUF"], 0));   /* 91: (Skiff) the play direction */
   TP.push(E("BY", ["OFF", "T1", "T2", "T3", "T4", "T5", "T6"], 0), D("DEPTH", F.PCT, 0, 127, 96), D("RELEASE", F.TIME, 0, 127, 73));   /* 92..94:
                                                      (Skiff) the ducking */
   TP.push(E("TYPE", ["SOFT", "HARD", "FOLD", "CRUSH", "FUZZ"], 0), D("TONE", F.BIPCT, -64, 63, 0));   /* 95, 96: (Skiff phase 9) DRIVE */

@@ -2137,6 +2137,7 @@ static int proj_migrate(int allowed)
         proj_phys(p);                              /* comes as it is stored) */
         proj_fm4(p);
         proj_perc(p);
+        proj_nodrum(p);
         for (k = 0; k < NTRK; k++) {
             for (i = used = 0; i < NSTEP; i++)
                 used |= p->t[k].step[i].n | p->t[k].step[i].hit;

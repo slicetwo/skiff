@@ -389,7 +389,10 @@ static void test_matrix(void)
                 smp_user_scan(k2);
             check("(mutable-seq) the unit: USR1..3 never filled (one RAM copy), no song sounds (one)",
                   !usr_nz[0] && !usr_nz[1] && !usr_nz[2] && sizeof usr_zone == sizeof usr_zone[0] &&
-                  sizeof slc_usr == sizeof slc_usr[0] && sizeof esnd == sizeof esnd[0] && !slc_get(1) && !slc_get(3));
+#if FELUCCA_SLICE
+                  sizeof slc_usr == sizeof slc_usr[0] && !slc_get(1) && !slc_get(3) &&
+#endif
+                  sizeof esnd == sizeof esnd[0]);
         }
 #endif
     }

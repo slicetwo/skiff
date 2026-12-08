@@ -66,7 +66,11 @@ _Static_assert(NTRK <= 8 && NPART < VOICES_1CORE && VOICES_2CORE <= NVOICE * NPA
 #define NENGINES 15u             /* (Skiff) DRUM-X (14) after SLICE (13): the other engines keep their numbers */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_SLICE 13u           /* reserved without FELUCCA_SLICE, as DIGITAL is without FELUCCA_FM4 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE)   /* the engines one can pick: PRESETS, the EDIT layer,
+#ifndef SKIFF_DRUM
+#define SKIFF_DRUM 1                            /* ((mutable-seq, ms13) felucca.c: the DRUM engine */
+#endif
+#define IS_DRUM(e) (SKIFF_DRUM && (e) == ENGI_DRUM)   /* (none without it: the compiler drops what only DRUM runs) */
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - !SKIFF_DRUM)   /* the engines one can pick: PRESETS, the EDIT layer,
                                                 * the editor, in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
@@ -256,7 +260,7 @@ static int sound_kept(uint32_t i)
 /* (mutable-seq) the block's values as each generator reads them (gen.c) */
 enum { GEN_OFF, GEN_EUCLID, GEN_GRIDS, GEN_MARBLES, GEN_N };   /* P_GEN (params.c N_GEN; append-only) */
 enum { GRST_FREE, GRST_LOOP };                                 /* P_GRST */
-enum { MBT_PATTERN, MBT_COIN, MBT_ALL };                       /* MARBLES' T MODE */
+enum { MBT_PATTERN, MBT_COIN, MBT_ALL, MBT_VARY };             /* MARBLES' T MODE ((ms13) VARY: the steps' own notes, varied in the scale) */
 #define P_EUHIT0 P_G0                          /* EUCLID: each lane's HITS, STEPS, ROTATE */
 #define P_EUSTP0 (P_G0 + 8)
 #define P_EUROT0 (P_G0 + 16)

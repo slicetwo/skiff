@@ -21,7 +21,7 @@
 #include "drumx_voice.c"
 
 /* engine e plays a kit (DRUM, DRUM-X): a drum track (seq.c drum_track), its kick the duck's source (duck.c) */
-static inline int drum_engine(uint32_t e) { return e == ENGI_DRUM || e == ENGI_DRUMX; }
+static inline int drum_engine(uint32_t e) { return IS_DRUM(e) || e == ENGI_DRUMX; }
 
 /* General MIDI notes 35..81 -> the lane (DV_*, as drum_lane gives it) and semitones from the lane's pitch: congas on
  * TOM, claves on RIM, cymbals on BELL, each at its pitch from the lane's (JIANT's map) */

@@ -53,6 +53,8 @@ jobs:
           test -f ~/fw-AC79_AIoT_SDK/cpu/wl82/tools/uboot.boot
 
       - name: Build
+        env:
+          FELUCCA_SLICE: "0"   # (mutable-seq ms13) no SLICE engine, no BREAK / FUNK loops in flash
         run: ./build.sh
 
       - name: Version

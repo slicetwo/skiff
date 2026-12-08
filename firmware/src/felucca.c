@@ -46,7 +46,7 @@
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v2.7.2-ms12.4"   /* Skiff's ((mutable-seq) -msN: this fork's build); shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "v2.7.2-ms13"   /* Skiff's ((mutable-seq) -msN: this fork's build); shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
@@ -56,6 +56,11 @@
  * build them all as before */
 #ifndef SKIFF_EDITOR
 #define SKIFF_EDITOR (FELUCCA_OTA && !FELUCCA_FLASH)
+#endif
+#ifndef SKIFF_DRUM
+#define SKIFF_DRUM (!FELUCCA_FLASH)                /* ((mutable-seq, ms13) the DRUM engine (the GM kits): 0 on the unit,
+                                                    * retired as DIGITAL is: its sounds load as DRUM-X's (project.c
+                                                    * proj_nodrum), T4 T6 DRUM-X. DRUM-X stays */
 #endif
 #ifndef SKIFF_USMP
 #define SKIFF_USMP SKIFF_EDITOR                 /* ((mutable-seq) the user sample slots USR1..3: only the editor fills them */
