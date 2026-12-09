@@ -8309,6 +8309,22 @@ static int test_mod_routes(void)
     bad += check("  MOD: routes 8 .. 15 the slots (SOURCE as before; their AMOUNT no lock, as before), 15 the last", ok);
     for (i = 0; i < 16u; i++)
         turn(EN_K1, -1);
+    for (i = 0; i < 7u; i++)
+        turn(EN_K1, 1);                                 /* ((ms15) route 8: SOURCE and DEST in their order */
+    t->p[P_M1SRC] = MS_LFO;
+    t->p[P_M1DST] = MD_PITCH;
+    turn(EN_K2, 1);
+    turn(EN_K3, 1);
+    ok = mod_ui_route == MOD_SLOT0 && t->p[P_M1SRC] == MS_LFOB && t->p[P_M1DST] == MD_E1;
+    t->p[P_M1SRC] = MS_LFOD;
+    t->p[P_M1DST] = MD_LX + 8;
+    turn(EN_K2, 1);
+    turn(EN_K3, 1);
+    ok &= t->p[P_M1SRC] == MS_ENV && t->p[P_M1DST] == MD_ENVP;
+    t->p[P_M1SRC] = t->p[P_M1DST] = 0;
+    bad += check("  (ms15) MOD: SOURCE LFO 1 > LFO 2, LFO 4 > ENV 1; DEST PITCH > the engine's first, 4 SLOPE > ENV1 ATK", ok);
+    for (i = 0; i < 16u; i++)
+        turn(EN_K1, -1);
     for (i = 0; i < 3u; i++)
         turn(EN_K1, 1);                                 /* route 4: the LFO to AMP, its cell lit */
     frame();

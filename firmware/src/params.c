@@ -92,13 +92,13 @@ static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
-static const char *const N_MSRC[] = {"OFF", "LFO 1", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2",
+static const char *const N_MSRC[] = {"OFF", "LFO 1", "ENV 1", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV 2",
                                     "S&H", "SLEW", "LFO 2", "LFO 3", "LFO 4",
-                                    "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV3"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
+                                    "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV 3"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
                                                          * (mutable-seq) LFO B..D) */
-static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
+static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "1 RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
-                                     "DEPTH", "VEL", "TIME",   /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
+                                     "1 DEPTH", "VEL", "TIME",   /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
                                      "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
                                      "2 RATE", "2 SHAPE", "2 SLOPE", "3 RATE", "3 SHAPE", "3 SLOPE",
                                      "4 RATE", "4 SHAPE", "4 SLOPE",
@@ -107,7 +107,9 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "DLY>REV", "DLY>CHO", "REV SIZE", "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE",
                                      "CHO DPTH", "CHO FDBK",   /* ((mutable-seq) the FX: mod.c MD_FX) */
                                      "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7",
-                                     "MACRO 8", "GATE"};   /* ((mutable-seq) mod.c MD_MAC; MD_GATE) */   /* ((mutable-seq) the generator's
+                                     "MACRO 8", "GATE",
+                                     "ENV1 ATK", "ENV1 DEC", "ENV1 SUS", "ENV1 REL", "ENV2 ATK", "ENV2 DEC", "ENV2 SUS",
+                                     "ENV2 REL", "ENV3 ATK", "ENV3 DEC", "ENV3 SUS", "ENV3 REL"};   /* ((ms15) MD_ENVP) */   /* ((mutable-seq) mod.c MD_MAC; MD_GATE) */   /* ((mutable-seq) the generator's
                                                          * block P_G0..P_G7 at each step (mod.c mod_gen): its names */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6",
@@ -562,12 +564,22 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         break;
     }
-    case F_LFOHZ: {
-        uint32_t h = LFO_HZ_X100[v & 127];
-        if (h < 1000u)
-            fmt_fix(val, (int32_t)h, 2);
+    case F_LFOHZ: {                             /* ((ms15) below 0.1 Hz its cycle in seconds: 10.0s .. 200s; the
+                                                 * LFO's alone the slower curve, the FX's (CHORUS, INSERT) as before) */
+        uint32_t h = (d == &TP[P_LRATE] ? LFO_HZ_X1000 : FX_HZ_X1000)[v & 127];
+        if (h < 100u) {
+            uint32_t ds = (10000u + h / 2u) / h;        /* tenths of a second */
+            if (ds < 1000u)
+                fmt_fix(val, (int32_t)ds, 1);
+            else
+                fmt_int(val, (int32_t)((ds + 5u) / 10u));
+            *unit = "s";
+            break;
+        }
+        if (h < 10000u)
+            fmt_fix(val, (int32_t)(h / 10u), 2);
         else
-            fmt_fix(val, (int32_t)(h / 10u), 1);
+            fmt_fix(val, (int32_t)(h / 100u), 1);
         *unit = "Hz";
         break;
     }

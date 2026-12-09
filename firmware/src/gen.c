@@ -152,23 +152,52 @@ static uint32_t mb_note(const track_t *t, uint32_t u)
         }
     return (uint32_t)clamp(n, 0, 127);
 }
-/* ((ms13) T MODE VARY) a step's own note n, moved or not by X's value u: SPREAD how often (0: never, 127: always),
- * RANGE how far (1..4 of the set's notes), BIAS which way (64 either, 127 up); the set STEPS gives (chromatic below
- * 43, the SCALE, its strongest notes). DEJA VU loops the variations as it loops X */
+/* ((ms13, ms15) T MODE VARY) as Marbles' X fed its notes from outside: every step that plays draws its note from
+ * the pattern's own, each as likely as it is common there (the root of each NOTE step within LEN; a chord keeps its
+ * shape, moved to the note drawn). SPREAD how much commonness counts: 0 all the pattern's notes alike, 64 in
+ * proportion to how often each plays, 127 the common ones far more (as the square). BIAS leans the draw to the low
+ * notes (0) or the high (127); 64 none. RANGE: 1 the notes where they are, 2..4 a drawn note may land up to 1..3
+ * octaves higher. DEJA VU loops the draws as it loops X (u: X's value). n: the step's own (an empty pattern: kept) */
 static uint32_t mb_vary(const track_t *t, uint32_t n, uint32_t u)
 {
-    int32_t root = mod_gen(t, P_ROOT, 0, 11), m = (int32_t)n, dir;
-    uint32_t st = (uint32_t)mod_gen(t, P_MBSTEPS, 0, 127), set = st < 43u ? 0xFFFu : mb_set(t, st), k, go;
-    if ((u & 0xFFFFu) >= (uint32_t)mod_gen(t, P_MBSPRD, 0, 127) * 516u)
-        return n;                               /* (SPREAD 127: 65532, every step) */
-    dir = ((u >> 16) & 0x7Fu) < (uint32_t)mod_gen(t, P_MBBIAS, 0, 127) ? 1 : -1;
-    go = 1u + (((u >> 23) * (uint32_t)mod_gen(t, P_MBRANGE, 1, 4)) >> 9);
-    for (k = 0; go && k < 48u; k++) {           /* the next of the set that way, go times */
-        m += dir;
-        if ((set >> (uint32_t)((m - root + 120) % 12)) & 1u)
-            go--;
+    uint8_t nt[NSTEP];
+    uint16_t ct[NSTEP];
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), nn = 0, i, j, tot = 0, w[NSTEP], pick;
+    int32_t spr = mod_gen(t, P_MBSPRD, 0, 127), bias = mod_gen(t, P_MBBIAS, 0, 127) - 64;
+    uint32_t oct = (((u >> 8) & 0xFFu) * (uint32_t)mod_gen(t, P_MBRANGE, 1, 4)) >> 8;
+    for (i = 0; i < len; i++) {                 /* the pattern's notes, low to high, how often each */
+        const step_t *s = &t->step[i];
+        uint32_t x;
+        if (s->time != ST_NOTE || !s->n)
+            continue;
+        x = s->note[0];
+        for (j = 0; j < nn && nt[j] < x; j++)
+            ;
+        if (j < nn && nt[j] == x) {
+            ct[j]++;
+            continue;
+        }
+        for (uint32_t k = nn; k > j; k--) {
+            nt[k] = nt[k - 1];
+            ct[k] = ct[k - 1];
+        }
+        nt[j] = (uint8_t)x;
+        ct[j] = 1;
+        nn++;
     }
-    return (uint32_t)clamp(m, 0, 127);
+    if (!nn)
+        return n;
+    for (i = 0; i < nn; i++) {                  /* its weight, x64 */
+        uint32_t c = ct[i], x = spr <= 64 ? (uint32_t)(64 - spr) + c * (uint32_t)spr :
+                                            c * 64u + (c * c - c) * (uint32_t)(spr - 64) * 64u / 63u;
+        int32_t tilt = nn > 1u ? 64 + bias * (2 * (int32_t)i - (int32_t)(nn - 1u)) / (int32_t)(nn - 1u) : 64;
+        w[i] = x * (uint32_t)(tilt < 1 ? 1 : tilt);
+        tot += w[i];
+    }
+    pick = (uint32_t)(((uint64_t)(u >> 16) * tot) >> 16);
+    for (i = 0; i + 1u < nn && pick >= w[i]; i++)
+        pick -= w[i];
+    return (uint32_t)clamp((int32_t)nt[i] + 12 * (int32_t)oct, 0, 127);
 }
 static uint32_t mb_set(const track_t *t, uint32_t st)
 {

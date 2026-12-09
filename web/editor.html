@@ -891,7 +891,7 @@ const parse = {
   [CMD.DESC](a) {
     const r = new Reader(a);
     const o = { ...widIn(r.b(), r.b()), fmt: r.b(), min: r.v(), max: r.v(), def: r.v(), label: r.s(), unit: r.s(), names: [] };
-    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 72; i++) o.names.push(r.s());   /* ((mutable-seq) up to 72: editor.c ED_DESC) */
+    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 96; i++) o.names.push(r.s());   /* ((mutable-seq) up to 72, (ms15) 96: editor.c ED_DESC) */
     return o;
   },
   [CMD.STEP_GET](a) {
@@ -1425,7 +1425,11 @@ function fmtValue(d, v) {
       if (ms10 < 10000) return [String(Math.round(ms10 / 10)), "ms"];
       return [(ms10 / 10000).toFixed(2), "s"];
     }
-    case F.LFOHZ: { const h = 0.05 * Math.pow(800, (v & 127) / 127); return [h < 10 ? h.toFixed(2) : h.toFixed(1), "Hz"]; }
+    case F.LFOHZ: {   /* ((ms15) below 32 down to 0.005 Hz; below 0.1 Hz the cycle in seconds) */
+      const o = (x) => 0.05 * Math.pow(800, x / 127), w = v & 127, h = w >= 32 || d.label !== "RATE" || d.def !== 60 ? o(w) : 0.005 * Math.pow(o(32) / 0.005, w / 32);
+      const k = Math.round(h * 1000);
+      if (k < 100) { const ds = Math.floor((10000 + Math.floor(k / 2)) / k); return [ds < 1000 ? (ds / 10).toFixed(1) : String(Math.floor((ds + 5) / 10)), "s"]; }
+      return [k < 10000 ? (Math.floor(k / 10) / 100).toFixed(2) : (Math.floor(k / 100) / 10).toFixed(1), "Hz"]; }
     case F.CUTOFF: { const h = 30 * Math.pow(16000 / 30, (v & 127) / 127); return h < 1000 ? [String(Math.round(h)), "Hz"] : [(h / 1000).toFixed(1), "kHz"]; }
     case F.DB: return v <= 0 ? ["OFF", ""] : [((v - 112) / 2).toFixed(1), "dB"];
     case F.SEMI: return [sign(v), "st"];
@@ -2352,15 +2356,16 @@ function makeMockDevice(opt = {}) {
   const NONOFF = ["OFF", "ON"], NDIV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"], NGO = ["--", "GO"], NDASH = ["--"];
   const D = (label, fmt, min, max, def, names = null, unit = "") => ({ label, fmt, min, max, def, names, unit });
   const E = (label, names, def) => D(label, F.ENUM, 0, names.length - 1, def, names);
-  const MSRC = ["OFF", "LFO 1", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2", "S&H", "SLEW", "LFO 2", "LFO 3", "LFO 4", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV3"];   /* ((Skiff phase 9) ENV2;
+  const MSRC = ["OFF", "LFO 1", "ENV 1", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV 2", "S&H", "SLEW", "LFO 2", "LFO 3", "LFO 4", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV 3"];   /* ((Skiff phase 9) ENV2;
                                                        (1.3) S&H SLEW) */
-  const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
-    "DEPTH", "VEL", "TIME",                        /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
+  const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "1 RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
+    "1 DEPTH", "VEL", "TIME",                        /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
     "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
     "2 RATE", "2 SHAPE", "2 SLOPE", "3 RATE", "3 SHAPE", "3 SLOPE", "4 RATE", "4 SHAPE", "4 SLOPE", "INS A", "INS B", "INS C", "INS MIX",
     "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D", "DLY>REV", "DLY>CHO", "REV SIZE",
     "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE", "CHO DPTH", "CHO FDBK",   /* ((mutable-seq) the FX, the MACROs) */
-    "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "GATE"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
+    "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "GATE",
+    "ENV1 ATK", "ENV1 DEC", "ENV1 SUS", "ENV1 REL", "ENV2 ATK", "ENV2 DEC", "ENV2 SUS", "ENV2 REL", "ENV3 ATK", "ENV3 DEC", "ENV3 SUS", "ENV3 REL"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
   const TP = [
     D("LEVEL", F.DB, 0, 127, 104),
     D("ATTACK", F.TIME, 0, 127, 10), D("DECAY", F.TIME, 0, 127, 70), D("SUSTAIN", F.PCT, 0, 127, 90), D("RELEASE", F.TIME, 0, 127, 60),
@@ -2417,7 +2422,7 @@ function makeMockDevice(opt = {}) {
         /* (Skiff) the themes' sounds (src/eng_*.c) */
         P("BONE FLUTE", [2, 3, 30, 22, 84, 15, 0, 64], [56, 80, 110, 64], 1, 0, [[9, 84], [12, 90], [13, 8]]),
         P("WAR HORN", [0, 5, 64, 4, 42, 12, 20, 64], [72, 80, 110, 80], 1, 0, [[9, 80], [12, 96], [13, 8]]),
-        P("DARK STRINGS", [1, 4, 64, 6, 40, 34, 22, 40], [100, 90, 120, 105], 0, 0, [[9, 30], [14, 8], [13, 8], [12, 110]]),
+        P("DARK STRINGS", [1, 4, 64, 6, 40, 34, 22, 40], [100, 90, 120, 105], 0, 0, [[9, 31], [14, 8], [13, 8], [12, 110]]),
         P("NIGHT BASS", [0, 7, 64, 0, 40, 35, 15, 64], [0, 64, 50, 30], 1),
         P("NEON LEAD", [0, 14, 64, 0, 92, 25, 12, 64], [6, 70, 110, 55], 1, 0, [[9, 86], [12, 92], [13, 11], [38, 28]]),
         P("SUNSET PAD", [4, 9, 55, 0, 74, 15, 0, 48], [78, 90, 115, 92], 0, 0, [[10, 1], [9, 52], [15, 48]]),
@@ -2425,7 +2430,7 @@ function makeMockDevice(opt = {}) {
         P("SYN TOM", [3, 0, 0, 6, 127, 0, 25, 0], [0, 76, 0, 60], 0, 0, [[6, 63]]),
         P("QUANTA", [3, 0, 0, 0, 127, 0, 0, 0], [0, 64, 127, 50], 1, 0, [[10, 4], [9, 96], [13, 50]]),
         /* (Skiff phase 9) more for every engine (src/eng_*.c) */
-        P("REESE", [0, 40, 64, 0, 52, 15, 30, 32], [0, 64, 127, 30], 1, 0, [[9, 30], [14, 8]]),
+        P("REESE", [0, 40, 64, 0, 52, 15, 30, 32], [0, 64, 127, 30], 1, 0, [[9, 31], [14, 8]]),
         P("DRIVE BASS", [0, 14, 64, 0, 62, 20, 10, 64], [0, 64, 64, 25], 1, 0, [[95, 1], [96, -32]]),
         /* (1.3, from Felucca) WAVE SYNC and SUB */
         P("HARD SYNC", [5, 36, 96, 0, 88, 24, 12, 64], [2, 70, 96, 40], 1, 0, [[7, 44], [38, 20]]),
@@ -2552,7 +2557,7 @@ function makeMockDevice(opt = {}) {
         P("GEIGER", [1, 10, 100, 40, 64, 34, 0, 0], [0, 90, 127, 40]),
         P("PLASMA", [3, 0, 90, 90, 100, 40, 80, 0], [60, 90, 110, 90], 0, 0, [[9, 56], [14, 18]]),
         /* (Skiff phase 9) more for every engine (src/eng_*.c) */
-        P("OCEAN", [0, 50, 60, 20, 0, 0, 40, 0], [100, 90, 120, 110], 0, 0, [[9, 20], [14, 40], [10, 1]])] },
+        P("OCEAN", [0, 50, 60, 20, 0, 0, 40, 0], [100, 90, 120, 110], 0, 0, [[9, 27], [14, 40], [10, 1]])] },
     { name: "FM6", titles: ["OPS", "PATCH"], edit: [D("ALGO", F.INT, 0, 32, 0), D("FEEDBACK", F.INT, -7, 7, 0), D("MOD LVL", F.BIPCT, -64, 63, 0),
         D("RATIO", F.INT, -16, 16, 0), D("MOD ENV", F.BIPCT, -64, 63, 0), D("VEL MOD", F.INT, -7, 7, 0), D("DETUNE", F.PCT, 0, 127, 0),
         D("PATCH", F.INT, 0, FM6.FACTORY_PK.length, 0)],   /* F1..F8, then OWN (eng_fm6.c, 1.0.3) */
@@ -2601,8 +2606,8 @@ function makeMockDevice(opt = {}) {
         D("DRIVE", F.PCT, 0, 127, 0), D("KEYTRK", F.PCT, 0, 127, 64)],
       presets: [
         P("GLASS PAD", [0, 40, 8, 0, 100, 10, 0, 48], [70, 90, 110, 90], 0, 0, [[15, 30], [9, 40]]), P("HARM SWEEP", [0, 10, 0, 0, 120, 20, 0, 64], [10, 80, 90, 60], 1, 0, [[7, 50]]),
-        P("THIN PULSE", [1, 70, 0, 40, 110, 15, 0, 64], [0, 70, 80, 40], 1), P("PWM DRIFT", [1, 30, 12, 0, 96, 10, 0, 48], [50, 90, 110, 80], 0, 0, [[15, 40], [9, 30]]),
-        P("VOWEL LEAD", [2, 64, 0, 0, 120, 10, 10, 64], [8, 80, 100, 50], 1, 0, [[15, 30], [9, 60]]), P("CHOIR", [2, 30, 10, 0, 90, 5, 0, 48], [90, 90, 115, 100], 0, 0, [[15, 20], [9, 24]]),
+        P("THIN PULSE", [1, 70, 0, 40, 110, 15, 0, 64], [0, 70, 80, 40], 1), P("PWM DRIFT", [1, 30, 12, 0, 96, 10, 0, 48], [50, 90, 110, 80], 0, 0, [[15, 40], [9, 31]]),
+        P("VOWEL LEAD", [2, 64, 0, 0, 120, 10, 10, 64], [8, 80, 100, 50], 1, 0, [[15, 30], [9, 60]]), P("CHOIR", [2, 30, 10, 0, 90, 5, 0, 48], [90, 90, 115, 100], 0, 0, [[15, 20], [9, 29]]),
         P("FOLD BASS", [3, 50, 0, 60, 80, 20, 20, 64], [0, 64, 60, 30], 1, 0, [[7, 40]]), P("FOLD PLUCK", [3, 20, 0, 0, 110, 10, 0, 64], [0, 70, 0, 50], 0, 0, [[7, 63]]),
         P("DRAWBARS", [4, 40, 4, 0, 127, 0, 10, 0], [2, 80, 127, 30], 0), P("PERC ORGAN", [4, 90, 0, 0, 127, 0, 20, 0], [0, 60, 60, 30], 0, 0, [[7, -40]]),
         P("SYNC SCREAM", [5, 20, 0, 0, 110, 30, 30, 64], [0, 80, 100, 40], 1, 0, [[7, 63]]), P("SYNC BELLS", [5, 100, 15, 0, 127, 0, 0, 32], [0, 70, 40, 90], 0, 0, [[15, 25], [9, 70]])] },
@@ -2612,7 +2617,7 @@ function makeMockDevice(opt = {}) {
       presets: [
         P("BONGO LPG", [1, 20, 0, 40, 64, 1, 40, 127], [0, 90, 127, 40], 0), P("FOLD LEAD", [1, 10, 20, 70, 70, 0, 40, 110], [4, 80, 100, 50], 1, 0, [[15, 30], [9, 50]]),
         P("FM BELL", [7, 60, 0, 10, 64, 1, 85, 127], [0, 110, 127, 90], 0), P("WOOD DRUM", [2, 40, 10, 50, 50, 1, 25, 100], [0, 60, 127, 30], 0, 0, [[6, 20]]),
-        P("COMPLEX PAD", [3, 25, 50, 50, 64, 0, 30, 90], [80, 90, 110, 90], 0, 0, [[15, 40], [9, 30]]), P("WEST GROWL", [0, 30, 0, 60, 80, 0, 20, 80], [0, 60, 80, 30], 1, 0, [[7, 40]]),
+        P("COMPLEX PAD", [3, 25, 50, 50, 64, 0, 30, 90], [80, 90, 110, 90], 0, 0, [[15, 40], [9, 31]]), P("WEST GROWL", [0, 30, 0, 60, 80, 0, 20, 80], [0, 60, 80, 30], 1, 0, [[7, 40]]),
         P("PINGED FILTER", [1, 0, 0, 0, 64, 2, 55, 110], [0, 100, 127, 60], 0), P("RING PLUCK", [5, 80, 30, 30, 64, 2, 45, 120], [0, 90, 127, 60], 0),
         P("SYM SWEEP", [1, 0, 0, 90, 30, 0, 60, 110], [20, 80, 100, 60], 1, 0, [[7, 50]]), P("GONG", [11, 90, 60, 40, 64, 1, 110, 110], [0, 120, 127, 110], 0),
         P("BUCHLA BLIP", [9, 50, 20, 60, 64, 1, 15, 127], [0, 60, 127, 20], 0)] },
@@ -3260,7 +3265,7 @@ function makeMockDevice(opt = {}) {
         const d = desc(...wid(a[0], a[1]));
         if (!d) return null;
         b(a[0]); b(a[1]); b(d.fmt); v(d.min); v(d.max); v(d.def); s(d.label); s(d.unit || "");
-        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 72; i++) s(d.names[i]);   /* ((mutable-seq) up to 72, as editor.c */
+        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 96; i++) s(d.names[i]);   /* ((mutable-seq) up to 96, as editor.c */
         break;
       }
       case CMD.STEP_GET: case CMD.STEP_SET: {

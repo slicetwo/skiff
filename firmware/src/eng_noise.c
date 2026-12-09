@@ -268,7 +268,7 @@ static const preset_t NOISE_PRESETS[] = {
     {"GEIGER", {NZ_DUST, 10, 100, 40, 64, 34, 0, 0}, {0, 90, 127, 40}, 0, 0, FX(0, 0, 5, 15), TAG(PT_FX)},
     {"PLASMA", {NZ_META, 0, 90, 90, 100, 40, 80, 0}, {60, 90, 110, 90}, 0, 0, FX(0, 30, 30, 80), MORE({P_LRATE, 56}, {P_LD_FLT, 18}), TAG(PT_FX)},
     /* (Skiff phase 9) more for every engine: basses, kits */
-    {"OCEAN", {NZ_ANLG, 50, 60, 20, 0, 0, 40, 0}, {100, 90, 120, 110}, 0, 0, FX(0, 30, 10, 90), MORE({P_LRATE, 20}, {P_LD_FLT, 40}, {P_LWAVE, 1}), TAG(PT_FX)},
+    {"OCEAN", {NZ_ANLG, 50, 60, 20, 0, 0, 40, 0}, {100, 90, 120, 110}, 0, 0, FX(0, 30, 10, 90), MORE({P_LRATE, 27}, {P_LD_FLT, 40}, {P_LWAVE, 1}), TAG(PT_FX)},
 };
 
 static const engine_t ENG_NOISE = {

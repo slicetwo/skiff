@@ -378,7 +378,7 @@ static void test_matrix(void)
             ok2 &= !mod_fx(offx);
             t2->mw = 0;
             t2->p[P_M7SRC] = 0;
-            ok2 &= mod_gate(t2, P_SGATE) == 64u && str_eq(N_MDST[MD_GATE], "GATE") && MD_GATE + 1 == MD_N;
+            ok2 &= mod_gate(t2, P_SGATE) == 64u && str_eq(N_MDST[MD_GATE], "GATE") && MD_GATE + 1 == MD_ENVP;   /* ((ms15) the envelopes after it) */
             check("(mutable-seq) GATE: the matrix lengthens and shortens the steps' and the ARP's notes (1 .. 127); a "
                   "slot on a MACRO or GATE no FX's", ok2);
         }

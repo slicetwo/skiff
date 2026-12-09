@@ -597,7 +597,7 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
         fx.sp_size = len;
     fx.sp_size += clamp(len - fx.sp_size, -256, 256);   /* SIZE glides (a sample a block at most) */
     L = fx.sp_size >> 8;
-    fx.sp_ph += 2u * LFO_INC[24];                       /* the wobble: a slow sine, 1.5 samples deep */
+    fx.sp_ph += 2u * LFO_INC_WOBBLE;                    /* the wobble: a slow sine, 1.5 samples deep */
     w = (fx.sp_size >> 1) + ((osc_sine(fx.sp_ph) * 3) >> 8);   /* the far end, Q8 */
     L2 = w >> 8;
     f = w & 255;
@@ -1101,7 +1101,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     fb = FXG(G_DFDBK) * 230, col = 2000 + FXG(G_DCOLOR) * 240;
     dmix = FXG(G_DMIX) * 258;
     depth = FXG(G_CDEPTH);
-    cinc = LFO_INC[FXG(G_CRATE) & 127] / CTL;
+    cinc = FX_RATE_INC[FXG(G_CRATE) & 127] / CTL;   /* ((ms15) the old curve: the LFOs' alone go slower) */
     gc = FXG(G_DCHO) * 258, gr = FXG(G_DREV) * 258;
     perf_dub_dly(&fb, &dmix);                           /* ((phase 9) DUB's) */
     if (sd)
@@ -1312,7 +1312,7 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const track_t *t, int3
 /* PHASR, FLANG, CHOR: the sweep at RATE (one LFO per track), DEPTH, FDBK */
 static __attribute__((noinline)) void ins_swept(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
-    uint32_t i, inc = LFO_INC[clamp(t->p[P_IA], 0, 127)] / CTL, dep = (uint32_t)clamp(t->p[P_IB], 0, 127);
+    uint32_t i, inc = FX_RATE_INC[clamp(t->p[P_IA], 0, 127)] / CTL, dep = (uint32_t)clamp(t->p[P_IB], 0, 127);
     int32_t c = clamp(t->p[P_IC], 0, 127);
     if (s->type == IT_PHASER) {                         /* the coefficients a block at a time (at its middle) */
         uint32_t tr = ins_tri(s->ph + (n >> 1) * inc), q = 32768u + (uint32_t)(((int32_t)tr - 32768) * (int32_t)dep / 127);

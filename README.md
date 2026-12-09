@@ -565,10 +565,11 @@ Turn GENERATE to OFF and the pattern plays as it was.
 - **MARBLES** (the other engines): a note each time T fires, drawn by X. SEQ › MARBLES: SPREAD, BIAS, STEPS
   (chromatic → the track's SCALE → its strongest notes), DEJA VU (new each time → a loop at the middle → the loop
   shuffled). SEQ › MARBLES 2: LENGTH (the loop, 1–16), RANGE (octaves above the root), T MODE (PATTERN: re-pitch the
-  pattern's notes; COIN: each step by T BIAS's chance; ALL: every step; (ms13) VARY: the pattern's own notes on its
-  own steps, some moved along the scale: SPREAD how often (0 never, full every step), RANGE how far (1–4 notes of
-  the set STEPS gives), BIAS which way (middle either, full up); a chord keeps its shape, DEJA VU loops the
-  variations), T BIAS.
+  pattern's notes; COIN: each step by T BIAS's chance; ALL: every step; (ms15) VARY: as Marbles' X fed notes from
+  outside: the pattern's own steps play, each drawing its note from the pattern's notes, a note as likely as it is
+  common there. SPREAD how much that counts (0 all alike, middle in proportion, full the common ones far more), BIAS
+  leans to the low or the high notes (middle none), RANGE 1 keeps their octave, 2–4 lets a draw land up to 1–3
+  octaves higher; a chord keeps its shape, DEJA VU loops the draws), T BIAS.
 - **RESET**: FREE counts from PLAY; LOOP starts the rings and Grids' bar again with each pass of the pattern.
 - **PRINT** (GENERATE, KNOB 4, then OCT+): writes what the generator plays into steps 1..LENGTH, turns GENERATE OFF,
   and is one undo (SAVE held).
@@ -594,6 +595,16 @@ hold). **LFO SYNCS**: as LFO 1's SYNC, a note value of the tempo (RATE then does
 one's POLARITY, BI (around the value, as before) or UNI (0..+1, one way, as LFO 1's UNI; SHOT is always so). Each LFO
 has its own random generator. They are the matrix's sources **LFO 2**, **LFO 3**, **LFO 4**, and their RATE, SHAPE and
 SLOPE are its destinations (**2 RATE** .. **4 SLOPE**): an LFO can sweep another, or itself.
+
+(ms15) **RATE** of every LFO (and the chorus's and the INSERT's) goes slower: from the old 0.27 Hz (32) up nothing
+changed, below it down to 0.005 Hz, a cycle every 200 s; under 0.1 Hz the value shows the cycle in seconds.
+
+(ms15) MOD's **SOURCE** and **DEST** knobs step in an order of their own (what is stored keeps its meaning):
+sources LFO 1–4, ENV 1–3, SLEW, RAND, S&H, M1–M8, KEY, VEL, MODW, AT, EXPR; destinations PITCH, the engine's EDIT
+values (by their names), CUT, SHP, AMP, PAN, the track's FX (DIST CHO DLY REV, INS A–C, INS MIX), the global FX (DLY
+TIME .. CHO FDBK), the sequencer's (VEL, TIME, GATE, the generator's G1–G8), the LFOs' (1 RATE, VIB, 1 DEPTH, 2 RATE
+.. 4 SLOPE), the envelopes' (new: **ENV1 ATK** .. **ENV3 REL**, ATTACK DECAY SUSTAIN RELEASE of each, AMT 64 the
+whole range), the MACROs. S&H and SLEW follow LFO 1's RATE and SYNC (LFO 1's page); RAND is a new value each note.
 
 The matrix also reaches the track's INSERT (**INS A**, **INS B**, **INS C**, **INS MIX**; A..C named by its TYPE once
 one is on, e.g. CUTOFF RES SHAPE for FILTR), for the block, as DIST and the sends.

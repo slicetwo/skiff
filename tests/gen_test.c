@@ -233,42 +233,59 @@ static int marbles(void)
             ok &= played[i][0] == 0u;
     }
     bad += check("gen: MARBLES T PATTERN: the pattern's NOTE steps only, re-pitched; a chord keeps its shape", ok);
-    {                                                   /* ((ms13) T MODE VARY) */
-        uint32_t same = 0, moved = 0, far = 0, up = 0;
-        int32_t dd;
+    {                                                   /* ((ms15) T MODE VARY: Marbles' X fed the pattern's notes) */
         int16_t keep[P_COUNT];
-        step_t ks[2] = {t->step[0], t->step[8]};
+        step_t ks[NSTEP];
+        uint32_t n60, n62, n67, other, oct, j, x;
         memcpy(keep, t->p, sizeof keep);
-        t->p[P_MBT] = MBT_VARY; t->p[P_MBSPRD] = 0; t->p[P_MBSTEPS] = 64; t->p[P_MBDEJA] = 0; t->p[P_MBXLOCK] = 0;
+        memcpy(ks, t->step, sizeof ks);
+        t->p[P_MBT] = MBT_VARY; t->p[P_MBSPRD] = 64; t->p[P_MBBIAS] = 64; t->p[P_MBRANGE] = 1; t->p[P_MBDEJA] = 0;
+        t->p[P_MBXLOCK] = 0; t->p[P_SLEN] = 16;
+        memset(t->step, 0, sizeof t->step);
         t->step[0] = (step_t){.note = {60, 64, 67}, .n = 3, .time = ST_NOTE};
         t->step[8] = (step_t){.note = {62}, .n = 1, .time = ST_NOTE};
-        play_steps(t, 32);
-        for (ok = 1, i = 0; i < 32u; i++)
-            ok &= i % 8u ? played[i][0] == 0u : i % 16u ? played[i][0] == 1u && played[i][1] == 62u :
-                  played[i][0] == 3u && played[i][1] == 60u && played[i][3] == 67u;
-        bad += check("gen: (ms13) MARBLES VARY, SPREAD 0: the steps' own notes, as written, on the steps' own beats", ok);
-        t->p[P_MBSPRD] = 64; t->p[P_MBRANGE] = 1; t->p[P_MBBIAS] = 64;
         play_steps(t, 96);
-        for (ok = 1, i = 0; i < 96u; i += 16u) {
-            dd = (int32_t)played[i][1] - 60;
-            ok &= played[i][0] == 3u && played[i][2] == played[i][1] + 4u && (!dd || in_scale(t, played[i][1]));
-            same += dd == 0; moved += dd != 0; far += dd > 3 || dd < -3; up += dd > 0;
-        }
-        for (i = 8; i < 96u; i += 16u) {
-            dd = (int32_t)played[i][1] - 62;
-            ok &= !dd || in_scale(t, played[i][1]);
-            same += dd == 0; moved += dd != 0; far += dd > 3 || dd < -3; up += dd > 0;
-        }
-        bad += check("gen: (ms13) MARBLES VARY, SPREAD half, RANGE 1: some steps as written, the others one scale "
-                     "note away, a chord's shape kept", ok && same >= 2u && moved >= 2u && !far);
-        t->p[P_MBSPRD] = 127; t->p[P_MBBIAS] = 127;
-        play_steps(t, 64);
-        for (ok = 1, i = 0; i < 64u; i += 16u)
-            ok &= played[i][1] > 60u && played[i][1] <= 63u && in_scale(t, played[i][1]);
-        bad += check("gen: (ms13) MARBLES VARY, SPREAD full, BIAS up: every step one scale note up", ok);
+        for (ok = 1, i = 0; i < 96u; i++)
+            ok &= i % 8u ? played[i][0] == 0u :
+                  i % 16u ? played[i][0] == 1u && (played[i][1] == 60u || played[i][1] == 62u) :
+                  played[i][0] == 3u && (played[i][1] == 60u || played[i][1] == 62u) &&
+                  played[i][2] == played[i][1] + 4u && played[i][3] == played[i][1] + 7u;
+        bad += check("gen: (ms15) MARBLES VARY: the pattern's beats, every note one of the pattern's own; a chord's shape kept",
+                     ok);
+        t->step[4] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};   /* 60 three times, 62 once, 67 once */
+        t->step[12] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};
+        t->step[10] = (step_t){.note = {67}, .n = 1, .time = ST_NOTE};
+        t->step[8].note[0] = 62;
+#define DRAWS(sp, bi, rg)                                                                                          \
+        do {                                                                                                       \
+            t->p[P_MBSPRD] = (sp); t->p[P_MBBIAS] = (bi); t->p[P_MBRANGE] = (rg);                                  \
+            n60 = n62 = n67 = other = oct = 0;                                                                     \
+            for (j = 0; j < 4000u; j++) {                                                                          \
+                x = mb_vary(t, 0, rng());                                                                          \
+                n60 += x % 12u == 0u; n62 += x % 12u == 2u; n67 += x % 12u == 7u;                                  \
+                other += x != 60u && x != 62u && x != 67u && (x < 72u || (x - 60u) % 12u != 0u) &&                 \
+                         (x < 72u || (x - 62u) % 12u != 0u) && (x < 72u || (x - 67u) % 12u != 0u);                  \
+                oct += x >= 72u;                                                                                   \
+            }                                                                                                      \
+        } while (0)
+        DRAWS(64, 64, 1);
+        ok = !other && !oct && n60 > 2200u && n60 < 2600u && n62 > 600u && n62 < 1000u && n67 > 600u && n67 < 1000u;
+        DRAWS(0, 64, 1);
+        ok &= n60 > 1100u && n60 < 1600u && n62 > 1100u && n67 > 1100u;
+        DRAWS(127, 64, 1);
+        ok &= n60 > 3100u;                             /* (9 against 1 and 1, as counts: 82 %) */
+        bad += check("gen: (ms15) VARY: a note as likely as it is common (SPREAD 64: 3 of 5), 0 all alike, 127 the common "
+                     "far more", ok);
+        DRAWS(0, 0, 1);
+        ok = n60 > n62 && n62 > n67 && n60 > 2000u;
+        DRAWS(0, 127, 1);
+        ok &= n67 > n62 && n62 > n60 && n67 > 2000u;
+        DRAWS(64, 64, 3);
+        ok &= !other && oct > 2000u && oct < 3300u;
+        bad += check("gen: (ms15) VARY: BIAS leans to the low or the high notes; RANGE 3 up to two octaves higher", ok);
+#undef DRAWS
         memcpy(t->p, keep, sizeof keep);
-        t->step[0] = ks[0]; t->step[8] = ks[1];
-        (void)up;
+        memcpy(t->step, ks, sizeof ks);
     }
     t->p[P_MBT] = MBT_ALL; t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 1;
     memset(t->step, 0, sizeof t->step);

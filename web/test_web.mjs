@@ -97,9 +97,9 @@ async function editorMock() {
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DEST1,AMT1,SRC2,DEST2,AMT2,SRC3,DEST3,AMT3,SRC4,DEST4,AMT4"
-      && md[0].names.join() === "OFF,LFO 1,ENV,VEL,KEY,RAND,MODW,AT,EXPR,ENV2,S&H,SLEW,LFO 2,LFO 3,LFO 4,M1,M2,M3,M4,M5,M6,M7,M8,ENV3" && md[1].names.length === 70
+      && md[0].names.join() === "OFF,LFO 1,ENV 1,VEL,KEY,RAND,MODW,AT,EXPR,ENV 2,S&H,SLEW,LFO 2,LFO 3,LFO 4,M1,M2,M3,M4,M5,M6,M7,M8,ENV 3" && md[1].names.length === 82
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[22] === "TIME" && md[1].names[23] === "G1"
-      && md[1].names[30] === "G8" && md[1].names[31] === "2 RATE" && md[1].names[39] === "4 SLOPE" && md[1].names[43] === "INS MIX" && md[1].names[60] === "CHO FDBK" && md[1].names[68] === "MACRO 8" && md[1].names[69] === "GATE" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
+      && md[1].names[30] === "G8" && md[1].names[31] === "2 RATE" && md[1].names[39] === "4 SLOPE" && md[1].names[43] === "INS MIX" && md[1].names[60] === "CHO FDBK" && md[1].names[68] === "MACRO 8" && md[1].names[69] === "GATE" && md[1].names[70] === "ENV1 ATK" && md[1].names[81] === "ENV3 REL" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
       "editor: matrix parameters 49..60 over DESC (44 DST names: (1.3) DEPTH VEL TIME; (mutable-seq) G1..G8, LFO B..D's, the INSERT's)");
     await rq(E.req.set(0, 52, 1));
     await rq(E.req.set(0, 53, 12));

@@ -53,10 +53,16 @@ def main(path):
         tau = m / 1000 / 4.6                       # ~99 % of the way after "m" ms
         exp_k.append(max(1, min(65535, int(65536 * (1 - math.exp(-CTL / (tau * FS)))))))
     L += arr("ENV_EXP", "uint16_t", exp_k)
-    # LFO 0.05 .. 40 Hz, phase increment per control tick
-    hz = [0.05 * (800 ** (v / 127)) for v in range(128)]
-    L += arr("LFO_HZ_X100", "uint32_t", [int(round(h * 100)) for h in hz], 10)
+    # LFO 0.005 .. 40 Hz, phase increment per control tick: from 32 up 0.05 * 800^(v/127) as ever (0.27 .. 40 Hz);
+    # ((mutable-seq, ms15) below 32 slower than before, down to 0.005 Hz at 0 (200 s a cycle), evenly in the log)
+    old = lambda v: 0.05 * (800 ** (v / 127))
+    hz = [old(v) if v >= 32 else 0.005 * ((old(32) / 0.005) ** (v / 32)) for v in range(128)]
+    L += arr("LFO_HZ_X1000", "uint32_t", [int(round(h * 1000)) for h in hz], 10)
     L += arr("LFO_INC", "uint32_t", [int(h * CTL / FS * 2 ** 32) for h in hz], 8)
+    L.append("#define LFO_INC_WOBBLE %du   /* (fx.c's spring wobble: the old curve's 24, 0.18 Hz) */" % int(old(24) * CTL / FS * 2 ** 32))
+    # (ms15) the FX's rates (CHORUS, the INSERT's) on the old curve: 0.05 .. 40 Hz, as they were
+    L += arr("FX_RATE_INC", "uint32_t", [int(old(v) * CTL / FS * 2 ** 32) for v in range(128)], 8)
+    L += arr("FX_HZ_X1000", "uint32_t", [int(round(old(v) * 1000)) for v in range(128)], 10)
     # filter cutoff 30 Hz .. 16 kHz
     fc = [30.0 * ((16000 / 30) ** (v / 127)) for v in range(128)]
     L += arr("CUTOFF_HZ", "uint16_t", [int(round(f)) for f in fc])

@@ -288,6 +288,8 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
         return I[d];
     if (d == MD_GATE)                                   /* ((mutable-seq) GATE: the sequencer's */
         return ICON_GATE;
+    if (d >= MD_ENVP)                                   /* ((ms15) the envelopes' */
+        return ICON_ENV;
     if (d >= MD_MAC)                                    /* ((mutable-seq) the MACROs) */
         return ICON_MOD;
     if (d >= MD_FX)                                     /* ((mutable-seq) the delay's, the reverb's, the chorus's) */

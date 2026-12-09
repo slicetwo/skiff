@@ -52,7 +52,8 @@ enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR,
        MS_ENV3,                     /* ((mutable-seq) ENV 3: voice.c eg3_tick) */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_MAC = MD_FX + 17, MD_GATE = MD_MAC + 8, MD_N };   /*
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_G1, MD_LX = MD_G1 + 8, MD_INS = MD_LX + 9, MD_FX = MD_INS + 4, MD_MAC = MD_FX + 17, MD_GATE = MD_MAC + 8,
+       MD_ENVP, MD_N = MD_ENVP + 12 };   /* ((ms15) ENVP: ENV 1..3's ATK DEC SUS REL, per block) */   /*
                                                          * ((mutable-seq) INS: the INSERT's A B C MIX, per block) */   /* ((mutable-seq) LX: LFO
                                                          * B, C, D's RATE SHAPE SLOPE, lfox.c lfox_tick) */   /* (append only: the stored values keep
                                                          * their meaning; (mutable-seq) G1..G8: mod_gen) */
@@ -67,7 +68,38 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P
                            ((s) >= MS_LFOB && (s) <= MS_LFOD && ((t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT || \
                                                                  (t)->p[P_XPOL((s) - MS_LFOB)])))   /* ((ms14) or UNI) */
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
-#define MD_BLOCK(d) ((d) < MD_DEPTH || ((d) >= MD_INS && (d) < MD_INS + 4u))   /* (set into t->p for the block) */
+
+/* ((mutable-seq, ms15) the order MOD's SOURCE and DEST knobs step through (the stored values keep their meaning).
+ * Sources: the LFOs, the envelopes, the random ones, the MACROs, the player's. Destinations: PITCH, the engine's (its
+ * EDIT page, CUT SHP), the voice's level and pan, the track's FX (the sends, the INSERT), the global FX, the
+ * sequencer's (VEL TIME GATE, the generator's G1..G8), the LFOs', the envelopes', the MACROs */
+static const uint8_t MSRC_ORDER[MS_N] = {
+    MS_OFF, MS_LFO, MS_LFOB, MS_LFOC, MS_LFOD, MS_ENV, MS_ENV2, MS_ENV3, MS_SLEW, MS_RAND, MS_SH,
+    MS_M1, MS_M1 + 1, MS_M1 + 2, MS_M1 + 3, MS_M1 + 4, MS_M1 + 5, MS_M1 + 6, MS_M1 + 7,
+    MS_KEY, MS_VEL, MS_MODW, MS_AT, MS_EXPR};
+#define MDO8(b) (b), (b) + 1, (b) + 2, (b) + 3, (b) + 4, (b) + 5, (b) + 6, (b) + 7
+static const uint8_t MDST_ORDER[] = {
+    MD_OFF, MD_PITCH, MDO8(MD_E1), MD_CUT, MD_SHP, MD_AMP, MD_PAN,
+    MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_INS, MD_INS + 1, MD_INS + 2, MD_INS + 3,
+    MDO8(MD_FX), MDO8(MD_FX + 8), MD_FX + 16,
+    MD_VEL, MD_TIME, MD_GATE, MDO8(MD_G1),
+    MD_RATE, MD_VIB, MD_DEPTH, MDO8(MD_LX), MD_LX + 8,
+    MDO8(MD_ENVP), MD_ENVP + 8, MD_ENVP + 9, MD_ENVP + 10, MD_ENVP + 11,
+    MDO8(MD_MAC)};
+#undef MDO8
+_Static_assert(NELEM(MDST_ORDER) == MD_N, "MDST_ORDER: every destination once");
+/* the value steps places on from v in order o (n long), stopping at its ends */
+static int32_t mod_order_step(const uint8_t *o, uint32_t n, int32_t v, int32_t steps)
+{
+    int32_t r = 0;
+    while ((uint32_t)r < n && o[r] != v)
+        r++;
+    if ((uint32_t)r == n)
+        r = 0;
+    return o[clamp(r + steps, 0, (int32_t)n - 1)];
+}
+#define MD_BLOCK(d) ((d) < MD_DEPTH || ((d) >= MD_INS && (d) < MD_INS + 4u) || (d) >= MD_ENVP)   /* (set into t->p for
+                                                         * the block; (ms15) the envelopes' too: voice.c reads them each tick) */
 /* (mutable-seq) FX: the delay's, the reverb's, the chorus's globals, every track's slots on them summed (mod_fx; fx.c
  * fx_mod): DLY TIME (the delay's length, -/+ half), then each one's G_ (0xFF: TIME's) */
 #define MD_NFX 17u
@@ -81,7 +113,9 @@ static uint32_t mod_param(uint32_t d)
 {
     static const uint8_t ID[MD_E1] = {[MD_PAN] = P_PAN, [MD_DIST] = P_DIST, [MD_CHO] = P_CHOR, [MD_DLY] = P_DLY,
                                       [MD_REV] = P_REV, [MD_RATE] = P_LRATE, [MD_VIB] = P_LD_PIT};
-    return MD_ENGINE(d) ? P_E0 + d - MD_E1 : d >= MD_INS ? P_IA + d - MD_INS : ID[d];
+    static const uint8_t EP[12] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL,
+                                   P_EG3_ATK, P_EG3_DEC, P_EG3_SUS, P_EG3_REL};   /* ((ms15) MD_ENVP) */
+    return MD_ENGINE(d) ? P_E0 + d - MD_E1 : d >= MD_ENVP ? EP[d - MD_ENVP] : d >= MD_INS ? P_IA + d - MD_INS : ID[d];
 }
 
 typedef struct {                 /* a track's, while mix_part renders it ((Skiff 1.3) one per track: two cores render at once,
@@ -302,7 +336,9 @@ static __attribute__((noinline)) AUDIO_RAM int mod_begin(track_t *t)
     mw->on = 0;
     for (k = 0; k < NMSLOT; k++)                        /* ((1.3) VEL and TIME: at the notes, not here) */
         if (p[MSL(k, 0)] && p[MSL(k, 1)] && p[MSL(k, 2)] && (p[MSL(k, 1)] < MD_VEL ||   /* ((mutable-seq) and the */
-                                                              (p[MSL(k, 1)] >= MD_INS && p[MSL(k, 1)] < MD_FX)))   /* INSERT's) */
+                                                              (p[MSL(k, 1)] >= MD_INS && p[MSL(k, 1)] < MD_FX) ||   /* INSERT's, */
+                                                              (p[MSL(k, 1)] >= MD_ENVP && p[MSL(k, 1)] < MD_N)))   /* (ms15) the
+                                                                                                * envelopes') */
             break;
     if (k == NMSLOT)
         return 0;

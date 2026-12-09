@@ -701,7 +701,7 @@ static void test_env3_curves(void)
     trk_note_off(t, 60);
     blocks(400);
     check("(mutable-seq) ENV 3: its own times, a MOD source (ENV 2 not run), released with the gate",
-          ok && !t->v[t->m_vi].env3 && !t->v[t->m_vi].stage3 && str_eq(N_MSRC[MS_ENV3], "ENV3"));
+          ok && !t->v[t->m_vi].env3 && !t->v[t->m_vi].stage3 && str_eq(N_MSRC[MS_ENV3], "ENV 3"));
     ok = 1;                                             /* the attack over 100 ticks: SOFT halfway low, PUNCH high */
     n = eg_run(63, 1, 200, 50, &vs); ok &= n >= 90 && n <= 110 && vs < (1 << 23) * 6 / 10;
     n = eg_run(-63, 1, 200, 50, &vp); ok &= n >= 90 && n <= 110 && vp > (1 << 23) * 14 / 10;
@@ -779,6 +779,53 @@ static void test_lfox_pol(void)
     check("(ms14) LFO 2..4 POLARITY: UNI 0..+1 and one-sided, BI around 0; named LFO 1..4", ok);
 }
 
+/* ((ms15) the matrix in order: SOURCE and DEST step through MSRC_ORDER / MDST_ORDER, each value once; the envelopes'
+ * ATK .. REL as destinations, for the block (the stored value back after); the LFOs to 200 s a cycle */
+static void test_ms15(void)
+{
+    track_t *t = &trk[0];
+    uint32_t i, seen;
+    uint64_t seen2 = 0, seen3 = 0;
+    int ok = 1;
+    char v[16];
+    const char *u;
+    for (seen = 0, i = 0; i < MS_N; i++)
+        seen |= 1u << MSRC_ORDER[i];
+    ok &= seen == (1u << MS_N) - 1u;
+    for (i = 0; i < MD_N; i++) {
+        if (MDST_ORDER[i] < 64u) seen2 |= 1ull << MDST_ORDER[i];
+        else seen3 |= 1ull << (MDST_ORDER[i] - 64u);
+    }
+    ok &= seen2 == ~0ull && seen3 == (1ull << (MD_N - 64u)) - 1u;
+    ok &= mod_order_step(MSRC_ORDER, MS_N, MS_LFO, 1) == MS_LFOB && mod_order_step(MSRC_ORDER, MS_N, MS_LFOD, 1) == MS_ENV &&
+          mod_order_step(MSRC_ORDER, MS_N, MS_ENV3, 1) == MS_SLEW && mod_order_step(MSRC_ORDER, MS_N, MS_SH, 1) == MS_M1 &&
+          mod_order_step(MSRC_ORDER, MS_N, MS_M1 + 7, 1) == MS_KEY && mod_order_step(MSRC_ORDER, MS_N, MS_EXPR, 5) == MS_EXPR &&
+          mod_order_step(MSRC_ORDER, MS_N, MS_OFF, -3) == MS_OFF;
+    ok &= mod_order_step(MDST_ORDER, MD_N, MD_PITCH, 1) == MD_E1 && mod_order_step(MDST_ORDER, MD_N, MD_E1 + 7, 1) == MD_CUT &&
+          mod_order_step(MDST_ORDER, MD_N, MD_INS + 3, 1) == MD_FX && mod_order_step(MDST_ORDER, MD_N, MD_FX + 16, 1) == MD_VEL &&
+          mod_order_step(MDST_ORDER, MD_N, MD_G1 + 7, 1) == MD_RATE && mod_order_step(MDST_ORDER, MD_N, MD_LX + 8, 1) == MD_ENVP &&
+          mod_order_step(MDST_ORDER, MD_N, MD_ENVP + 11, 1) == MD_MAC && MDST_ORDER[MD_N - 1] == MD_MAC + 7;
+    ok &= str_eq(N_MDST[MD_ENVP], "ENV1 ATK") && str_eq(N_MDST[MD_ENVP + 11], "ENV3 REL") && str_eq(N_MSRC[MS_ENV], "ENV 1");
+    check("(ms15) MOD's SOURCE and DEST in order: LFOs, ENVs, SLEW RAND S&H, MACROs, the player's; PITCH, EDIT, .., MACROs",
+          ok);
+    fresh(0, 0);                                        /* MODW (held at full) on ENV1 ATK and ENV2 SUS, for the block */
+    t->p[P_ATK] = 10;
+    t->p[P_EG2_SUS] = 100;
+    t->mw = 127;
+    slot(t, 0, MS_MODW, MD_ENVP, 32);
+    slot(t, 1, MS_MODW, MD_ENVP + 6, -32);
+    ok = mod_begin(t) && t->p[P_ATK] > 60 && t->p[P_ATK] < 80 && t->p[P_EG2_SUS] > 30 && t->p[P_EG2_SUS] < 50;
+    mod_end(t);
+    ok &= t->p[P_ATK] == 10 && t->p[P_EG2_SUS] == 100;
+    check("(ms15) ENV1 ATK, ENV2 SUS .. as destinations: AMT 32 at a full source half the range, for the block", ok);
+    ok = LFO_INC[0] > 0u && LFO_INC[0] * 50u < LFO_INC[32] && LFO_INC[32] < LFO_INC[33];
+    param_format(&TP[P_LRATE], 0, v, &u);
+    ok &= str_eq(v, "200") && str_eq(u, "s");
+    param_format(&TP[P_LRATE], 60, v, &u);
+    ok &= str_eq(u, "Hz");
+    check("(ms15) LFO RATE down to 200 s a cycle (from 32 up as before), shown in seconds below 0.1 Hz", ok);
+}
+
 /* (Skiff 1.3.2) LFO DEST PITCH's curve (voice.c lfo_pitch): squared, 63 the +-11.8 semitones it always reached, 8 the
  * +-19 cents that 1 was up to 1.3.1, 1 under a cent; deeper with every step, its sign kept; and smooth: across a
  * cycle the pitch moves by less than half a cent at a time (whole 1/16 semitones alone moved in 6.25-cent stairs) */
@@ -820,6 +867,7 @@ int main(int argc, char **argv)
     test_env3_curves();
     test_lfox_trig();
     test_lfox_pol();
+    test_ms15();
     test_vibrato();
     if (argc > 1)
         check("demos written", demos(argv[1]));

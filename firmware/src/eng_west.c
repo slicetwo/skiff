@@ -107,7 +107,7 @@ static const preset_t WEST_PRESETS[] = {
     {"FOLD LEAD", {1, 10, 20, 70, 70, WG_ENV, 40, 110}, {4, 80, 100, 50}, 0, 1, FX(0, 15, 45, 30), MORE({P_LD_SHP, 30}, {P_LRATE, 50}), TAG(PT_LEAD)},
     {"FM BELL", {7, 60, 0, 10, 64, WG_PING, 85, 127}, {0, 110, 127, 90}, 0, 0, FX(0, 30, 40, 70), TAG(PT_KEYS)},
     {"WOOD DRUM", {2, 40, 10, 50, 50, WG_PING, 25, 100}, {0, 60, 127, 30}, 0, 0, FX(0, 0, 20, 30), MORE({P_ED_PIT, 20}), TAG(PT_DRUM)},
-    {"COMPLEX PAD", {3, 25, 50, 50, 64, WG_ENV, 30, 90}, {80, 90, 110, 90}, 0, 0, FX(0, 70, 25, 80), MORE({P_LD_SHP, 40}, {P_LRATE, 30}), TAG(PT_PAD)},
+    {"COMPLEX PAD", {3, 25, 50, 50, 64, WG_ENV, 30, 90}, {80, 90, 110, 90}, 0, 0, FX(0, 70, 25, 80), MORE({P_LD_SHP, 40}, {P_LRATE, 31}), TAG(PT_PAD)},
     {"WEST GROWL", {0, 30, 0, 60, 80, WG_ENV, 20, 80}, {0, 60, 80, 30}, 0, 1, FX(15, 0, 5, 10), MORE({P_ED_SHP, 40}), TAG(PT_BASS)},
     {"PINGED FILTER", {1, 0, 0, 0, 64, WG_RING, 55, 110}, {0, 100, 127, 60}, 0, 0, FX(0, 20, 50, 50), TAG(PT_PLUCK)},
     {"RING PLUCK", {5, 80, 30, 30, 64, WG_RING, 45, 120}, {0, 90, 127, 60}, 0, 0, FX(0, 20, 50, 50), TAG(PT_PLUCK)},
