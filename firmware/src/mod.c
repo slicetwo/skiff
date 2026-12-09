@@ -174,7 +174,6 @@ static struct shx {
     uint32_t ph, rs;
     int16_t prev, cur;
 } shx[NTRK];
-static int32_t shx_sh(const track_t *t) { return shx[(uint32_t)(t - trk) % NTRK].cur; }
 static int32_t shx_slew(const track_t *t)
 {
     const struct shx *s = &shx[(uint32_t)(t - trk) % NTRK];
@@ -192,9 +191,10 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
     switch (s) {
     case MS_SH:                                         /* ((ms16) the S&H page's clock) */
-        return shx_sh(t);
-    case MS_SLEW:                                       /* (1.3) the cycle before's value .. this one's, ((ms16) over SLEW) */
-        return shx_slew(t);
+        return shx[(uint32_t)(t - trk) % NTRK].cur;
+    case MS_SLEW:                                       /* (1.3) the cycle before's value .. this one's, ((ms16) over SLEW;
+                                                         * in flash: AUDIO_FAR, from the ISR's RAM code) */
+        return AUDIO_FAR(shx_slew)(t);
     case MS_LFO:
         return lfo;
     case MS_LFOB:
