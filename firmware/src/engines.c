@@ -19,6 +19,8 @@ static void *eng_part(const track_t *t);
 #include "eng_drumx.c"          /* (Skiff) DRUM-X: JIANT FM's drum engine (drumx_voice.c, GPL-3.0-only) */
 #include "eng_noise.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
+#include "eng_table.c"          /* ((mutable-seq, ms14) TABLE: wavetables */
+#include "eng_west.c"           /* ((ms14) WEST: a west-coast complex oscillator */
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
 #if FELUCCA_FM4
 #include "eng_digital.c"        /* DIGITAL: four-operator FM (retired; FELUCCA_FM4=1 builds it) */
@@ -99,6 +101,8 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_FM4_GONE,               /* 13: reserved (FELUCCA_SLICE=0 builds without SLICE: never offered, eng_ok) */
 #endif
     &ENG_DRUMX,                  /* 14 (ENGI_DRUMX, Skiff) */
+    &ENG_TABLE,                  /* 15 (ENGI_TABLE, (mutable-seq, ms14)) */
+    &ENG_WEST,                   /* 16 (ENGI_WEST) */
 };
 
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
@@ -143,6 +147,8 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     10,                          /* DRUM */
 #endif
     14,                          /* DRUM-X */
+    15, 16,                      /* ((mutable-seq, ms14) TABLE WEST: on the unit the EDIT layer's keys hold them (14 shown);
+                                  * a build with DRUM and SLICE too has WEST on the ENGINE knob alone */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them

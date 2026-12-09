@@ -124,7 +124,7 @@ static __attribute__((noinline)) void lfox_tick(track_t *t)
             if (sm > 64)
                 x = lfox_fold(x, sm - 64);
         }
-        l->out = (int16_t)(mode == LXM_SHOT ? (x + 32767) >> 1 : x);
+        l->out = (int16_t)(mode == LXM_SHOT || p[P_XPOL(j)] ? (x + 32767) >> 1 : x);   /* ((ms14) UNI: 0..+1, as SHOT) */
     }
 }
 

@@ -92,16 +92,16 @@ static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
-static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2",
-                                    "S&H", "SLEW", "LFO B", "LFO C", "LFO D",
+static const char *const N_MSRC[] = {"OFF", "LFO 1", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2",
+                                    "S&H", "SLEW", "LFO 2", "LFO 3", "LFO 4",
                                     "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV3"};   /* ((phase 9) ENV2; (1.3) S&H SLEW;
                                                          * (mutable-seq) LFO B..D) */
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
                                      "DEPTH", "VEL", "TIME",   /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
                                      "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
-                                     "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE",
-                                     "D RATE", "D SHAPE", "D SLOPE",
+                                     "2 RATE", "2 SHAPE", "2 SLOPE", "3 RATE", "3 SHAPE", "3 SLOPE",
+                                     "4 RATE", "4 SHAPE", "4 SLOPE",
                                      "INS A", "INS B", "INS C", "INS MIX",   /* ((mutable-seq) the INSERT's) */
                                      "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D",
                                      "DLY>REV", "DLY>CHO", "REV SIZE", "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE",
@@ -116,7 +116,7 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
 #else
                                              "-",
 #endif
-                                             "DRUM-X",
+                                             "DRUM-X", "TABLE", "WEST",
 };
 
 #define PD(l, f, mn, mx, df) {l, 0, mn, mx, df, f, 0}
@@ -190,10 +190,10 @@ static const param_desc_t TP[P_COUNT] = {
 /* (mutable-seq) LFO B, C, D (lfox.c) in DIGITAL's reclaimed ids: RATE as LFO's, SHAPE (exponential .. linear .. sine
  * .. logarithmic .. steps), SLOPE (ramp down .. triangle .. ramp up), SMOOTH (rounded .. as drawn .. folded), MODE,
  * SYNC as LFO 2's */
-#define LFOX(k) [P_X##k##RATE] = PD(#k " RATE", F_INT, 0, 127, 40), [P_X##k##SHAPE] = PD(#k " SHAPE", F_INT, 0, 127, 64), \
-                [P_X##k##SLOPE] = PD(#k " SLOPE", F_INT, 0, 127, 64), [P_X##k##SMOOTH] = PD(#k " SMOOTH", F_INT, 0, 127, 64), \
-                [P_X##k##MODE] = PE(#k " MODE", N_LXMODE, 0), [P_X##k##SYNC] = PE(#k " SYNC", N_LSYNC, 0)
-    LFOX(B), LFOX(C), LFOX(D),
+#define LFOX(k, n) [P_X##k##RATE] = PD(#n " RATE", F_INT, 0, 127, 40), [P_X##k##SHAPE] = PD(#n " SHAPE", F_INT, 0, 127, 64), \
+                [P_X##k##SLOPE] = PD(#n " SLOPE", F_INT, 0, 127, 64), [P_X##k##SMOOTH] = PD(#n " SMOOTH", F_INT, 0, 127, 64), \
+                [P_X##k##MODE] = PE(#n " MODE", N_LXMODE, 0), [P_X##k##SYNC] = PE(#n " SYNC", N_LSYNC, 0)
+    LFOX(B, 2), LFOX(C, 3), LFOX(D, 4),         /* ((ms14) shown as LFO 2, 3, 4: LFO 1 the first) */
 #undef LFOX
     MSLOT(5), MSLOT(6), MSLOT(7), MSLOT(8),               /* ((mutable-seq) slots 5..8) */
 #endif
@@ -224,7 +224,8 @@ static const param_desc_t TP[P_COUNT] = {
     [P_EG3_REL] = PD("RELEASE", F_TIME, 0, 127, 40),
     [P_LSYNC] = PE("SYNC", N_LSYNC, 0),            /* (1.3, #16) OFF: RATE in Hz, as before */
     [P_LTRIG] = PE("TRIG", N_LTRIG, 0),            /* .. NOTE: from its PHASE at each note, as before */
-    [P_LPOL] = PE("POLARITY", N_LPOL, 0),          /* .. BI: around the value, as before */
+    [P_LPOL] = PE("POLARITY", N_LPOL, 0),
+    [P_XBPOL] = PE("2 POL", N_LPOL, 0), [P_XCPOL] = PE("3 POL", N_LPOL, 0), [P_XDPOL] = PE("4 POL", N_LPOL, 0),   /* ((ms14)) */          /* .. BI: around the value, as before */
     [P_SPRD] = PD("SPREAD", F_PCT, 0, 127, 0),     /* (1.3) 0: every voice on PAN, as before */
     [P_ITYPE] = PE("TYPE", N_ITYPE, 0),            /* (1.3) the INSERT: OFF as before */
     [P_IA] = PD("A", F_PCT, 0, 127, 64),
@@ -709,16 +710,18 @@ static const page_t PAGES[] = {
     {"ENV 2", FAM_ENV, SC_TRACK, GR_ADSR, {P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL}},   /* (Skiff phase 9) MOD's ENV2 */
     {"ENV 3", FAM_ENV, SC_TRACK, GR_ADSR, {P_EG3_ATK, P_EG3_DEC, P_EG3_SUS, P_EG3_REL}},   /* ((mutable-seq) MOD's ENV3, */
     {"CURVES", FAM_ENV, SC_TRACK, GR_CURVE, {P_ECRV, P_EG2CRV, P_EG3CRV, 0xFF}},          /* the three's CURVEs) */
-    {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
-    {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, P_ESYNC}},   /* (1.3, #16) SYNC TRIG POLARITY; (2.0)
+    {"LFO 1", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},   /* ((ms14) LFO, LFO 2 before: LFO 2..4
+                                                                               * the three below) */
+    {"LFO 1 MORE", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, P_ESYNC}},   /* (1.3, #16) SYNC TRIG POLARITY; (2.0)
                                                                                * ENV SYNC, ENV DEST's of before */
     /* (mutable-seq) LFO B, C, D (lfox.c): each its RATE SHAPE SLOPE SMOOTH, then the three's MODE and SYNC */
 #if !FELUCCA_FM4
-    {"LFO B", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBRATE, P_XBSHAPE, P_XBSLOPE, P_XBSMOOTH}},
-    {"LFO C", FAM_LFO, SC_TRACK, GR_LFOX, {P_XCRATE, P_XCSHAPE, P_XCSLOPE, P_XCSMOOTH}},
-    {"LFO D", FAM_LFO, SC_TRACK, GR_LFOX, {P_XDRATE, P_XDSHAPE, P_XDSLOPE, P_XDSMOOTH}},
+    {"LFO 2", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBRATE, P_XBSHAPE, P_XBSLOPE, P_XBSMOOTH}},
+    {"LFO 3", FAM_LFO, SC_TRACK, GR_LFOX, {P_XCRATE, P_XCSHAPE, P_XCSLOPE, P_XCSMOOTH}},
+    {"LFO 4", FAM_LFO, SC_TRACK, GR_LFOX, {P_XDRATE, P_XDSHAPE, P_XDSLOPE, P_XDSMOOTH}},
     {"LFO MODES", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBMODE, P_XCMODE, P_XDMODE, 0xFF}},
     {"LFO SYNCS", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBSYNC, P_XCSYNC, P_XDSYNC, 0xFF}},
+    {"LFO POLS", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBPOL, P_XCPOL, P_XDPOL, 0xFF}},   /* ((ms14)) */
 #endif
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},   /* KNOB 1: the route (mod_ui_route; (2.0,
                                                                          * D 1A) LFO DEST and ENV DEST are its first 7) */

@@ -1327,7 +1327,7 @@ static void lfox_draw(const track_t *t, uint32_t j, int32_t x0, int32_t w, int32
     if (mode != LXM_SHOT || l->run)
         cv_rect(x0 + clamp(x, 1, w - 2) - 2, cy - v * a / 32768 - 2, 5, 5, T_ACCENT);
 }
-/* LFO B, C, D: the page's LFO large, its MODE (and SYNC) over it; LFO MODES, SYNCS: the three side by side, each with
+/* LFO 2, 3, 4 ((ms14) B, C, D before): the page's LFO large, its MODE (and SYNC) over it; LFO MODES, SYNCS: the three side by side, each with
  * its own value under it */
 static void graph_lfox(const track_t *t, const page_t *pg, uint16_t c)
 {
@@ -1350,8 +1350,9 @@ static void graph_lfox(const track_t *t, const page_t *pg, uint16_t c)
         int32_t x0 = PANEL_X0 + (int32_t)j * 77, w = 66;
         uint32_t f = pg->id[0] == P_XBSYNC ? LXF_SYNC : LXF_MODE;
         int32_t v = t->p[P_LX(j, f)];
-        const char *n = f == LXF_SYNC ? N_LSYNC[(uint32_t)v % NELEM(N_LSYNC)] : N_LXMODE[(uint32_t)v % 3u];
-        b[0] = (char)('B' + j);
+        const char *n = pg->id[0] == P_XBPOL ? N_LPOL[(uint32_t)t->p[P_XPOL(j)] & 1u] :
+                        f == LXF_SYNC ? N_LSYNC[(uint32_t)v % NELEM(N_LSYNC)] : N_LXMODE[(uint32_t)v % LXM_N];
+        b[0] = (char)('2' + j);                         /* ((ms14) LFO 2..4) */
         b[1] = 0;
         cv_text(x0 + w / 2 - text_w(&AF_S, b) / 2, 4, &AF_S, b, T_TEXT);
         lfox_draw(t, j, x0, w, graph_ht / 2, 26 * graph_ht / 100, c);
@@ -2051,7 +2052,8 @@ static const char *eng_abbr(const char *name)
                                        {"PHASE", "PHAS"}, {"LOFI", "LOFI"},
                                        {"SAMPLE", "SMPL"}, {"VOICE", "VOCL"}, {"TRIO", "TRIO"}, {"WHEEL", "WHEL"},
                                        {"GRAIN", "GRAN"}, {"PHYS", "PHYS"}, {"DRUM", "DRUM"},
-                                       {"NOISE", "NOIS"}, {"FM6", "FM6"}, {"SLICE", "SLCE"}, {"DRUM-X", "DRMX"}};
+                                       {"NOISE", "NOIS"}, {"FM6", "FM6"}, {"SLICE", "SLCE"}, {"DRUM-X", "DRMX"},
+                                       {"TABLE", "TABL"}, {"WEST", "WEST"}};
     uint32_t i;
     for (i = 0; i < sizeof A / sizeof A[0]; i++)
         if (str_eq(name, A[i][0]))

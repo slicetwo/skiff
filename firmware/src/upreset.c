@@ -63,8 +63,11 @@
 #define UP_VER_GRID 5u                           /* 2 with a drum grid as the pattern (see the top) */
 #define UP_VER_SID 6u                            /* ((2.0) by stored id, no pattern: see the top) */
 #define UP_SIDS (UP_PMAX * 2u + 32u)             /* (.. its room: the parameters' and the pattern's bytes) */
-#define UP_VER_MAP 7u                            /* ((mutable-seq) the sound's ids alone, a bitmap: see the top) */
-#define UP_MAPB 24u                              /* (its bitmap's bytes: 192 stored ids) */
+#define UP_VER_MAP7 7u                           /* ((mutable-seq) the sound's ids alone, a bitmap: see the top) */
+#define UP_VER_MAP 8u                            /* ((ms14) the same, its bitmap a byte longer (LFO 2..4's POLARITY past
+                                                  * 192 ids): what is written now; a version 7 one still reads */
+#define UP_MAPB 25u                              /* (its bitmap's bytes: 200 stored ids; version 7's 24) */
+#define UP_MB(r) ((r)->ver >= UP_VER_MAP ? UP_MAPB : 24u)
 #define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
 typedef struct {
     uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored ((2.0) v6: the ids) */
@@ -97,14 +100,14 @@ static int up_valid(const up_rec_t *r)
     if (!(r->used == UP_USED && r->ver >= (FELUCCA_LEGACY ? 1u : 4u) && r->engine < NENGINES &&
           (FELUCCA_LEGACY || FELUCCA_FM4 || r->engine != ENGI_DIGITAL) &&
           (SKIFF_DRUM || r->engine != ENGI_DRUM) && r->np >= 8u &&   /* ((ms13) a DRUM sound: none without DRUM) */
-          r->np <= (r->ver >= UP_VER_MAP ? UP_SIDS - UP_MAPB : r->ver >= UP_VER_SID ? UP_SIDS : r->ver >= 4u ? UP_PMAX * 2u
+          r->np <= (r->ver >= UP_VER_MAP7 ? UP_SIDS - UP_MB(r) : r->ver >= UP_VER_SID ? UP_SIDS : r->ver >= 4u ? UP_PMAX * 2u
                                                                                                           : UP_PMAX) &&
           r->ver <= UP_VER_MAP && r->name[0])) return 0;
-    if (r->ver >= UP_VER_MAP) {                          /* ((mutable-seq) as many values as the bitmap has ids) */
+    if (r->ver >= UP_VER_MAP7) {                         /* ((mutable-seq) as many values as the bitmap has ids) */
         uint32_t n = 0;
-        for (uint32_t i = 0; i < UP_MAPB * 8u; i++) n += (r->sid[i >> 3] >> (i & 7u)) & 1u;
+        for (uint32_t i = 0; i < UP_MB(r) * 8u; i++) n += (r->sid[i >> 3] >> (i & 7u)) & 1u;
         if (n != r->np) return 0;
-        for (uint32_t i = 0; i < r->np; i++) if (r->sid[UP_MAPB + i] > 191u) return 0;
+        for (uint32_t i = 0; i < r->np; i++) if (r->sid[UP_MB(r) + i] > 191u) return 0;
         return 1;
     }
     if (r->ver >= 4u) for (uint32_t i = 0; i < r->np; i++) if (r->sid[i] > 191u) return 0;
@@ -145,13 +148,13 @@ _Static_assert(UP_MAPB * 8u >= SID_COUNT, "v7: the bitmap");
 static int16_t up_param(const up_rec_t *r, uint32_t id)   /* (the stored value of parameter id; -999: none there) */
 {
     uint32_t s = p_sid(id), i, n = 0;
-    if (r->ver < UP_VER_MAP)
+    if (r->ver < UP_VER_MAP7)
         return r->ver >= UP_VER_SID ? (s < r->np ? up_value(r, s) : -999) : -999;
-    if (s >= UP_MAPB * 8u || !((r->sid[s >> 3] >> (s & 7u)) & 1u))
+    if (s >= UP_MB(r) * 8u || !((r->sid[s >> 3] >> (s & 7u)) & 1u))
         return -999;
     for (i = 0; i < s; i++)
         n += (r->sid[i >> 3] >> (i & 7u)) & 1u;
-    return (int16_t)((int32_t)r->sid[UP_MAPB + n] - 64);
+    return (int16_t)((int32_t)r->sid[UP_MB(r) + n] - 64);
 }
 static uint32_t up_nsound(void)                  /* (the values a version 7 record holds today) */
 {
@@ -204,14 +207,14 @@ static void up_params(const up_rec_t *r, int16_t *out, const int16_t *def)
 {
     int16_t values[UP_SIDS];                     /* (a record by count's np: up_valid keeps it below) */
     uint32_t i;
-    if (r->ver >= UP_VER_MAP) {                          /* ((mutable-seq) by the bitmap) */
+    if (r->ver >= UP_VER_MAP7) {                         /* ((mutable-seq) by the bitmap) */
         uint32_t n = 0;
         for (i = 0; i < P_COUNT; i++)
             out[i] = def[i];
-        for (i = 0; i < UP_MAPB * 8u && n < r->np; i++)
+        for (i = 0; i < UP_MB(r) * 8u && n < r->np; i++)
             if ((r->sid[i >> 3] >> (i & 7u)) & 1u) {
                 if (sid_p(i) < P_COUNT)
-                    out[sid_p(i)] = (int16_t)((int32_t)r->sid[UP_MAPB + n] - 64);
+                    out[sid_p(i)] = (int16_t)((int32_t)r->sid[UP_MB(r) + n] - 64);
                 n++;
             }
         return;

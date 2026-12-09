@@ -3747,10 +3747,12 @@ static int test_quick_layers(void)
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
-    key_down(white(NENG_SHOWN - 2u)); key_up(white(NENG_SHOWN - 2u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (the key before the last: DRUM) */
-    key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUMX;                  /* (the last key: (Skiff) DRUM-X) */
+    key_down(white(eng_rank(ENGI_DRUM))); key_up(white(eng_rank(ENGI_DRUM))); frame();
+    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (DRUM's key) */
+    key_down(white(eng_rank(ENGI_DRUMX))); key_up(white(eng_rank(ENGI_DRUMX))); frame();
+    ok &= TSEL->eng_req == ENGI_DRUMX;                  /* ((Skiff) DRUM-X's; ((ms14) TABLE WEST after it) */
+    key_down(white(LY_INIT - 1u)); key_up(white(LY_INIT - 1u)); frame();
+    ok &= TSEL->eng_req == eng_vis(LY_INIT - 1u);       /* (the last key: the last engine it reaches) */
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == TP[P_SLCR].def;   /* ((mutable-seq) SLICER: the sound's) */
     btn_up(B_EDIT); frame();
@@ -3768,7 +3770,7 @@ static int test_quick_layers(void)
     }
     btn_up(B_EDIT); frame();
     bad += check("  every engine one can pick has its white key from F3 (NENG_SHOWN, not a fixed count; never DIGITAL)",
-                 ok && a == NENG_SHOWN);
+                 ok && a == LY_INIT);                 /* ((ms14) all the engines when they fit: not with DRUM and SLICE) */
     set_engine_of(TSEL, 0);
     lay_combo(B_EDIT, white(eng_rank(3))); key_up(white(eng_rank(3))); frame();
     turn(EN_K2, 1);
@@ -4409,8 +4411,9 @@ static int test_bughunt_ui2(void)
         bad += check("piano roll: the C-1 label stays inside the panel (every palette)", !out);
     }
     {   /* 7. EDIT: INIT is drawn in the cell after the engines, and that cell's white key is the one that inits */
-        uint32_t p, ok = LY_INIT == NENG_SHOWN && LY_INIT < 16u;      /* (layer_edit: INIT in cell NENG_SHOWN) */
-        for (p = NENG_SHOWN; p < 16u; p++) {
+        uint32_t p, ok = LY_INIT == (NENG_SHOWN < 15u ? NENG_SHOWN : 15u) && LY_INIT < 16u;   /* (layer_edit: INIT in
+                                                         * the cell after the engines, (ms14) at most G5's) */
+        for (p = LY_INIT; p < 16u; p++) {
             ui_power_on(); go_home(); frame();
             btn_down(B_EDIT); key_down(white(p)); frame(); frames(50);
             ok &= (ui.confirm == CF_INIT_SOUND) == (p == LY_INIT);
@@ -4561,10 +4564,11 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUMX && eng_step(ENGI_DRUMX, -1) == ENGI_DRUM);
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_WEST && eng_step(ENGI_WEST, -1) == ENGI_TABLE &&
+                 eng_step(ENGI_TABLE, -1) == ENGI_DRUMX && eng_step(ENGI_DRUMX, -1) == ENGI_DRUM);
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
-                                            "PHYS", "NOISE", "SLICE", "DRUM", "DRUM-X"};
+                                            "PHYS", "NOISE", "SLICE", "DRUM", "DRUM-X", "TABLE", "WEST"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -4579,7 +4583,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DRUM-X (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DRUM-X TABLE WEST (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
 #if FELUCCA_LEGACY                                     /* ((2.0) the converter's: fm4_convert.c) */
@@ -6344,9 +6348,9 @@ static int test_layer_lock(void)
     go_title("ENV"); frame();
     shift_lock(B_GLO); frames(100);
     press(B_LFO);
-    ok = !ui.lock && !ui.layer && str_eq(cur_page()->title, "LFO");
+    ok = !ui.lock && !ui.layer && str_eq(cur_page()->title, "LFO 1");
     shift_lock(B_SCL); frames(100);
-    ok &= ui.lock == LAYER_SCL && str_eq(cur_page()->title, "LFO");
+    ok &= ui.lock == LAYER_SCL && str_eq(cur_page()->title, "LFO 1");
     press(B_HOME); frames(16);
     ok &= !ui.lock && !ui.layer && ui.home;
     shift_lock(B_GLO); frames(100);
@@ -8714,12 +8718,12 @@ static int test_u3(void)
     frame();
     bad += check("U3 N3: ENV on a track now FM6 (its operators the envelope): HOME, NO ENV ON FM6", ui.home && msg_is("NO ENV ON FM6"));
     ui_power_on();                                      /* N3: the MENU back onto its page */
-    go_title("LFO"); frame();
+    go_title("LFO 1"); frame();
     hold(B_HOME);
     ok = ui.menu == 1;
     press(B_HOME);
     bad += check("U3 N3: the MENU closes back onto the page it was opened over (LFO)", ok && !ui.menu && !ui.home &&
-                 str_eq(cur_page()->title, "LFO"));
+                 str_eq(cur_page()->title, "LFO 1"));
     ui_power_on();                                      /* N6: GLO's count */
     press(B_GLO); frame();
     page_title(ti);

@@ -64,7 +64,8 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M7SRC == P
 #define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || ((s) >= MS_SH && (s) != MS_ENV3))
 /* (#16) a UNI LFO is one-sided, as ENV; ((mutable-seq) so is a ONE-SHOT LFO B..D) */
 #define MS_ONESIDED(t, s) (((s) == MS_LFO && (t)->p[P_LPOL]) || \
-                           ((s) >= MS_LFOB && (s) <= MS_LFOD && (t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT))
+                           ((s) >= MS_LFOB && (s) <= MS_LFOD && ((t)->p[P_LX((s) - MS_LFOB, LXF_MODE)] == LXM_SHOT || \
+                                                                 (t)->p[P_XPOL((s) - MS_LFOB)])))   /* ((ms14) or UNI) */
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
 #define MD_BLOCK(d) ((d) < MD_DEPTH || ((d) >= MD_INS && (d) < MD_INS + 4u))   /* (set into t->p for the block) */
 /* (mutable-seq) FX: the delay's, the reverb's, the chorus's globals, every track's slots on them summed (mod_fx; fx.c

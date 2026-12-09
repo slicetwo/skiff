@@ -63,7 +63,7 @@ _Static_assert(NTRK <= 8 && NPART < VOICES_1CORE && VOICES_2CORE <= NVOICE * NPA
                                   * sounds (fm4_convert.c), settings PER1..PER3, 1.0's FM6 bank. Only the converter
                                   * (web/conv) and its tests build them; 2.0 keeps such a record's bytes (OLD FORMAT) */
 #endif
-#define NENGINES 15u             /* (Skiff) DRUM-X (14) after SLICE (13): the other engines keep their numbers */
+#define NENGINES 17u             /* (Skiff) DRUM-X (14) after SLICE (13): the other engines keep their numbers; ((ms14) TABLE 15, WEST 16) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_SLICE 13u           /* reserved without FELUCCA_SLICE, as DIGITAL is without FELUCCA_FM4 */
 #ifndef SKIFF_DRUM
@@ -151,6 +151,8 @@ enum {                          /* per-track parameters */
                                                 * as ever .. 63 SOFT; stored ids 184, 185 */
     P_EG3_ATK, P_EG3_DEC, P_EG3_SUS, P_EG3_REL, P_EG3CRV,   /* (mutable-seq) ENV 3, MOD's ENV3 (voice.c eg3_tick):
                                                 * stored ids 186..190 */
+    P_XBPOL, P_XCPOL, P_XDPOL,                 /* ((mutable-seq, ms14) LFO 2..4's POLARITY, BI UNI (lfox.c): stored ids
+                                                * 191..193 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
@@ -234,6 +236,7 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define P_ED_FX P_M5AMT
 _Static_assert(P_FM4_LEVEL == P_M5DST, "DIGITAL's 20 ids: LFO B..D's 18, slot 5's SRC DST");
 #define P_LX(j, f) (P_XBRATE + 6u * (j) + (f))         /* LFO B + j's field f (LXF_*) */
+#define P_XPOL(j) (P_XBPOL + (j))                       /* ((ms14) its POLARITY: UNI 0..+1) */
 enum { LXF_RATE, LXF_SHAPE, LXF_SLOPE, LXF_SMOOTH, LXF_MODE, LXF_SYNC };
 enum { LXM_CYCLE, LXM_SHOT, LXM_RANDOM, LXM_TRIG, LXM_RTRIG, LXM_N };   /* LFO B..D's MODE ((mutable-seq) TRIG: CYCLE
                                                     * from its start at each note; RND TRG: RANDOM, a new value) */
@@ -281,8 +284,8 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL, MBT_VARY };             /* MARBLES' T MOD
 #define P_MBTLOCK (P_G0 + 8)                   /* .. T LOCK, X LOCK (SEQ TOOLS' black keys 1, 2: Marbles' DEJA VU buttons) */
 #define P_MBXLOCK (P_G0 + 9)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
-_Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 192u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
-               "(fewer: before LFO B..D); 192: upreset.c UP_MAPB");
+_Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 200u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
+               "(fewer: before LFO B..D); 200: upreset.c UP_MAPB");
 #define GSID_COUNT ((uint32_t)G_M1)              /* ((mutable-seq) the MACROs apart: project.c proj_pack4) */
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */
 _Static_assert(P_LPAN0 == SID_E0 && P_COUNT == P_E0 + 8u, "sid_p: the lane pans and those after them, then E0..E7");
@@ -355,6 +358,8 @@ static uint32_t gsid_get(int16_t *g, const uint8_t *b, uint32_t max)
 #define ENGI_PHYS 9u
 #define ENGI_DRUM 10u
 #define ENGI_DRUMX 14u           /* (Skiff) DRUM-X (eng_drumx.c): a drum track as DRUM's (seq.c drum_track) */
+#define ENGI_TABLE 15u           /* ((mutable-seq, ms14) TABLE (eng_table.c): wavetables */
+#define ENGI_WEST 16u            /* ((ms14) WEST (eng_west.c): the complex oscillator, folder, low-pass gate */
 #define NHEAVY 4u                /* (Skiff phase 6) the tracks that play every engine; the ones after them are light: no
                                   * PHYS, no GRAIN (engines.c eng_allowed: their state is the big one) */
 _Static_assert(NTRK >= NHEAVY, "the light tracks come after the four");

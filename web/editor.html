@@ -2352,12 +2352,12 @@ function makeMockDevice(opt = {}) {
   const NONOFF = ["OFF", "ON"], NDIV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"], NGO = ["--", "GO"], NDASH = ["--"];
   const D = (label, fmt, min, max, def, names = null, unit = "") => ({ label, fmt, min, max, def, names, unit });
   const E = (label, names, def) => D(label, F.ENUM, 0, names.length - 1, def, names);
-  const MSRC = ["OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2", "S&H", "SLEW", "LFO B", "LFO C", "LFO D", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV3"];   /* ((Skiff phase 9) ENV2;
+  const MSRC = ["OFF", "LFO 1", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "ENV2", "S&H", "SLEW", "LFO 2", "LFO 3", "LFO 4", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "ENV3"];   /* ((Skiff phase 9) ENV2;
                                                        (1.3) S&H SLEW) */
   const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
     "DEPTH", "VEL", "TIME",                        /* ((1.3) the LFO's depth; at a note: VEL, TIME) */
     "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8",
-    "B RATE", "B SHAPE", "B SLOPE", "C RATE", "C SHAPE", "C SLOPE", "D RATE", "D SHAPE", "D SLOPE", "INS A", "INS B", "INS C", "INS MIX",
+    "2 RATE", "2 SHAPE", "2 SLOPE", "3 RATE", "3 SHAPE", "3 SLOPE", "4 RATE", "4 SHAPE", "4 SLOPE", "INS A", "INS B", "INS C", "INS MIX",
     "DLY TIME", "DLY FDBK", "DLY COLR", "DLY MIX", "DLY A", "DLY B", "DLY C", "DLY D", "DLY>REV", "DLY>CHO", "REV SIZE",
     "REV DAMP", "PLT DIFF", "PLT MOD", "CHO RATE", "CHO DPTH", "CHO FDBK",   /* ((mutable-seq) the FX, the MACROs) */
     "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "GATE"];   /* ((mutable-seq) LFO B..D, the INSERT) */   /* ((mutable-seq) the generator's values (mod.c mod_gen) */
@@ -2384,7 +2384,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS"], 0), E("SYNC", NDASH, 0), E("ROUTE", ["CH1-6", "SEL"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 4, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENGINE", ["ANALOG", "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL",
-      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DRUM-X"], 0), E("SET", NGO, 0),
+      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DRUM-X", "TABLE", "WEST"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "SPRING", "HALL", "PLATE"], 0),   /* ((mutable-seq) PLATE) G_RTYPE (id 24, was G_DRCH): the reverb's model ((Skiff phase 9) HALL) */
     E("MODE", ["CHORUS", "FLANGER", "PHASER"], 0), D("FEEDBACK", F.PCT, 0, 127, 0),   /* 25, 26: (Skiff phase 9) the CHORUS bus
@@ -2595,7 +2595,27 @@ function makeMockDevice(opt = {}) {
         P("SOFT KIT", [64, 64, 56, 60, 56, 0, 0, 0], [0, 100, 127, 100]),
         P("GLITCH KIT", [64, 64, 70, 60, 64, 30, 20, 0], [0, 100, 127, 100]),
         P("TRIBAL KIT", [64, 64, 64, 64, 60, 0, 0, 0], [0, 100, 127, 100]),
-        P("LASER KIT", [64, 64, 70, 64, 64, 10, 0, 10], [0, 100, 127, 100])] },
+        P("LASER KIT", [64, 64, 70, 64, 64, 10, 0, 10], [0, 100, 127, 100])] },    /* ((mutable-seq, ms14) src/eng_table.c, src/eng_west.c) */
+    { name: "TABLE", titles: ["WAVE", "FLT"], edit: [E("BANK", ["HARM", "PULSE", "VOWEL", "FOLD", "ORGAN", "SYNC"], 0), D("WAVE", F.INT, 0, 127, 0),
+        D("DETUNE", F.INT, 0, 127, 0, null, "ct"), D("SUB", F.PCT, 0, 127, 0), D("CUTOFF", F.CUTOFF, 0, 127, 110), D("RES", F.PCT, 0, 127, 10),
+        D("DRIVE", F.PCT, 0, 127, 0), D("KEYTRK", F.PCT, 0, 127, 64)],
+      presets: [
+        P("GLASS PAD", [0, 40, 8, 0, 100, 10, 0, 48], [70, 90, 110, 90], 0, 0, [[15, 30], [9, 40]]), P("HARM SWEEP", [0, 10, 0, 0, 120, 20, 0, 64], [10, 80, 90, 60], 1, 0, [[7, 50]]),
+        P("THIN PULSE", [1, 70, 0, 40, 110, 15, 0, 64], [0, 70, 80, 40], 1), P("PWM DRIFT", [1, 30, 12, 0, 96, 10, 0, 48], [50, 90, 110, 80], 0, 0, [[15, 40], [9, 30]]),
+        P("VOWEL LEAD", [2, 64, 0, 0, 120, 10, 10, 64], [8, 80, 100, 50], 1, 0, [[15, 30], [9, 60]]), P("CHOIR", [2, 30, 10, 0, 90, 5, 0, 48], [90, 90, 115, 100], 0, 0, [[15, 20], [9, 24]]),
+        P("FOLD BASS", [3, 50, 0, 60, 80, 20, 20, 64], [0, 64, 60, 30], 1, 0, [[7, 40]]), P("FOLD PLUCK", [3, 20, 0, 0, 110, 10, 0, 64], [0, 70, 0, 50], 0, 0, [[7, 63]]),
+        P("DRAWBARS", [4, 40, 4, 0, 127, 0, 10, 0], [2, 80, 127, 30], 0), P("PERC ORGAN", [4, 90, 0, 0, 127, 0, 20, 0], [0, 60, 60, 30], 0, 0, [[7, -40]]),
+        P("SYNC SCREAM", [5, 20, 0, 0, 110, 30, 30, 64], [0, 80, 100, 40], 1, 0, [[7, 63]]), P("SYNC BELLS", [5, 100, 15, 0, 127, 0, 0, 32], [0, 70, 40, 90], 0, 0, [[15, 25], [9, 70]])] },
+    { name: "WEST", titles: ["OSC", "GATE"], edit: [E("RATIO", ["1/2", "1", "3/2", "2", "5/2", "3", "7/2", "4", "5", "6", "7", "8"], 1),
+        D("FM", F.PCT, 0, 127, 0), D("MOD>FLD", F.PCT, 0, 127, 0), D("FOLD", F.PCT, 0, 127, 40), D("SYMM", F.INT, 0, 127, 64),
+        E("GATE", ["ENV", "PING", "RING"], 0), D("DEPTH", F.PCT, 0, 127, 80), D("TONE", F.CUTOFF, 0, 127, 110)],
+      presets: [
+        P("BONGO LPG", [1, 20, 0, 40, 64, 1, 40, 127], [0, 90, 127, 40], 0), P("FOLD LEAD", [1, 10, 20, 70, 70, 0, 40, 110], [4, 80, 100, 50], 1, 0, [[15, 30], [9, 50]]),
+        P("FM BELL", [7, 60, 0, 10, 64, 1, 85, 127], [0, 110, 127, 90], 0), P("WOOD DRUM", [2, 40, 10, 50, 50, 1, 25, 100], [0, 60, 127, 30], 0, 0, [[6, 20]]),
+        P("COMPLEX PAD", [3, 25, 50, 50, 64, 0, 30, 90], [80, 90, 110, 90], 0, 0, [[15, 40], [9, 30]]), P("WEST GROWL", [0, 30, 0, 60, 80, 0, 20, 80], [0, 60, 80, 30], 1, 0, [[7, 40]]),
+        P("PINGED FILTER", [1, 0, 0, 0, 64, 2, 55, 110], [0, 100, 127, 60], 0), P("RING PLUCK", [5, 80, 30, 30, 64, 2, 45, 120], [0, 90, 127, 60], 0),
+        P("SYM SWEEP", [1, 0, 0, 90, 30, 0, 60, 110], [20, 80, 100, 60], 1, 0, [[7, 50]]), P("GONG", [11, 90, 60, 40, 64, 1, 110, 110], [0, 120, 127, 110], 0),
+        P("BUCHLA BLIP", [9, 50, 20, 60, 64, 1, 15, 127], [0, 60, 127, 20], 0)] },
   ];
   const FM6_E = ENG.findIndex((e) => e.name === "FM6"), FM6_OWN = FM6.FACTORY_PK.length, DRUM_E = ENG.findIndex((e) => e.name === "DRUM");
   /* factory PATTERNS[] (engines.c; the device loads them from SEQ > PATTERNS, presets only suggest one): absolute
@@ -2616,7 +2636,7 @@ function makeMockDevice(opt = {}) {
     [[36, 42, 42, 42, 38, 42, 36, 42, 36, 42, 42, 36, 38, 42, 46, 42], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],   /* 12 BEAT (DRUM) */
     [[48, 51, 55, 60, 63, 67, 72, 75, 48, 51, 55, 60, 63, 67, 72, 75], [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]],   /* 13 ARP */
   ];
-  for (const k of ["B", "C", "D"]) TP.push(D(k + " RATE", F.INT, 0, 127, 40), D(k + " SHAPE", F.INT, 0, 127, 64), D(k + " SLOPE", F.INT, 0, 127, 64),
+  for (const k of ["2", "3", "4"]) TP.push(D(k + " RATE", F.INT, 0, 127, 40), D(k + " SHAPE", F.INT, 0, 127, 64), D(k + " SLOPE", F.INT, 0, 127, 64),
     D(k + " SMOOTH", F.INT, 0, 127, 64), E(k + " MODE", ["CYCLE", "SHOT", "RANDOM", "TRIG", "RND TRG"], 0), E(k + " SYNC", ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"], 0));
   TP.push(E("SRC5", MSRC, 0), E("DEST5", MDST, 0));   /* ((mutable-seq) 61..80: LFO B..D, slot 5's SRC DEST, in DIGITAL's ids) */
   TP[8] = D("AMT5", F.BIPCT, -64, 63, 0);           /* ((mutable-seq) 8: slot 5's AMT, once FX) */
@@ -2651,7 +2671,9 @@ function makeMockDevice(opt = {}) {
   TP.push(D("ENV", F.INT, -63, 63, 0), D("ENV 2", F.INT, -63, 63, 0),   /* 176..182: (mutable-seq) the CURVES, ENV 3 */
     D("ATTACK", F.TIME, 0, 127, 0), D("DECAY", F.TIME, 0, 127, 60), D("SUSTAIN", F.PCT, 0, 127, 0),
     D("RELEASE", F.TIME, 0, 127, 40), D("ENV 3", F.INT, -63, 63, 0));
-  const P_COUNT = 191, G_COUNT = 55, NSTEP = 64, P_E0 = 183, G_ENGSEL = 20, P_SLCR = 45;
+  TP.push(E("2 POL", ["BI", "UNI"], 0), E("3 POL", ["BI", "UNI"], 0), E("4 POL", ["BI", "UNI"], 0));   /* 183..185: (ms14)
+                                                    LFO 2..4's POLARITY */
+  const P_COUNT = 194, G_COUNT = 55, NSTEP = 64, P_E0 = 186, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* six tracks (firmware v3; Skiff phase 6), a synth part each; engine / preset / p / step below are the selected track's */
@@ -3547,7 +3569,7 @@ function enumShown(d) {
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
 const ENGINE_ORDER = ["ANALOG", "FM6", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE",
-  "SLICE", "DRUM", "DRUM-X"];
+  "SLICE", "DRUM", "DRUM-X", "TABLE", "WEST"];   /* ((ms14)) */
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")

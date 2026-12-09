@@ -580,16 +580,20 @@ buttons pressed into a locked loop: that section loops exactly, whatever DEJA VU
 **G1..G8**: the generator's values (MARBLES' SPREAD .. T BIAS, GRIDS' MAP X .. HAT, EUCLID's lanes' HITS) at each
 step, from any source (LFO, ENV, MODW, S&H, ..).
 
-### LFO B, C, D and the 8-slot matrix (mutable-seq)
+### LFO 2, 3, 4 and the 8-slot matrix (mutable-seq)
 
-Each track has three more LFOs after Mutable Instruments' Tides (its ideas; none of its code), on LFO › **LFO B**,
-**LFO C**, **LFO D**: RATE, SHAPE (exponential › linear › sine › logarithmic › steps), SLOPE (ramp down › triangle ›
+(ms14) The LFOs are numbered: the first is **LFO 1** (its pages **LFO 1** and **LFO 1 MORE**, the latter "LFO 2"
+before), the three below **LFO 2**, **LFO 3**, **LFO 4** (B, C, D before), in the pages and the matrix alike.
+
+Each track has three more LFOs after Mutable Instruments' Tides (its ideas; none of its code), on LFO › **LFO 2**,
+**LFO 3**, **LFO 4**: RATE, SHAPE (exponential › linear › sine › logarithmic › steps), SLOPE (ramp down › triangle ›
 ramp up: where the rise ends) and SMOOTH (below the middle a lowpass that rounds it alike at any rate; above it a
 wavefolder). **LFO MODES**: CYCLE (free, bipolar), SHOT (one cycle from each note, 0..+1 and resting at its end: an
 attack-decay envelope) or RANDOM (a new value each cycle, glided to along SHAPE's curve; SHAPE at its top: sample and
-hold). **LFO SYNCS**: as LFO 2's SYNC, a note value of the tempo (RATE then does nothing). Each LFO has its own random
-generator. They are the matrix's sources **LFO B**, **LFO C**, **LFO D**, and their RATE, SHAPE and SLOPE are its
-destinations (**B RATE** .. **D SLOPE**): an LFO can sweep another, or itself.
+hold). **LFO SYNCS**: as LFO 1's SYNC, a note value of the tempo (RATE then does nothing). (ms14) **LFO POLS**: each
+one's POLARITY, BI (around the value, as before) or UNI (0..+1, one way, as LFO 1's UNI; SHOT is always so). Each LFO
+has its own random generator. They are the matrix's sources **LFO 2**, **LFO 3**, **LFO 4**, and their RATE, SHAPE and
+SLOPE are its destinations (**2 RATE** .. **4 SLOPE**): an LFO can sweep another, or itself.
 
 The matrix also reaches the track's INSERT (**INS A**, **INS B**, **INS C**, **INS MIX**; A..C named by its TYPE once
 one is on, e.g. CUTOFF RES SHAPE for FILTR), for the block, as DIST and the sends.
@@ -620,7 +624,7 @@ CLOUDS are gone: projects saved with them load as DIFFUSE.)
 
 **REV TONE** (after REVERB): **LOW CUT** and **HIGH CUT** filter the reverb's send, so long tails stay clear. **DUCK** turns the reverb's tail down while its send plays, so it blooms in the gaps.
 
-**LFO B–D MODE** adds **TRIG** (CYCLE, restarted from the top at each note, like LFO 1's TRIG NOTE) and **RND TRG** (RANDOM, heading for a new value at each note).
+**LFO 2–4 MODE** adds **TRIG** (CYCLE, restarted from the top at each note, like LFO 1's TRIG NOTE) and **RND TRG** (RANDOM, heading for a new value at each note).
 
 **GATE** is a MOD destination: the steps' and the ARP's note length (GATE), moved by any source, from 1 to 127.
 
@@ -671,6 +675,9 @@ records of before load with every CURVE at 0 and ENV 3 at its defaults), user so
 No browser editor (Skiff Studio, USB SysEx editing, user sample upload, backups) and no cast; no song (SONG ON / ONCE,
 an entry's own sound): the pattern lists A..P stay, with REPS and CHAIN. The firmware updater over USB stays. No user
 sample slots either (only the editor fills USR1..3: they show, empty). Main RAM freed by both: about 7.5 KB.
+
+(ms14) With TABLE and WEST, fourteen engines; the EDIT layer's white keys F3 › E5 hold them all, INIT on F5. A build with
+DRUM and SLICE too (the host's) has sixteen: WEST there is on the ENGINE knob alone.
 
 (ms13) No DRUM (the General MIDI kit engine) and no SLICE (its BREAK and FUNK loops gone from flash, and its presets
 with them): DRUM-X is the drum engine, T4 and T6 start on it, and a DRUM sound or track of before loads as DRUM-X's
@@ -788,6 +795,20 @@ In the order the device lists them:
   two patches A and B with MORPH between them; one kit a project, edited on EDIT › SOUND, a sound at a time. Its
   presets FACTORY KIT, DEEP KIT, CLICK KIT, INDUSTRIAL, SOFT KIT, GLITCH KIT, TRIBAL KIT and LASER KIT each load a
   kit of their own (SAVE held brings the one before back); OWN KIT and HADRON KIT keep the project's kit
+- **TABLE** ((mutable-seq, ms14)): wavetables. BANK picks six banks of eight single cycles made for it
+  (tools/gen_wavetables.py): HARM (sine › saw), PULSE (square › a 3 % pulse), VOWEL (U O A AE E I ER Y), FOLD (a sine
+  folded deeper and deeper), ORGAN (drawbar settings), SYNC (a saw synced at 1 › 6 times). WAVE sweeps through them,
+  crossfading (ENV DEST, LFO DEST and the matrix's SHP move it); DETUNE a second oscillator that many cents up, SUB a
+  sine an octave down, then DRIVE and a resonant low-pass (CUTOFF, RES, KEYTRK). Each wave is played from its
+  integral (a box filter over the sample, as Plaits does: high notes fold back far less, no mipmaps)
+- **WEST** ((ms14)): a west-coast complex oscillator (after the Buchla 259 / 292 and Make Noise's DPO and Optomix).
+  OSC: RATIO (the modulator's, 1/2 › 8), FM (through zero, index up to 4), MOD>FLD (the modulator on the fold), FOLD (a
+  sine folder: a plain sine at 0; ENV DEST, LFO DEST and the matrix's SHP move it). GATE: SYMM (the folder's offset:
+  even harmonics), GATE and its knob, TONE (the filter's corner open). The low-pass gate opens and shuts its filter and
+  its level together, as a vactrol: quick to open, slow to close, slower as it darkens. GATE **ENV**: the envelope
+  drives it, DEPTH how far it shuts (0: a plain low-pass). **PING**: each note strikes it and it dies away on its own
+  over DECAY, 17 ms › seconds (the Buchla bongo: keep the ADSR's SUSTAIN up). **RING**: as PING with the filter near
+  self-oscillation and the strike's click sent into it, so it rings at its corner as that falls (a pinged filter)
 
 **SLICER** (FX › SLICER, every track): a tempo-synced 16-step gate or stutter, with 16 patterns.
 

@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""(mutable-seq, ms14) TABLE's wavetables (eng_table.c): six banks of eight single cycles, all made here.
+
+Each wave is a sum of harmonics (at most WT_H), its peak 1. What is stored is its integral over the cycle, in WT_N
+points and a guard point, scaled to fill int16 (WT_I), and the scale (WT_G: the integral's peak in index units, Q8):
+the engine plays the difference of the integral between two samples over the phase step, a box filter over the
+sample (first-order antialiasing, no mipmaps; the idea Mutable Instruments' Plaits uses, none of its code or tables).
+
+  HARM   sine .. saw: more harmonics wave by wave (each rolled off, no ringing)
+  PULSE  square .. a 3 % pulse
+  VOWEL  U O A AE E I ER Y: a voice's harmonics under three formants
+  FOLD   a sine through a sine folder, deeper wave by wave
+  ORGAN  drawbar settings
+  SYNC   a saw hard-synced at 1 .. 6 times its rate
+
+usage: gen_wavetables.py OUT.h"""
+import math
+import sys
+
+WT_N = 256
+WT_H = 80                       # harmonics at most (linear interpolation of the integral holds them well at 256)
+NS = 2048                       # points to take the numerical ones' harmonics from
+
+
+def sigma(h, n):                # Lanczos: a series cut at n without ringing
+    x = math.pi * h / (n + 1)
+    return math.sin(x) / x
+
+
+def series(amps, phases=None):
+    return [(a, (phases[i] if phases else 0.0)) for i, a in enumerate(amps)]
+
+
+def harmonics_of(f, nh=WT_H):   # f(x), x in 0..1: its sine/cosine harmonics as (amplitude, phase), 1..nh
+    xs = [f(i / NS) for i in range(NS)]
+    m = sum(xs) / NS
+    xs = [x - m for x in xs]
+    out = []
+    for h in range(1, nh + 1):
+        c = s = 0.0
+        for i, x in enumerate(xs):
+            w = 2 * math.pi * h * i / NS
+            c += x * math.cos(w)
+            s += x * math.sin(w)
+        c *= 2 / NS
+        s *= 2 / NS
+        out.append((math.hypot(c, s) * sigma(h, nh), math.atan2(c, s)))   # x ~ a sin(w + p)
+    return out
+
+
+def bank_harm():
+    out = []
+    for n in (1, 2, 3, 5, 8, 14, 28, WT_H):
+        out.append([((1.0 / h) * sigma(h, n) if h <= n else 0.0, 0.0) for h in range(1, WT_H + 1)])
+    return out
+
+
+def bank_pulse():
+    return [harmonics_of(lambda x, d=d: 1.0 if x < d else -1.0) for d in (0.5, 0.4, 0.3, 0.22, 0.15, 0.1, 0.06, 0.03)]
+
+
+def bank_vowel():
+    f0 = 110.0
+    vowels = [((300, 870, 2240), (1.0, 0.35, 0.10)),     # U
+              ((470, 1000, 2400), (1.0, 0.50, 0.12)),    # O
+              ((730, 1090, 2440), (1.0, 0.60, 0.20)),    # A
+              ((660, 1720, 2410), (1.0, 0.50, 0.25)),    # AE
+              ((530, 1840, 2480), (1.0, 0.45, 0.30)),    # E
+              ((270, 2290, 3010), (1.0, 0.30, 0.25)),    # I
+              ((490, 1350, 1690), (1.0, 0.55, 0.40)),    # ER
+              ((250, 2100, 2900), (0.9, 0.25, 0.30))]    # Y (a brighter I)
+    out = []
+    for fs, gs in vowels:
+        amps = []
+        for h in range(1, WT_H + 1):
+            f = h * f0
+            a = sum(g / (1 + ((f - F) / (60 + F * 0.06)) ** 2) for F, g in zip(fs, gs))
+            amps.append((a * (1.0 / math.sqrt(h)) * sigma(h, 36) if f < 4000 else 0.0, 0.0))
+        out.append(amps)
+    return out
+
+
+def bank_fold():
+    out = []
+    for g in (1.0, 1.6, 2.3, 3.1, 4.0, 5.2, 6.6, 8.5):
+        out.append(harmonics_of(lambda x, g=g: math.sin(g * math.pi / 2 * math.sin(2 * math.pi * x)), 48))
+    return out
+
+
+def bank_organ():
+    feet = (0.5, 1.5, 1, 2, 3, 4, 5, 6, 8)    # 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1': times the 8' (h 1 = the 16')
+    regs = ["888000000", "808000000", "008800000", "888800008", "806800400", "888888888", "800008888", "448044404"]
+    out = []
+    for r in regs:
+        amps = [0.0] * WT_H
+        for k, c in enumerate(r):
+            h = int(round(feet[k] * 2))          # in harmonics of the 16'
+            amps[h - 1] += int(c) / 8.0
+        out.append([(a, 0.0) for a in amps])
+    return out
+
+
+def bank_sync():
+    out = []
+    for r in (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0):
+        out.append(harmonics_of(lambda x, r=r: 2 * ((x * r) % 1.0) - 1, 64))
+    return out
+
+
+def table(hs):                  # the wave's integral in WT_N + 1 points (index units), its peak 1 first
+    wave = [sum(a * math.sin(2 * math.pi * (h + 1) * i / 4096 + p) for h, (a, p) in enumerate(hs) if a) for i in range(4096)]
+    pk = max(abs(w) for w in wave) or 1.0
+    w0 = 2 * math.pi / WT_N
+    integ = [sum(-(a / pk) / ((h + 1) * w0) * math.cos((h + 1) * w0 * k + p) for h, (a, p) in enumerate(hs) if a)
+             for k in range(WT_N + 1)]
+    g = max(abs(v) for v in integ)
+    return [int(round(v / g * 32767)) for v in integ], g
+
+
+def main():
+    banks = [bank_harm(), bank_pulse(), bank_vowel(), bank_fold(), bank_organ(), bank_sync()]
+    rows, gains = [], []
+    for b in banks:
+        for hs in b:
+            t, g = table(hs)
+            rows.append(t)
+            gains.append(int(round(g * 256)))
+    o = ["/* generated by tools/gen_wavetables.py: do not edit */",
+         "#define WT_BANKS %d" % len(banks), "#define WT_WAVES 8", "#define WT_N %d" % WT_N,
+         "static const int16_t WT_I[%d][%d] = {" % (len(rows), WT_N + 1)]
+    for t in rows:
+        o.append("    {" + ",".join(str(v) for v in t) + "},")
+    o.append("};")
+    o.append("static const uint16_t WT_G[%d] = {%s};" % (len(gains), ",".join(map(str, gains))))
+    open(sys.argv[1], "w").write("\n".join(o) + "\n")
+
+
+if __name__ == "__main__":
+    main()

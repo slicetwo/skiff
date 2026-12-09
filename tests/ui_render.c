@@ -1058,7 +1058,7 @@ static void setup(int s)
         ui.menu = 1; ui.menu_sel = s == S_MENU_MIDI ? MI_LCLEAR : MI_TCH6; break;
     case S_LFO2:                                       /* (1.3) LFO 2: SYNC 1/4, UNI (the README's picture) */
         TSEL->p[P_LSYNC] = 5; TSEL->p[P_LPOL] = 1; TSEL->p[P_LWAVE] = 1;
-        go_title("LFO 2"); ui.hot_col = 0; ui.hot_t = 30; break;
+        go_title("LFO 1 MORE"); ui.hot_col = 0; ui.hot_t = 30; break;
     case S_LEARN: case S_LEARN_CC:                     /* (1.3) MIDI LEARN: nothing picked; T1's CUTOFF on CC74 */
         memset(favorites.factory[ENGI_DIGITAL], 0, sizeof favorites.factory[ENGI_DIGITAL]);
         ui.ml.on = 1;
@@ -1140,7 +1140,7 @@ static void setup(int s)
     case S_ENV: go_title("ENV"); ui.hot_col = 2; ui.hot_t = 30; break;
     case S_MOD_ENV: TSEL->p[P_ED_PIT] = -8; mod_ui_route = 4; go_title("MOD"); break;   /* ((2.0, D 1A) ENV DEST's: the
                                                           * ENV's routes on MOD, its PITCH picked) */
-    case S_LFO: go_title("LFO"); break;
+    case S_LFO: go_title("LFO 1"); break;
     case S_MOD: TSEL->p[P_M1SRC] = 1; TSEL->p[P_M1DST] = 2; TSEL->p[P_M1AMT] = 40; TSEL->p[P_M2SRC] = 6;
         TSEL->p[P_M2DST] = 14; TSEL->p[P_M2AMT] = -64; mod_ui_route = MOD_SLOT0 + 1u; go_title("MOD"); break;
     case S_FX: go_title("FX"); break;
@@ -1194,7 +1194,7 @@ static void setup(int s)
     case S_VOICE_GLIDE: TSEL->p[P_GLIDE] = 60; go_title("VOICE"); ui.hot_col = 1; ui.hot_t = 30; break;
     case S_LFO_RUN:                                  /* (Skiff) the LFO 1.4 s after a note: FADE's rise, RATE's cycles */
         TSEL->p[P_LRATE] = 56; TSEL->p[P_LFADE] = 60; TSEL->lfo_t = LFO_WIN * 7u / 10u;
-        go_title("LFO");
+        go_title("LFO 1");
         break;
     case S_HOME_SCOPE:                               /* (Skiff N8) HOME tapped on HOME: the scope, a note in it (441 Hz
                                                       * and two harmonics, as audio.c would have left it) */
@@ -1421,7 +1421,7 @@ static void setup(int s)
     case S_LFOX_B: case S_LFOX_SHOT: case S_LFOX_RANDOM: case S_LFOX_MODES: case S_LFOX_SYNCS: case S_MOD_SLOT6:
     case S_SCL_PAGE2: case S_SCL_PAGE3: case S_DLY2_TAPE: case S_DLY2_DIFFUSE: case S_DLY2_MULTI: case S_DLY_SENDS:
     case S_PLATE: case S_MOD_FX: case S_MACRO_A: case S_MOD_MAC:
-        go_title("LFO"); break;
+        go_title("LFO 1"); break;
     case S_CURVES: case S_ENV_CRV: case S_ENV3:          /* ((mutable-seq) as on the unit: no DIGITAL there) */
         go_title("ENV"); break;
 #else
@@ -1459,12 +1459,12 @@ static void setup(int s)
         go_home(); ui.layer = LAYER_SCL; TSEL->p[P_SCALE] = s == S_SCL_PAGE2 ? 20 : 37; break;
     case S_LFOX_B:                                      /* ((mutable-seq) LFO B: a skewed, rounded cycle, half way */
         TSEL->p[P_XBSLOPE] = 30; TSEL->p[P_XBSHAPE] = 70; TSEL->p[P_XBSMOOTH] = 40; lfox[0][0].ph = 0x80000000u;
-        lfox[0][0].out = 9000; go_title("LFO B"); ui.hot_col = 2; ui.hot_t = 30; break;
+        lfox[0][0].out = 9000; go_title("LFO 2"); ui.hot_col = 2; ui.hot_t = 30; break;
     case S_LFOX_SHOT:                                   /* LFO C: ONE-SHOT, folded, synced */
         TSEL->p[P_XCMODE] = LXM_SHOT; TSEL->p[P_XCSLOPE] = 10; TSEL->p[P_XCSHAPE] = 20; TSEL->p[P_XCSMOOTH] = 100;
-        TSEL->p[P_XCSYNC] = 5; lfox[0][1].run = 1; lfox[0][1].ph = 0x30000000u; lfox[0][1].out = 20000; go_title("LFO C"); break;
+        TSEL->p[P_XCSYNC] = 5; lfox[0][1].run = 1; lfox[0][1].ph = 0x30000000u; lfox[0][1].out = 20000; go_title("LFO 3"); break;
     case S_LFOX_RANDOM:                                 /* LFO D: RANDOM, stepped */
-        TSEL->p[P_XDMODE] = LXM_RANDOM; TSEL->p[P_XDSHAPE] = 127; go_title("LFO D"); break;
+        TSEL->p[P_XDMODE] = LXM_RANDOM; TSEL->p[P_XDSHAPE] = 127; go_title("LFO 4"); break;
     case S_LFOX_MODES: case S_LFOX_SYNCS:               /* the three side by side */
         TSEL->p[P_XCMODE] = LXM_SHOT; TSEL->p[P_XDMODE] = LXM_RANDOM; TSEL->p[P_XDSHAPE] = 110; TSEL->p[P_XBSYNC] = 8;
         TSEL->p[P_XCSYNC] = 1; go_title(s == S_LFOX_MODES ? "LFO MODES" : "LFO SYNCS"); break;

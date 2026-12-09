@@ -133,10 +133,10 @@ static int lfo2(void)
         d->p[P_LSYNC] = 0;
     }
     ui_power_on();
-    go_title("LFO 2"); frame();
+    go_title("LFO 1 MORE"); frame();
     ok = cur_page()->id[0] == P_LSYNC && cur_page()->id[1] == P_LTRIG && cur_page()->id[2] == P_LPOL &&
          str_eq(TP[P_LSYNC].label, "SYNC") && !TSEL->p[P_LSYNC] && !TSEL->p[P_LTRIG] && !TSEL->p[P_LPOL];
-    go_title("LFO"); frame();
+    go_title("LFO 1"); frame();
     ok &= !card_dead(cur_page(), 0);
     TSEL->p[P_LSYNC] = 3;
     ok &= card_dead(cur_page(), 0);
@@ -921,7 +921,7 @@ static int env_sync(void)
           t->esync_k[0] <= (1u << 24) * CTL / bpm_quarter(60u) + 1u;
     t->p[P_ESYNC] = 0;
     song.g[G_BPM] = 120;
-    go_title("LFO 2");                                  /* ((2.0, D 1A) ENV DEST went into MOD: its SYNC on LFO 2) */
+    go_title("LFO 1 MORE");                                  /* ((2.0, D 1A) ENV DEST went into MOD: its SYNC on LFO 2) */
     ok &= cur_page()->id[3] == P_ESYNC && str_eq(TP[P_ESYNC].label, "ENV SYNC");
     bad += check("ENV SYNC: ATK / REL 1/4 at 120 BPM: a beat (22050 samples); a step a note value (1/4 -> 1/2T); twice "
                  "at half the tempo; OFF the tables; LFO 2's KNOB 4", ok);

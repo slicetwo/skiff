@@ -754,6 +754,31 @@ static void test_lfox_trig(void)
           ok && str_eq(N_LXMODE[LXM_TRIG], "TRIG") && str_eq(N_LXMODE[LXM_RTRIG], "RND TRG"));
 }
 
+/* ((ms14) LFO 2..4's POLARITY: UNI runs 0..+1 (as ONE-SHOT), a one-sided source; BI around 0 as before */
+static void test_lfox_pol(void)
+{
+    track_t *t = &trk[0];
+    lfox_t *l = lfox[0];
+    int32_t lo[3] = {99999, 99999, 99999}, hi[3] = {-99999, -99999, -99999};
+    uint32_t i, j;
+    int ok;
+    fresh(0, 0);
+    t->p[P_XBMODE] = t->p[P_XCMODE] = LXM_CYCLE; t->p[P_XDMODE] = LXM_RANDOM;
+    t->p[P_XBRATE] = t->p[P_XCRATE] = t->p[P_XDRATE] = 90;
+    t->p[P_XBPOL] = 1; t->p[P_XCPOL] = 0; t->p[P_XDPOL] = 1;
+    for (i = 0; i < 2000u; i++) {
+        blocks(1);
+        for (j = 0; j < 3u; j++) {
+            lo[j] = l[j].out < lo[j] ? l[j].out : lo[j];
+            hi[j] = l[j].out > hi[j] ? l[j].out : hi[j];
+        }
+    }
+    ok = lo[0] >= 0 && hi[0] > 30000 && lo[0] < 2000 && lo[1] < -30000 && hi[1] > 30000 && lo[2] >= 0 && hi[2] > 16000;
+    ok &= MS_ONESIDED(t, MS_LFOB) && !MS_ONESIDED(t, MS_LFOC) && MS_ONESIDED(t, MS_LFOD);
+    ok &= str_eq(N_MSRC[MS_LFOB], "LFO 2") && str_eq(N_MSRC[MS_LFOD], "LFO 4") && str_eq(N_MSRC[MS_LFO], "LFO 1");
+    check("(ms14) LFO 2..4 POLARITY: UNI 0..+1 and one-sided, BI around 0; named LFO 1..4", ok);
+}
+
 /* (Skiff 1.3.2) LFO DEST PITCH's curve (voice.c lfo_pitch): squared, 63 the +-11.8 semitones it always reached, 8 the
  * +-19 cents that 1 was up to 1.3.1, 1 under a cent; deeper with every step, its sign kept; and smooth: across a
  * cycle the pitch moves by less than half a cent at a time (whole 1/16 semitones alone moved in 6.25-cent stairs) */
@@ -794,6 +819,7 @@ int main(int argc, char **argv)
     test_env2();
     test_env3_curves();
     test_lfox_trig();
+    test_lfox_pol();
     test_vibrato();
     if (argc > 1)
         check("demos written", demos(argv[1]));
