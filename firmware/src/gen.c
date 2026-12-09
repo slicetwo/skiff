@@ -33,6 +33,7 @@ static const uint8_t GRD_LANE[3] = {0, 1, GRD_LANE_HAT};
 
 typedef struct {
     uint16_t pos;                /* steps since PLAY (or the pass: LOOP); the step playing (gen_enter) */
+    uint32_t lane;               /* ((ms17) steps since PLAY, every one: LANES' clock (lanes_apply) */
     uint8_t perturb[3];          /* GRIDS: CHAOS's push of each part, drawn at its bar's step 0 */
     uint8_t seeded;              /* MARBLES: its loops hold values (the pool starts at 0) */
     uint8_t xh, xs, th, ts;      /* MARBLES: X's and T's loop: where the next new value goes, the step it reads */
@@ -297,19 +298,78 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
 static void gen_start(void)
 {
     uint32_t i;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK; i++) {
         gen_rt[i].pos = 0xFFFFu;                /* (gen_enter: the first step is 0) */
+        gen_rt[i].lane = 0xFFFFFFFFu;
+    }
 }
 static void gen_enter(const track_t *t, uint32_t pass)
 {
     gen_rt_t *r = &gen_rt[trk_index(t)];
     r->pos = pass && t->p[P_GRST] == GRST_LOOP ? 0u : (uint16_t)(r->pos + 1u);
+    r->lane++;
+}
+/* ((mutable-seq, ms17) LANES, after monome's Kria: the pattern's steps give the rhythm (which play: LENGTH, DIR); NOTE,
+ * VEL, CHANCE and RATCH each loop on their own through the pattern's first LENGTH steps (0: OFF, the playing step's
+ * own), moving on every DIV steps, so they drift against the rhythm and each other. A lane at step k plays what was
+ * written there: the notes (a chord, its shape), the velocity and ACCENT, the chance and the trig condition, RATCH
+ * FLAM and SLIDE; where k holds nothing, the last written step before it in the lane (as Kria's rows always hold a
+ * value). Not on a TIE or a REST, nor the notes of a drum step (its hits). ahead: the next step, played early */
+static const step_t *lanes_src(const track_t *t, uint32_t k, uint32_t len)
+{
+    uint32_t i;
+    for (i = 0; i < len; i++) {
+        const step_t *s = &t->step[(k + len - i) % len];
+        if (s->time == ST_NOTE && (s->n || s->hit))
+            return s;
+    }
+    return 0;
+}
+static const step_t *lanes_apply(const track_t *t, const gen_rt_t *r, const step_t *s, uint32_t ahead, step_t *g)
+{
+    uint32_t k, on = 0;
+    for (k = 0; k < 4u; k++)
+        on |= (uint32_t)t->p[P_LNNOTE + k];
+    if (!on || s->time != ST_NOTE || (!s->n && !s->hit))
+        return s;
+    if (s != g)
+        *g = *s;
+    for (k = 0; k < 4u; k++) {
+        uint32_t len = (uint32_t)clamp(t->p[P_LNNOTE + k], 0, NSTEP), div = (uint32_t)clamp(t->p[P_LDNOTE + k], 1, 16);
+        const step_t *l;
+        if (!len)
+            continue;
+        l = lanes_src(t, ((r->lane + ahead) / div) % len, len);
+        if (!l)
+            continue;
+        switch (k) {
+        case 0:                                 /* NOTE: a melodic step's notes */
+            if (g->n && l->n) {
+                memcpy(g->note, l->note, sizeof g->note);
+                g->n = l->n;
+            }
+            break;
+        case 1:                                 /* VEL: its velocity, ACCENT */
+            g->vel = l->vel;
+            g->flags = (uint8_t)((g->flags & ~SF_ACCENT) | (l->flags & SF_ACCENT));
+            break;
+        case 2:                                 /* CHANCE: the chance, the trig condition */
+            g->probability = l->probability;
+            g->cond = l->cond;
+            break;
+        default:                                /* RATCH: RATCH, FLAM, SLIDE */
+            g->flags = (uint8_t)((g->flags & ~(SF_RATCH | SF_FLAM | SF_SLIDE)) | (l->flags & (SF_RATCH | SF_FLAM | SF_SLIDE)));
+            break;
+        }
+    }
+    return g;
 }
 /* the step to play for pattern step idx (early: the next one, played in this one by its NUDGE) */
 static const step_t *gen_fire(const track_t *t, uint32_t idx, step_t *g)
 {
     gen_rt_t *r = &gen_rt[trk_index(t)];
     const step_t *s = gen_make(t, r, &t->step[idx], (uint32_t)r->pos + (idx != t->seq_idx), g);
+    s = lanes_apply(t, r, s, idx != t->seq_idx, g);   /* ((ms17) LANES) */
     r->last = *s;
     return s;
 }

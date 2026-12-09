@@ -319,7 +319,7 @@ int main(void)
     ok = P_SLCR == 45 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD &&
          P_VOIC + 1 == P_LN0 && P_LN7 + 1 == P_DIR && P_DKREL + 1 == P_DTYPE && P_LDECAY7 + 1 == P_LSYNC &&
          P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_GEN &&
-         P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_ECRV && P_EG3CRV + 1 == P_XBPOL && P_XDPOL + 1 == P_SHRATE && P_SHSLEW + 1 == P_E0 && P_E0 == 189 && P_COUNT == 197;  /* ((Skiff) DIR, the ducking; phase 9: DRIVE, ENV 2, the
+         P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_ECRV && P_EG3CRV + 1 == P_XBPOL && P_XDPOL + 1 == P_SHRATE && P_SHSLEW + 1 == P_LNNOTE && P_LDRAT + 1 == P_E0 && P_E0 == 197 && P_COUNT == 205;  /* ((Skiff) DIR, the ducking; phase 9: DRIVE, ENV 2, the
                                                               * lanes; 1.3: LFO SYNC TRIG POL, SPREAD, INSERT, ENV SYNC;
                                                               * (2.0, #36) the lane pans; (2.1) the chord follow; (2.5)
                                                               * STRUM, DIR; (mutable-seq) the generators) */
@@ -407,7 +407,7 @@ int main(void)
         {   /* (its values without that one) */
             uint32_t n = 0, m = 0;
             uint8_t val[UP_SIDS];
-            for (k = 0; k < SID_COUNT; k++)
+            for (k = 0; k < UP_MAPB * 8u; k++)            /* ((ms17) the bitmap's: SIDs past it the track's) */
                 if ((sev.sid[k >> 3] >> (k & 7u)) & 1u) {
                     if (k != p_sid(P_XCRATE))
                         val[m++] = sev.sid[UP_MAPB + n];

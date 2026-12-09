@@ -195,9 +195,9 @@ int main(void)
     reset();
     trk[0].step[0] = (step_t){{60}, 1, ST_NOTE, 0, 96, 0, 0};
     bad += check("LIST captures the runtime: 29 objects (id 8 empty, id 9 the FM6 patches, (Skiff) 16..31 the pattern "
-                 "bank), runtime 2688 B ((2.0) SKF4, six tracks), the tracks' patterns written first",
+                 "bank), runtime 2816 B ((2.0) SKF4, six tracks), the tracks' patterns written first",
                  list(0, &len, &crc) == 0 && rep[2] == 29u && rep[3 + 10u * 11u] == 16u && rep[3 + 25u * 11u] == 31u &&
-                 len == PROJ_SKF->size && len == 2688u && crc == st_crc32(ED_BK_RAW, len) &&
+                 len == PROJ_SKF->size && len == 2816u && crc == st_crc32(ED_BK_RAW, len) &&
                  bank_used(0, 0) && keep_waiting() == 0u);
     bad += check("an empty project slot lists as length 0", list(2, &len, &crc) == 0 && len == 0);
     bad += check("GET of the runtime copy", get(0, 0, 64) == 0);

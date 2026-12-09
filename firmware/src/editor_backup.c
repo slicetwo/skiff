@@ -221,7 +221,7 @@ static uint32_t ed_bk_commit(void)
  * FUN9, FUN8 (before the DRUM lane levels, 1.0.x), FUN7. ((2.0) the old ones are taken, then refused at the commit) */
 static int proj_store_len(uint32_t len)
 {
-    return len == PROJ_STORE_SIZE || len == PROJ_STORE4 || len == PROJ_STORE4A || len == PROJ_STORE3 || len == PROJ_STORE2 ||
+    return len == PROJ_STORE_SIZE || len == PROJ_STORE4 || len == PROJ_STORE4A || len == PROJ_STORE4B || len == PROJ_STORE3 || len == PROJ_STORE2 ||
            len == PROJ_STORE_V9 || len == PROJ_STORE_V8 || len == PROJ_STORE_V7;
 }
 static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)

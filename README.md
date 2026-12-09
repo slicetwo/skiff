@@ -606,6 +606,15 @@ TIME .. CHO FDBK), the sequencer's (VEL, TIME, GATE, the generator's G1–G8), t
 .. 4 SLOPE), the envelopes' (new: **ENV1 ATK** .. **ENV3 REL**, ATTACK DECAY SUSTAIN RELEASE of each, AMT 64 the
 whole range), the MACROs. RAND is a new value each note.
 
+(ms17) **LANE LEN** and **LANE DIV** (SEQ, after GENERATE), after monome's Kria: the pattern's steps still give the
+rhythm (which steps play: LENGTH, DIR), but four lanes loop on their own through the pattern's first steps, so they
+drift against the rhythm and against each other. **NOTE** (the notes; a chord keeps its shape), **VEL** (velocity and
+ACCENT), **CHANCE** (the chance and the trig condition), **RATCH** (RATCH, FLAM, SLIDE): each one's LENGTH (OFF: the
+playing step's own, as before; 1–64 steps) and, on LANE DIV, its DIV (it moves on every 1–16 steps). A lane on a step
+that holds nothing plays the last written step before it, so a few written notes are enough. The graph shows the
+pattern's loop and each lane's, where each one is while playing. Not on a TIE or a REST, nor the notes of a drum
+step (its hits keep theirs; VEL CHANCE RATCH apply). With a generator on, the lanes colour what it makes.
+
 (ms16) **S&H** page (LFO): the clock of the S&H and SLEW sources, their own (LFO 1's before). **RATE** as the LFOs'
 (0.005 › 40 Hz) or **SYNC** a note value of the tempo; each tick a new random value: S&H steps to it, SLEW glides to
 it over **SLEW** of the tick (0: steps as S&H, 127: the whole tick, as before), from wherever it was.

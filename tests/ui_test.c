@@ -6032,12 +6032,16 @@ static int test_seq_tools(void)
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_GEN;                                   /* ((mutable-seq) GENERATE, its generator's */
     press(B_SEQ); frames(320);                                          /* pages only while one is on) */
+    ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "LANE LEN");   /* ((ms17) LANE LEN, LANE DIV) */
+    press(B_SEQ); frames(320);
+    ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "LANE DIV");
+    press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_EVENTS && str_eq(cur_page()->title, "AUTOMATION");
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_SONG;
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_ROLL;
-    bad += check("  a tap on NOTES: the next SEQ page ((2.0) FEEL PATTERN GENERATE AUTOMATION SONG NOTES; the hint first)",
+    bad += check("  a tap on NOTES: the next SEQ page ((2.0) FEEL PATTERN GENERATE (ms17) LANE LEN, LANE DIV, AUTOMATION SONG NOTES; the hint first)",
                  ok);
 
     /* the whole sequence: REVERSE (a note's ties stay after it), SHIFT, CLEAR, locks, LEN, silent keys, undo */

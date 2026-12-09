@@ -155,6 +155,9 @@ enum {                          /* per-track parameters */
                                                 * 191..193 */
     P_SHRATE, P_SHSYNC, P_SHSLEW,              /* ((ms16) the S&H page: the clock of S&H and SLEW (their own, LFO 1's no
                                                 * more), SLEW's glide; lfox.c shx_tick: stored ids 194..196 */
+    P_LNNOTE, P_LNVEL, P_LNPROB, P_LNRAT,      /* ((ms17) LANES, after Kria: each its own loop LENGTH through the pattern
+                                                * (0: OFF, the step's own), gen.c lanes_apply: stored ids 197..204 */
+    P_LDNOTE, P_LDVEL, P_LDPROB, P_LDRAT,      /* .. and DIV: it moves on every DIV steps (1..16) */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
@@ -255,7 +258,8 @@ enum { LXM_CYCLE, LXM_SHOT, LXM_RANDOM, LXM_TRIG, LXM_RTRIG, LXM_N };   /* LFO B
 static int sound_kept(uint32_t i)
 {
     return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) || i == P_CHRD || i == P_VOIC ||
-           i == P_DIR || (i >= P_DKSRC && i <= P_DKREL) || (i >= P_FOLLOW && i <= P_SDIR) || (i >= P_GEN && i <= P_G23);
+           i == P_DIR || (i >= P_DKSRC && i <= P_DKREL) || (i >= P_FOLLOW && i <= P_SDIR) || (i >= P_GEN && i <= P_G23) ||
+           (i >= P_LNNOTE && i <= P_LDRAT);     /* ((ms17) LANES: the pattern's) */
 }
 /* (Skiff 2.0, Tier B: design/TIER_B.md 4) stored parameter ids (SID): a parameter's number in a record, fixed for good.
  * One added later takes the next free number wherever it goes in the enum; one removed keeps its own, retired; 0..254.
@@ -286,8 +290,9 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL, MBT_VARY };             /* MARBLES' T MOD
 #define P_MBTLOCK (P_G0 + 8)                   /* .. T LOCK, X LOCK (SEQ TOOLS' black keys 1, 2: Marbles' DEJA VU buttons) */
 #define P_MBXLOCK (P_G0 + 9)
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
-_Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 200u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
-               "(fewer: before LFO B..D); 200: upreset.c UP_MAPB");
+_Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 216u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
+               "(fewer: before LFO B..D); 216: a byte's; ((ms17) a sound's ids under 200, upreset.c UP_MAPB: LANES' "
+               "and after, the track's, never a sound's: upreset_test)");
 #define GSID_COUNT ((uint32_t)G_M1)              /* ((mutable-seq) the MACROs apart: project.c proj_pack4) */
 #define SID_E0 127u                            /* the engine values' first SID (P_E0 before #36): frozen */
 _Static_assert(P_LPAN0 == SID_E0 && P_COUNT == P_E0 + 8u, "sid_p: the lane pans and those after them, then E0..E7");

@@ -229,6 +229,10 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LPOL] = PE("POLARITY", N_LPOL, 0),
     [P_SHRATE] = PD("RATE", F_LFOHZ, 0, 127, 60), [P_SHSYNC] = PE("SYNC", N_LSYNC, 0),
     [P_SHSLEW] = PD("SLEW", F_PCT, 0, 127, 127),   /* ((ms16) S&H) */
+    [P_LNNOTE] = PD("NOTE", F_STEPS, 0, NSTEP, 0), [P_LNVEL] = PD("VEL", F_STEPS, 0, NSTEP, 0),   /* ((ms17) LANES */
+    [P_LNPROB] = PD("CHANCE", F_STEPS, 0, NSTEP, 0), [P_LNRAT] = PD("RATCH", F_STEPS, 0, NSTEP, 0),
+    [P_LDNOTE] = PD("NOTE /", F_INT, 1, 16, 1), [P_LDVEL] = PD("VEL /", F_INT, 1, 16, 1),
+    [P_LDPROB] = PD("CHANCE /", F_INT, 1, 16, 1), [P_LDRAT] = PD("RATCH /", F_INT, 1, 16, 1),
     [P_XBPOL] = PE("2 POL", N_LPOL, 0), [P_XCPOL] = PE("3 POL", N_LPOL, 0), [P_XDPOL] = PE("4 POL", N_LPOL, 0),   /* ((ms14)) */          /* .. BI: around the value, as before */
     [P_SPRD] = PD("SPREAD", F_PCT, 0, 127, 0),     /* (1.3) 0: every voice on PAN, as before */
     [P_ITYPE] = PE("TYPE", N_ITYPE, 0),            /* (1.3) the INSERT: OFF as before */
@@ -640,6 +644,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         str_cpy(val, N_ONOFF[v ? 1 : 0], 6);
         break;
     case F_STEPS:
+        if (!v) {                                   /* ((ms17) LANES: 0 OFF) */
+            str_cpy(val, "OFF", 6);
+            break;
+        }
         fmt_int(val, v);
         *unit = "STEP";
         break;
@@ -702,6 +710,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_FOLLOW,                  /* (2.1) SCL > FOLLOW: the chord it follows, as CHORD's (ui_graph.c graph_follow) */
        GR_FXDLY, GR_FXREV,         /* (2.5) FX > DELAY, REVERB: the track's send beside the bus's own (page_desc) */
        GR_GEN,                     /* (mutable-seq) SEQ > GENERATE: the generator, RESET; PRINT on KNOB 4 (gen.c) */
+       GR_KLANES,                  /* ((ms17) SEQ > LANES, LANE DIV: the pattern's loop and each lane's, where each is */
        GR_EUCLID,                  /* (mutable-seq) SEQ > EUCLID: LANE, its HITS STEPS ROTATE (page_desc), the rings */
        GR_GRIDS,                   /* (mutable-seq) SEQ > GRIDS, DENSITY: the generated bar */
        GR_MARBLES,                 /* (mutable-seq) SEQ > MARBLES, MARBLES 2: the loop's notes */
@@ -804,6 +813,8 @@ static const page_t PAGES[] = {
     /* (mutable-seq) the generators (gen.c): GENERATE always; EUCLID and GRIDS on a kit, MARBLES on the others, while
      * GENERATE is on them (ui.c page_visible) */
     {"GENERATE", FAM_SEQ, SC_TRACK, GR_GEN, {P_GEN, P_GRST, 0xFF, 0xFF}},
+    {"LANE LEN", FAM_SEQ, SC_TRACK, GR_KLANES, {P_LNNOTE, P_LNVEL, P_LNPROB, P_LNRAT}},   /* ((ms17) after Kria */
+    {"LANE DIV", FAM_SEQ, SC_TRACK, GR_KLANES, {P_LDNOTE, P_LDVEL, P_LDPROB, P_LDRAT}},
     {"EUCLID", FAM_SEQ, SC_TRACK, GR_EUCLID, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"GRIDS", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRX, P_GRY, P_GRCHAOS, 0xFF}},
     {"DENSITY", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRDK, P_GRDS, P_GRDH, 0xFF}},

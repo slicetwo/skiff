@@ -1437,7 +1437,7 @@ function fmtValue(d, v) {
     case F.BPM: return [String(v), "BPM"];
     case F.NOTE: return [NOTE_NAMES[((v % 12) + 12) % 12], ""];
     case F.ONOFF: return [v ? "ON" : "OFF", ""];
-    case F.STEPS: return [String(v), "STEP"];
+    case F.STEPS: return v ? [String(v), "STEP"] : ["OFF", ""];   /* ((ms17) LANES: 0 OFF) */
     case F.ST16: { const t = Math.trunc(((v - 64) * 30 + (v < 64 ? -8 : 8)) / 16); return [(t > 0 ? "+" : "") + (t / 10).toFixed(1), "st"]; }
     default: return [String(v), d.unit || ""];
   }
@@ -2680,7 +2680,10 @@ function makeMockDevice(opt = {}) {
                                                     LFO 2..4's POLARITY */
   TP.push(D("RATE", F.LFOHZ, 0, 127, 60), E("SYNC", ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"], 0),
     D("SLEW", F.PCT, 0, 127, 127));   /* 186..188: (ms16) S&H */
-  const P_COUNT = 197, G_COUNT = 55, NSTEP = 64, P_E0 = 189, G_ENGSEL = 20, P_SLCR = 45;
+  TP.push(D("NOTE", F.STEPS, 0, 64, 0), D("VEL", F.STEPS, 0, 64, 0), D("CHANCE", F.STEPS, 0, 64, 0), D("RATCH", F.STEPS, 0, 64, 0),
+    D("NOTE /", F.INT, 1, 16, 1), D("VEL /", F.INT, 1, 16, 1), D("CHANCE /", F.INT, 1, 16, 1), D("RATCH /", F.INT, 1, 16, 1));   /* 189..196:
+                                                    (ms17) LANES */
+  const P_COUNT = 205, G_COUNT = 55, NSTEP = 64, P_E0 = 197, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* six tracks (firmware v3; Skiff phase 6), a synth part each; engine / preset / p / step below are the selected track's */

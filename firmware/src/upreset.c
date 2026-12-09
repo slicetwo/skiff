@@ -87,7 +87,8 @@ typedef struct {
     up_rec_t r[UP_PER_BANK];
 } up_bank_t;
 _Static_assert(sizeof(up_rec_t) == 192, "user preset record layout");
-_Static_assert(SID_COUNT <= UP_MAPB * 8u, "user preset record v7: the SIDs' bitmap");
+_Static_assert(P_LNNOTE + 8u <= UP_MAPB * 8u, "user preset record v7: the sound's SIDs in the bitmap ((ms17) LANES' and\n"
+               " after: the track's, sound_kept, never in it)");
 /* (Skiff) packed[132..143] held the pattern's NUDGE (see the top); (phase 5) a user preset holds no pattern and nothing
  * reads one, so (1.3) the parameters may pass 132 into it: firmware before maps them by count, as any np. (2.1) Past
  * UP_PMAX * 2 (P_COUNT 146) only version 6 holds them all: SAVE and UP_PUT write nothing else */
@@ -144,7 +145,7 @@ static void up_set_sound(up_rec_t *r, const int16_t *v)
         }
     r->np = (uint8_t)n;
 }
-_Static_assert(UP_MAPB * 8u >= SID_COUNT, "v7: the bitmap");
+_Static_assert(UP_MAPB * 8u >= P_LNNOTE + 8u, "v7: the bitmap (the sound's SIDs)");
 static int16_t up_param(const up_rec_t *r, uint32_t id)   /* (the stored value of parameter id; -999: none there) */
 {
     uint32_t s = p_sid(id), i, n = 0;
@@ -213,7 +214,7 @@ static void up_params(const up_rec_t *r, int16_t *out, const int16_t *def)
             out[i] = def[i];
         for (i = 0; i < UP_MB(r) * 8u && n < r->np; i++)
             if ((r->sid[i >> 3] >> (i & 7u)) & 1u) {
-                if (sid_p(i) < P_COUNT)
+                if (sid_p(i) < P_COUNT && !sound_kept(sid_p(i)))   /* ((ms17) the track's never: a newer one's id) */
                     out[sid_p(i)] = (int16_t)((int32_t)r->sid[UP_MB(r) + n] - 64);
                 n++;
             }

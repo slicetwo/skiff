@@ -523,15 +523,80 @@ static int stored(void)
     ok &= sid_get(q, b, sizeof b) != 0;
     for (i = P_GEN; i <= P_G23; i++)
         ok &= q[i] == p[i];
-    ok &= SID_COUNT <= UP_MAPB * 8u && !sound_kept(P_SLCR) && sound_kept(P_GEN) && sound_kept(P_G23) && sound_kept(P_AMODE);
+    for (i = 0; i < P_COUNT; i++)                       /* ((ms17) every sound id within the bitmap: past it the track's) */
+        ok &= sound_kept(i) || p_sid(i) < UP_MAPB * 8u;
+    ok &= sound_kept(P_LNNOTE) && sound_kept(P_LDRAT) && !sound_kept(P_SLCR) && sound_kept(P_GEN) && sound_kept(P_G23) && sound_kept(P_AMODE);
     bad += check("gen: stored: GENERATE RESET and the block by SID 148..174, back as they were; a user preset's bitmap "
-                 "reaches every SID, holds SLICER, not the generators or the arp", ok);
+                 "reaches every sound SID, holds SLICER, not the generators, the arp or (ms17) LANES", ok);
+    return bad;
+}
+
+/* ((ms17) LANES: NOTE VEL CHANCE RATCH each loop their own LENGTH (DIV: a move every DIV steps) through the pattern,
+ * the rhythm the pattern's; a lane where nothing is written: the last written before it */
+static uint8_t lvel[MAXS], lprob[MAXS], lrat[MAXS];
+static void play_lanes(track_t *t, uint32_t n)
+{
+    uint32_t got = 0, b, last = 0xFFFFu, i;
+    memset(played, 0, sizeof played);
+    seq_start();
+    for (b = 0; got < n && b < 4000000u; b++) {
+        seq_tick(t, CTL);
+        if (t->seq_idx != last) {
+            last = t->seq_idx;
+            played[got][0] = t->seq_n;
+            for (i = 0; i < t->seq_n && i < 4u; i++)
+                played[got][1 + i] = t->seq_notes[i];
+            lvel[got] = gen_rt[0].last.vel;
+            lprob[got] = gen_rt[0].last.probability;
+            lrat[got] = gen_rt[0].last.flags;
+            got++;
+        }
+    }
+    seq_stop();
+}
+static int lanes(void)
+{
+    int bad = 0, ok;
+    uint32_t i;
+    track_t *t = gen_track(0, 8, GEN_OFF);
+    for (i = 0; i < 8u; i++)
+        t->step[i] = (step_t){.note = {(uint8_t)(60 + i)}, .n = 1, .time = ST_NOTE, .vel = (uint8_t)(10 + 10 * i),
+                              .probability = 100, .flags = (uint8_t)(i == 1u ? (1u << SF_RATCH_SH) : 0u)};
+    play_lanes(t, 24);
+    for (ok = 1, i = 0; i < 24u; i++)
+        ok &= played[i][0] == 1u && played[i][1] == 60u + i % 8u && lvel[i] == 10u + 10u * (i % 8u);
+    bad += check("gen: (ms17) LANES all OFF: the pattern as written", ok);
+    t->p[P_LNNOTE] = 3;
+    play_lanes(t, 24);
+    for (ok = 1, i = 0; i < 24u; i++)
+        ok &= played[i][0] == 1u && played[i][1] == 60u + i % 3u && lvel[i] == 10u + 10u * (i % 8u);
+    bad += check("gen: (ms17) LANES NOTE 3: the first 3 steps' notes over and over, the velocities the pattern's 8", ok);
+    t->p[P_LDNOTE] = 2;
+    t->p[P_LNVEL] = 5;
+    t->p[P_LNRAT] = 2;
+    play_lanes(t, 24);
+    for (ok = 1, i = 0; i < 24u; i++)
+        ok &= played[i][1] == 60u + (i / 2u) % 3u && lvel[i] == 10u + 10u * (i % 5u) &&
+              ((lrat[i] & SF_RATCH) != 0) == (i % 2u == 1u);
+    bad += check("gen: (ms17) LANES NOTE 3 / 2 (a move every 2 steps), VEL 5, RATCH 2: each its own loop", ok);
+    t->p[P_LNNOTE] = 6; t->p[P_LDNOTE] = 1; t->p[P_LNVEL] = t->p[P_LNRAT] = 0;
+    for (i = 0; i < 8u; i++)                            /* steps 0 and 4 written, the rest REST: a rhythm of two */
+        if (i % 4u)
+            t->step[i] = (step_t){.time = ST_REST};
+    t->step[4].note[0] = 67;
+    play_lanes(t, 24);
+    for (ok = 1, i = 0; i < 24u; i++)                   /* the lane at i % 6: 0..3 -> 60, 4..5 -> 67 */
+        ok &= i % 4u ? played[i][0] == 0u : played[i][0] == 1u && played[i][1] == ((i % 6u) < 4u ? 60u : 67u);
+    bad += check("gen: (ms17) LANES on a rhythm of two: the pattern's beats; a lane step holding nothing plays the one "
+                 "written before it", ok);
+    t->p[P_LNNOTE] = 0;
     return bad;
 }
 
 int main(void)
 {
     int bad = 0;
+    bad += lanes();
     bad += euclid_live();
     bad += grids();
     bad += marbles();

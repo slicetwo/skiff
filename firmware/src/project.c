@@ -208,14 +208,17 @@ static const proj_fmt_t PROJ_SKF3 = {PROJ_MAGIC3, PROJ_STORE3, 6u, PROJ_SCENES, 
 #define PROJ_F_DM7 2u                           /* ((mutable-seq) bit 1: the DELAY's MODEs numbered without SHIMMER, CLOUDS;
                                                 * one without: 4 SHIMMER, 5 CLOUDS DIFFUSE, 6 .. 8 REVERSE .. MULTI 4 .. 6 */
 #define PROJ_MAGIC4 0x534B4634u
-#define PROJ_STORE4 2688u                     /* ((mutable-seq) 2560 before ENV 3 and the CURVES: PROJ_SKF4A, read) */
+#define PROJ_STORE4 2816u                     /* ((mutable-seq) 2560 before ENV 3 and the CURVES: PROJ_SKF4A, read; (ms17)
+                                               * 2688 before LANES: PROJ_SKF4B, read) */
 #define PROJ_STORE4A 2560u
+#define PROJ_STORE4B 2688u
 #define PROJ_LAYOUT4 1u
 #define PROJ_ENT4 10u
 static const proj_fmt_t PROJ_SKF4 = {PROJ_MAGIC4, PROJ_STORE4, 6u, PROJ_SCENES, 1u};
 static const proj_fmt_t PROJ_SKF4A = {PROJ_MAGIC4, PROJ_STORE4A, 6u, PROJ_SCENES, 1u};   /* ((mutable-seq) its size:
                                                * one of before, read as SKF4 (the counts in it), never written */
-#define PROJ_IS4(f) ((f) == &PROJ_SKF4 || (f) == &PROJ_SKF4A)
+static const proj_fmt_t PROJ_SKF4B = {PROJ_MAGIC4, PROJ_STORE4B, 6u, PROJ_SCENES, 1u};   /* ((ms17) likewise) */
+#define PROJ_IS4(f) ((f) == &PROJ_SKF4 || (f) == &PROJ_SKF4A || (f) == &PROJ_SKF4B)
 _Static_assert(PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + DV_NLANE * 11u + NTRK * FM6_PACKED +
                1u + 2u * GSID_COUNT + NTRK * (4u + SID_COUNT) + PROJ_NAME_LEN + 4u <= PROJ_STORE4, "SKF4 holds it all");
 #define PROJ_SKF (&PROJ_SKF4)                  /* the format a save writes */
@@ -715,7 +718,8 @@ static void proj_ent_none(project_t *q);
 static const proj_fmt_t *proj_fmt_of(const void *b, int n)
 {
     const uint32_t *w = (const uint32_t *)b;
-    const proj_fmt_t *f = n < 8 ? 0 : w[0] == PROJ_MAGIC4 ? (w[1] == PROJ_STORE4A ? &PROJ_SKF4A : &PROJ_SKF4) : w[0] == PROJ_MAGIC3 ? &PROJ_SKF3 :
+    const proj_fmt_t *f = n < 8 ? 0 : w[0] == PROJ_MAGIC4 ? (w[1] == PROJ_STORE4A ? &PROJ_SKF4A :
+                                                                     w[1] == PROJ_STORE4B ? &PROJ_SKF4B : &PROJ_SKF4) : w[0] == PROJ_MAGIC3 ? &PROJ_SKF3 :
                           FELUCCA_LEGACY && w[0] == PROJ_MAGIC2 ? &PROJ_SKF2 : 0;
     return f && n >= (int)f->size && w[1] == f->size ? f : 0;
 }

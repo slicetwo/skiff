@@ -227,11 +227,11 @@ int main(void)
                  P_SLCR == P_DETUNE + 1 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD && P_VOIC + 1 == P_LN0 &&
                  P_LN7 + 1 == P_DIR && P_DIR + 1 == P_DKSRC && P_DKREL + 1 == P_DTYPE && P_LDECAY7 + 1 == P_LSYNC &&
                  P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_GEN &&
-                 P_GOWN + 1 == P_G0 && P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_ECRV && P_EG3CRV + 1 == P_XBPOL && P_XDPOL + 1 == P_SHRATE && P_SHSLEW + 1 == P_E0 &&
-                 P_E0 == 189 &&                /* ((1.3) LFO SYNC .. ENV SYNC: P_COUNT past 127; (2.0, #36) the lane pans;
+                 P_GOWN + 1 == P_G0 && P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_ECRV && P_EG3CRV + 1 == P_XBPOL && P_XDPOL + 1 == P_SHRATE && P_SHSLEW + 1 == P_LNNOTE && P_LDRAT + 1 == P_E0 &&
+                 P_E0 == 197 &&                /* ((1.3) LFO SYNC .. ENV SYNC: P_COUNT past 127; (2.0, #36) the lane pans;
                                                * (2.1) the chord follow; (2.5) STRUM, DIR; (mutable-seq) GENERATE RESET,
                                                * the block's owner, its 24 values) */
-                 P_COUNT == PROJ_NP_V3 + 140u && PROJ_NP == 103u && PROJ_NX == 32u && PROJ_NX == PROJ_PX_MAX &&
+                 P_COUNT == PROJ_NP_V3 + 148u && PROJ_NP == 103u && PROJ_NX == 32u && PROJ_NX == PROJ_PX_MAX &&
                  PROJ_NP_V3 == PROJ_NP_V2 + 4u);
     bad += check("SKF1 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
                  sizeof(project_store_t) == 3840u && 0xC8u + 4u * sizeof(project_store_t) <= 0x3D50u);
@@ -1012,13 +1012,13 @@ int main(void)
         g0 = PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + DV_NLANE * 11u + NTRK * FM6_PACKED;
         p0 = g0 + 1u + 2u * GSID_COUNT + 3u;                /* T1's parameters (its count first) */
         p1 = p0 + 1u + SID_COUNT + 3u;                   /* T2's */
-        ok = ((const uint32_t *)st.raw)[0] == PROJ_MAGIC4 && ((const uint32_t *)st.raw)[1] == 2688u && st.raw[8] == 1u &&
+        ok = ((const uint32_t *)st.raw)[0] == PROJ_MAGIC4 && ((const uint32_t *)st.raw)[1] == PROJ_STORE4 && st.raw[8] == 1u &&
              st.raw[PROJ_ENT4 + (k * NENT + 15u) * 4u] == 64u && st.raw[PROJ_ENT4 + (k * NENT + 15u) * 4u + 1u] == 16u &&
              st.raw[g0] == GSID_COUNT && st.raw[p0] == SID_COUNT && st.raw[p1 - 3u] == a.t[1].engine &&
              st.raw[p1 + 1u + P_LEVEL] == (uint8_t)(a.t[1].p[P_LEVEL] + 64) &&
-             p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT <= 2672u && !memcmp(st.raw + 2672u, "SKF4 TEST", 9);
-        bad += check("  ((mutable-seq) 2688) bytes: layout 1, the lists at 10 (4 bytes an entry), globals and tracks by count, name at "
-                     "2672", ok);
+             p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT <= PROJ_STORE4 - 16u && !memcmp(st.raw + PROJ_STORE4 - 16u, "SKF4 TEST", 9);
+        bad += check("  ((ms17) 2816) bytes: layout 1, the lists at 10 (4 bytes an entry), globals and tracks by count, name at "
+                     "2800", ok);
         bad += check("  read from a retained 3840-byte slot too; loaded and saved again: byte for byte",
                      proj_import(&c, &st, (int)sizeof st) && proj_pack2(&st2, &c, PROJ_SKF) && !memcmp(&st, &st2, sizeof st));
         ok = proj_pack2(&st2, &a, &PROJ_SKF3) && proj_import(&c, &st2, (int)PROJ_STORE3) && proj_pack2(&st, &c, PROJ_SKF) &&
@@ -1067,7 +1067,7 @@ int main(void)
         }
         (void)proj_pack2(&st, &a, PROJ_SKF);
         (void)proj_import(&d, &st, (int)PROJ_STORE4);
-        if (p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT + 6u <= 2672u) {   /* ((mutable-seq) the record is full now:
+        if (p1 + 4u * (1u + SID_COUNT + 3u) + 1u + SID_COUNT + 6u <= PROJ_STORE4 - 16u) {   /* ((mutable-seq) the record is full now:
                                                          * 37 globals, 184 ids a track fill its 2544 bytes; a newer one
                                                          * could hold no more in this format) */
             skf4_edit(&st2, &st, p0 + 1u + SID_COUNT, 2, p0, 2);             /* (a newer firmware's: 2 more on T1, */
@@ -1105,13 +1105,13 @@ int main(void)
             }
             ok = st2.raw[p0 - 2u * (GSID_COUNT - 37u)] == 184u && st2.raw[g0] == 37u;
             memcpy(st2.raw + 4, &(uint32_t){2560u}, 4);
-            memmove(st2.raw + 2544u, st2.raw + 2672u, 12u);
+            memmove(st2.raw + 2544u, st2.raw + PROJ_STORE4 - 16u, 12u);
             memset(st2.raw + 2556u, 0, sizeof st2.raw - 2556u);
             memcpy(st2.raw + 2556u, &(uint32_t){proj_hash(st2.raw, 2556u)}, 4);
             ok &= proj_import(&c, &st2, (int)PROJ_STORE4A) && !memcmp(c.name, a.name, sizeof a.name);
             for (k2 = 0; k2 < NTRK; k2++)
                 for (i = 0; i < P_COUNT; i++)
-                    ok &= c.t[k2].p[i] == (i >= P_ECRV && i <= P_SHSLEW ? param_desc_of(a.t[k2].engine, i)->def
+                    ok &= c.t[k2].p[i] == (i >= P_ECRV && i <= P_LDRAT ? param_desc_of(a.t[k2].engine, i)->def
                                                                         : a.t[k2].p[i]);
             for (i = G_DSYNC; i <= G_RDUCK; i++)
                 ok &= c.g[i] == GP[i].def;
