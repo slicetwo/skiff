@@ -604,7 +604,11 @@ sources LFO 1–4, ENV 1–3, SLEW, RAND, S&H, M1–M8, KEY, VEL, MODW, AT, EXPR
 values (by their names), CUT, SHP, AMP, PAN, the track's FX (DIST CHO DLY REV, INS A–C, INS MIX), the global FX (DLY
 TIME .. CHO FDBK), the sequencer's (VEL, TIME, GATE, the generator's G1–G8), the LFOs' (1 RATE, VIB, 1 DEPTH, 2 RATE
 .. 4 SLOPE), the envelopes' (new: **ENV1 ATK** .. **ENV3 REL**, ATTACK DECAY SUSTAIN RELEASE of each, AMT 64 the
-whole range), the MACROs. S&H and SLEW follow LFO 1's RATE and SYNC (LFO 1's page); RAND is a new value each note.
+whole range), the MACROs. RAND is a new value each note.
+
+(ms16) **S&H** page (LFO): the clock of the S&H and SLEW sources, their own (LFO 1's before). **RATE** as the LFOs'
+(0.005 › 40 Hz) or **SYNC** a note value of the tempo; each tick a new random value: S&H steps to it, SLEW glides to
+it over **SLEW** of the tick (0: steps as S&H, 127: the whole tick, as before), from wherever it was.
 
 The matrix also reaches the track's INSERT (**INS A**, **INS B**, **INS C**, **INS MIX**; A..C named by its TYPE once
 one is on, e.g. CUTOFF RES SHAPE for FILTR), for the block, as DIST and the sends.

@@ -165,17 +165,36 @@ static lfox_t lfox[NTRK][3];
  * values of the block before: a MACRO on itself drifts, no loop), 0 .. 127 */
 static int16_t mac_val[8];
 
-/* (1.3) S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar */
+/* (1.3) S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar (LFO 1's S&H wave) */
 static int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
+/* ((ms16) the S&H and SLEW sources: a clock of their own, the S&H page's RATE or SYNC (lfox.c shx_tick): S&H a new
+ * random value each tick of it, SLEW gliding from the one before to it over SLEW of the cycle (0: a step, as S&H;
+ * 127: the whole cycle, as before) */
+static struct shx {
+    uint32_t ph, rs;
+    int16_t prev, cur;
+} shx[NTRK];
+static int32_t shx_sh(const track_t *t) { return shx[(uint32_t)(t - trk) % NTRK].cur; }
+static int32_t shx_slew(const track_t *t)
+{
+    const struct shx *s = &shx[(uint32_t)(t - trk) % NTRK];
+    uint32_t sl = (uint32_t)clamp(t->p[P_SHSLEW], 0, 127), g;
+    if (!sl)
+        return s->cur;
+    g = ((s->ph >> 16) * 127u) / sl;                    /* (the glide's part done, Q16) */
+    if (g > 65535u)
+        g = 65535u;
+    return s->prev + (((int32_t)(s->cur - s->prev) * (int32_t)g) >> 16);
+}
 
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
 static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
     switch (s) {
-    case MS_SH:
-        return mod_sh(t);
-    case MS_SLEW:                                       /* (1.3) the cycle before's value .. this one's, by the phase */
-        return t->lfo_prev + (((mod_sh(t) - t->lfo_prev) * (int32_t)(t->lfo_ph >> 17)) >> 15);
+    case MS_SH:                                         /* ((ms16) the S&H page's clock) */
+        return shx_sh(t);
+    case MS_SLEW:                                       /* (1.3) the cycle before's value .. this one's, ((ms16) over SLEW) */
+        return shx_slew(t);
     case MS_LFO:
         return lfo;
     case MS_LFOB:

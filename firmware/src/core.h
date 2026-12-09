@@ -153,6 +153,8 @@ enum {                          /* per-track parameters */
                                                 * stored ids 186..190 */
     P_XBPOL, P_XCPOL, P_XDPOL,                 /* ((mutable-seq, ms14) LFO 2..4's POLARITY, BI UNI (lfox.c): stored ids
                                                 * 191..193 */
+    P_SHRATE, P_SHSYNC, P_SHSLEW,              /* ((ms16) the S&H page: the clock of S&H and SLEW (their own, LFO 1's no
+                                                * more), SLEW's glide; lfox.c shx_tick: stored ids 194..196 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };

@@ -227,11 +227,11 @@ int main(void)
                  P_SLCR == P_DETUNE + 1 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD && P_VOIC + 1 == P_LN0 &&
                  P_LN7 + 1 == P_DIR && P_DIR + 1 == P_DKSRC && P_DKREL + 1 == P_DTYPE && P_LDECAY7 + 1 == P_LSYNC &&
                  P_ESYNC + 1 == P_LPAN0 && P_LPAN7 + 1 == P_FOLLOW && P_FNOTE + 1 == P_STRUM && P_SDIR + 1 == P_GEN &&
-                 P_GOWN + 1 == P_G0 && P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_ECRV && P_EG3CRV + 1 == P_XBPOL && P_XDPOL + 1 == P_E0 &&
-                 P_E0 == 186 &&                /* ((1.3) LFO SYNC .. ENV SYNC: P_COUNT past 127; (2.0, #36) the lane pans;
+                 P_GOWN + 1 == P_G0 && P_G23 + 1 == P_M6SRC && P_M8AMT + 1 == P_ECRV && P_EG3CRV + 1 == P_XBPOL && P_XDPOL + 1 == P_SHRATE && P_SHSLEW + 1 == P_E0 &&
+                 P_E0 == 189 &&                /* ((1.3) LFO SYNC .. ENV SYNC: P_COUNT past 127; (2.0, #36) the lane pans;
                                                * (2.1) the chord follow; (2.5) STRUM, DIR; (mutable-seq) GENERATE RESET,
                                                * the block's owner, its 24 values) */
-                 P_COUNT == PROJ_NP_V3 + 137u && PROJ_NP == 103u && PROJ_NX == 32u && PROJ_NX == PROJ_PX_MAX &&
+                 P_COUNT == PROJ_NP_V3 + 140u && PROJ_NP == 103u && PROJ_NX == 32u && PROJ_NX == PROJ_PX_MAX &&
                  PROJ_NP_V3 == PROJ_NP_V2 + 4u);
     bad += check("SKF1 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
                  sizeof(project_store_t) == 3840u && 0xC8u + 4u * sizeof(project_store_t) <= 0x3D50u);
@@ -1111,7 +1111,7 @@ int main(void)
             ok &= proj_import(&c, &st2, (int)PROJ_STORE4A) && !memcmp(c.name, a.name, sizeof a.name);
             for (k2 = 0; k2 < NTRK; k2++)
                 for (i = 0; i < P_COUNT; i++)
-                    ok &= c.t[k2].p[i] == (i >= P_ECRV && i <= P_XDPOL ? param_desc_of(a.t[k2].engine, i)->def
+                    ok &= c.t[k2].p[i] == (i >= P_ECRV && i <= P_SHSLEW ? param_desc_of(a.t[k2].engine, i)->def
                                                                         : a.t[k2].p[i]);
             for (i = G_DSYNC; i <= G_RDUCK; i++)
                 ok &= c.g[i] == GP[i].def;

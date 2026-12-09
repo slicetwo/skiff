@@ -82,9 +82,28 @@ static uint32_t lfox_rng(lfox_t *l)
     return s;
 }
 
+/* ((ms16) a block of track t's S&H clock (mod.c shx): its own RATE or SYNC; a new value each cycle, its own generator */
+static void shx_tick(track_t *t)
+{
+    struct shx *s = &shx[(uint32_t)(t - trk) % NTRK];
+    uint32_t old = s->ph, sync = (uint32_t)t->p[P_SHSYNC];
+    int32_t was = shx_slew(t);                          /* (where the glide is: the next one starts there) */
+    s->ph += sync ? lfo_sync_v(t, sync) : LFO_INC[t->p[P_SHRATE] & 127];
+    if (s->ph < old) {
+        uint32_t r = s->rs ? s->rs : 0x2545F491u ^ (uint32_t)(t - trk) * 0x9E3779B9u;
+        r ^= r << 13;
+        r ^= r >> 17;
+        r ^= r << 5;
+        s->rs = r;
+        s->prev = (int16_t)was;                         /* (from where the glide was: no jump if it had not ended) */
+        s->cur = (int16_t)((int32_t)(r >> 16) - 32768);
+    }
+}
+
 /* a block of track t's LFO B..D (track_render, on the track's own core) */
 static __attribute__((noinline)) void lfox_tick(track_t *t)
 {
+    shx_tick(t);
     uint32_t i = (uint32_t)(t - trk) % NTRK, j, k;
     int32_t off[9] = {0};
     const int16_t *p = t->p;

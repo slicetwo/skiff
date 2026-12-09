@@ -700,21 +700,44 @@ static int mod_more(void)
     int32_t a, b, c;
     ui_power_on();
     t = &trk[0];
-    t->lfo_rnd = 0xC0000000u;                           /* S&H: the cycle's value */
-    t->lfo_prev = -8192;
-    t->lfo_ph = 0;
-    a = mod_tsrc(t, MS_SLEW, 0);
-    t->lfo_ph = 0x80000000u;
-    b = mod_tsrc(t, MS_SLEW, 0);
-    t->lfo_ph = 0xFFFF0000u;
-    c = mod_tsrc(t, MS_SLEW, 0);
-    ok = mod_tsrc(t, MS_SH, 0) == 16384 && a == -8192 && b >= 4090 && b <= 4100 && c >= 16300 && c <= 16384;
-    t->p[P_LRATE] = 127;                                /* the wrap: the value moves to SLEW's start, a new one drawn */
-    sh = t->lfo_rnd;
-    for (n = 0; n < 5000u && t->lfo_rnd == sh; n++)
-        lfo_block(t);
-    ok &= t->lfo_rnd != sh && t->lfo_prev == 16384;
-    bad += check("MOD: S&H the LFO cycle's value; SLEW from the cycle before's to it by the phase; the wrap moves it on", ok);
+    {                                                   /* ((ms16) S&H and SLEW: the S&H page's clock, LFO 1's no more */
+        struct shx *x = &shx[0];
+        int16_t c0;
+        x->cur = 16384;
+        x->prev = -8192;
+        x->ph = 0;
+        t->p[P_SHSLEW] = 127;
+        a = mod_tsrc(t, MS_SLEW, 0);
+        x->ph = 0x80000000u;
+        b = mod_tsrc(t, MS_SLEW, 0);
+        x->ph = 0xFFFF0000u;
+        c = mod_tsrc(t, MS_SLEW, 0);
+        ok = mod_tsrc(t, MS_SH, 0) == 16384 && a == -8192 && b >= 4090 && b <= 4100 && c >= 16300 && c <= 16384;
+        t->p[P_SHSLEW] = 32;                            /* SLEW 32: there a quarter of the way in */
+        x->ph = 0x40000000u;
+        ok &= mod_tsrc(t, MS_SLEW, 0) >= 16000;
+        x->ph = 0x20000000u;
+        b = mod_tsrc(t, MS_SLEW, 0);
+        ok &= b > 3000 && b < 5000;
+        t->p[P_SHSLEW] = 0;
+        ok &= mod_tsrc(t, MS_SLEW, 0) == 16384;
+        t->p[P_SHRATE] = 127;                           /* its clock: RATE alone, LFO 1 stopped (SYNC on it, no tempo
+                                                         * matter: RATE 0) */
+        t->p[P_LRATE] = 0;
+        t->p[P_SHSLEW] = 127;
+        c0 = x->cur;
+        for (n = 0; n < 5000u && x->cur == c0; n++)
+            lfox_tick(t);
+        ok &= x->cur != c0 && x->prev >= 16000 && n < 40u;   /* (40 Hz: a cycle in 35 blocks) */
+        t->p[P_SHRATE] = 0;
+        c0 = x->cur;
+        for (n = 0; n < 2000u; n++)
+            lfox_tick(t);
+        ok &= x->cur == c0;                             /* (0.005 Hz: none in 2000 blocks) */
+        t->p[P_SHRATE] = 60;
+    }
+    bad += check("MOD: (ms16) S&H a value per cycle of its own clock (RATE), LFO 1's no matter; SLEW glides to it over "
+                 "SLEW of the cycle, from where it was", ok);
     mslot(t, 0, MS_MODW, MD_DEPTH, 63);                 /* MODW -> DEPTH */
     t->mw = 0;
     ok = mod_begin(t) && MOD(t).ldep < 1024;

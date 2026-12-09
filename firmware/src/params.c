@@ -227,6 +227,8 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LSYNC] = PE("SYNC", N_LSYNC, 0),            /* (1.3, #16) OFF: RATE in Hz, as before */
     [P_LTRIG] = PE("TRIG", N_LTRIG, 0),            /* .. NOTE: from its PHASE at each note, as before */
     [P_LPOL] = PE("POLARITY", N_LPOL, 0),
+    [P_SHRATE] = PD("RATE", F_LFOHZ, 0, 127, 60), [P_SHSYNC] = PE("SYNC", N_LSYNC, 0),
+    [P_SHSLEW] = PD("SLEW", F_PCT, 0, 127, 127),   /* ((ms16) S&H) */
     [P_XBPOL] = PE("2 POL", N_LPOL, 0), [P_XCPOL] = PE("3 POL", N_LPOL, 0), [P_XDPOL] = PE("4 POL", N_LPOL, 0),   /* ((ms14)) */          /* .. BI: around the value, as before */
     [P_SPRD] = PD("SPREAD", F_PCT, 0, 127, 0),     /* (1.3) 0: every voice on PAN, as before */
     [P_ITYPE] = PE("TYPE", N_ITYPE, 0),            /* (1.3) the INSERT: OFF as before */
@@ -566,7 +568,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     }
     case F_LFOHZ: {                             /* ((ms15) below 0.1 Hz its cycle in seconds: 10.0s .. 200s; the
                                                  * LFO's alone the slower curve, the FX's (CHORUS, INSERT) as before) */
-        uint32_t h = (d == &TP[P_LRATE] ? LFO_HZ_X1000 : FX_HZ_X1000)[v & 127];
+        uint32_t h = (d == &TP[P_LRATE] || d == &TP[P_SHRATE] ? LFO_HZ_X1000 : FX_HZ_X1000)[v & 127];
         if (h < 100u) {
             uint32_t ds = (10000u + h / 2u) / h;        /* tenths of a second */
             if (ds < 1000u)
@@ -734,6 +736,7 @@ static const page_t PAGES[] = {
     {"LFO MODES", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBMODE, P_XCMODE, P_XDMODE, 0xFF}},
     {"LFO SYNCS", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBSYNC, P_XCSYNC, P_XDSYNC, 0xFF}},
     {"LFO POLS", FAM_LFO, SC_TRACK, GR_LFOX, {P_XBPOL, P_XCPOL, P_XDPOL, 0xFF}},   /* ((ms14)) */
+    {"S&H", FAM_LFO, SC_TRACK, GR_NONE, {P_SHRATE, P_SHSYNC, P_SHSLEW, 0xFF}},   /* ((ms16) S&H and SLEW's clock) */
 #endif
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},   /* KNOB 1: the route (mod_ui_route; (2.0,
                                                                          * D 1A) LFO DEST and ENV DEST are its first 7) */
