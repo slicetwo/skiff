@@ -37,6 +37,7 @@ typedef struct {
     uint32_t wtick[5];           /* ((ms18) LANE DIR WALK: each lane's tick it last walked to, */
     uint8_t walk[5];             /* .. and where */
     uint8_t at[5];               /* ((ms18) where each lane last played (the LANES graph) */
+    int8_t goff;                 /* ((ms20) MARBLES GATE RND: this note's GATE offset (seq.c seq_step) */
     uint8_t perturb[3];          /* GRIDS: CHAOS's push of each part, drawn at its bar's step 0 */
     uint8_t seeded;              /* MARBLES: its loops hold values (the pool starts at 0) */
     uint8_t xh, xs, th, ts;      /* MARBLES: X's and T's loop: where the next new value goes, the step it reads */
@@ -425,11 +426,28 @@ static const step_t *gen_fire(const track_t *t, uint32_t idx, step_t *g)
     gen_rt_t *r = &gen_rt[trk_index(t)];
     const step_t *s = gen_make(t, r, &t->step[idx], (uint32_t)r->pos + (idx != t->seq_idx), g);
     s = lanes_apply(t, r, s, idx != t->seq_idx, g);   /* ((ms17) LANES) */
+    r->goff = 0;
+    if (gen_mode(t) == GEN_MARBLES && s->time == ST_NOTE && (s->n || s->hit)) {
+        /* ((ms20) MARBLES 3: RATCH, its chance of 2 .. 4 hits (a ratchet written stays); GATE RND, the note's GATE moved
+         * at random up to GATE RND steps either way (of 127) */
+        int32_t rc = t->p[P_MBRAT], gr = t->p[P_MBGRND];
+        if (rc > 0 && !(s->flags & SF_RATCH) && (int32_t)(rng() % 127u) < rc) {
+            if (s != g)
+                *g = *s;
+            step_set_ratchet(g, 2u + rng() % 3u);
+            s = g;
+        }
+        if (gr > 0)
+            r->goff = (int8_t)((int32_t)(rng() % (uint32_t)(2 * gr + 1)) - gr);
+    }
     r->last = *s;
     return s;
 }
 /* the step a RATCH part or a FLAM's full hit plays again: the one generated, if the step played was */
 static const step_t *gen_again(const track_t *t)
 {
-    return gen_mode(t) != GEN_OFF ? &gen_rt[trk_index(t)].last : &t->step[t->fire_idx];
+    uint32_t k, lanes = (uint32_t)t->p[P_LNTRN];          /* ((ms20) LANES too: their notes and hits again) */
+    for (k = 0; k < 4u; k++)
+        lanes |= (uint32_t)t->p[P_LNNOTE + k];
+    return gen_mode(t) != GEN_OFF || lanes ? &gen_rt[trk_index(t)].last : &t->step[t->fire_idx];
 }

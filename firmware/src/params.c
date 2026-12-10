@@ -379,14 +379,15 @@ static const param_desc_t EU_DESC[3] = {PE("HITS", N_EUHIT, 0), PD("STEPS", F_IN
 static const param_desc_t GR_DESC[6] = {PD("MAP X", F_PCT, 0, 127, 64), PD("MAP Y", F_PCT, 0, 127, 64),
                                         PD("CHAOS", F_PCT, 0, 127, 0), PD("KICK", F_PCT, 0, 127, 80),
                                         PD("SNARE", F_PCT, 0, 127, 64), PD("HAT", F_PCT, 0, 127, 96)};
-static const param_desc_t MB_DESC[10] = {
+static const param_desc_t MB_DESC[12] = {
     PD("SPREAD", F_PCT, 0, 127, 64), PD("BIAS", F_PCT, 0, 127, 64),
     PD("STEPS", F_PCT, 0, 127, 64),              /* chromatic .. the SCALE .. its strongest notes */
     PD("DEJA VU", F_INT, 0, 127, 0),             /* new each step .. a loop (64: LOOP, param_format) .. the loop
                                                   * shuffled */
     PD("LENGTH", F_INT, 1, 16, 8), PD("RANGE", F_INT, 1, 4, 2),   /* (RANGE: octaves) */
     PE("T MODE", N_MBT, MBT_ALL), PD("T BIAS", F_PCT, 0, 127, 64),
-    PE("T LOCK", N_ONOFF, 0), PE("X LOCK", N_ONOFF, 0)};   /* (SEQ TOOLS' black keys 1, 2: no page) */
+    PE("T LOCK", N_ONOFF, 0), PE("X LOCK", N_ONOFF, 0),   /* (SEQ TOOLS' black keys 1, 2: no page) */
+    PD("RATCH", F_PCT, 0, 127, 0), PD("GATE RND", F_PCT, 0, 127, 0)};   /* ((ms20) MARBLES 3) */
 static const param_desc_t *gen_desc_m(int32_t m, uint32_t k)
 {
     if (m == GEN_EUCLID)
@@ -830,6 +831,7 @@ static const page_t PAGES[] = {
     {"DENSITY", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRDK, P_GRDS, P_GRDH, 0xFF}},
     {"MARBLES", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBSPRD, P_MBBIAS, P_MBSTEPS, P_MBDEJA}},
     {"MARBLES 2", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBLEN, P_MBRANGE, P_MBT, P_MBTBIAS}},
+    {"MARBLES 3", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBRAT, P_MBGRND, 0xFF, 0xFF}},   /* ((ms20)) */
     {"AUTOMATION", FAM_SEQ, SC_TRACK, GR_EVENTS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* 1.1.5's AUTO LIST: the locks and events */
     {"SONG", FAM_SEQ, SC_TRACK, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Skiff phase 5) the lists (ui_input.c song_knob) */
 };

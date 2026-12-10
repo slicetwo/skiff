@@ -293,6 +293,8 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL, MBT_VARY };             /* MARBLES' T MOD
 #define P_MBTBIAS (P_G0 + 7)
 #define P_MBTLOCK (P_G0 + 8)                   /* .. T LOCK, X LOCK (SEQ TOOLS' black keys 1, 2: Marbles' DEJA VU buttons) */
 #define P_MBXLOCK (P_G0 + 9)
+#define P_MBRAT (P_G0 + 10)                    /* ((ms20) MARBLES 3: RATCH, a played step's chance of 2..4 hits; GATE RND, */
+#define P_MBGRND (P_G0 + 11)                   /* .. each note's GATE moved up to that many steps of it, either way) */
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
 _Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 236u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
                "(fewer: before LFO B..D); 236: a byte's (the editor's scope 2: ids to 255, SIDs 8 over); ((ms17) a sound's ids under 200, upreset.c UP_MAPB: LANES' "
@@ -544,9 +546,11 @@ static void nudge_unpack(step_t *s, const uint8_t *b, uint32_t n)
 }
 /* Skiff: a step's trig condition (seq.c step_cond_ok): FILL / !FILL while GLO + F4 is held (or not), A:B on pass A of
  * every B of its track's loop (take.c take_pass). Saved in bit 7 of the step's note bytes (project.c) */
-enum { TC_NONE, TC_FILL, TC_NFILL, TC_1_2, TC_2_2, TC_1_3, TC_2_3, TC_3_3, TC_1_4, TC_2_4, TC_3_4, TC_4_4, TC_COUNT };
+enum { TC_NONE, TC_FILL, TC_NFILL, TC_1_2, TC_2_2, TC_1_3, TC_2_3, TC_3_3, TC_1_4, TC_2_4, TC_3_4, TC_4_4,
+       TC_FIRST, TC_NFIRST, TC_COUNT };          /* ((ms20) 1ST: the first pass since PLAY only, !1ST every one after it) */
 static const char *const TC_NAME[TC_COUNT] = {"--", "FILL", "!FILL", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4",
-                                              "3:4", "4:4"};
+                                              "3:4", "4:4", "1ST", "!1ST"};
+_Static_assert(TC_COUNT <= 16, "a step's condition: four bits (bit 7 of its note bytes)");
 typedef struct {                 /* a step as formats 1..4 (projects to FUN4) stored it: no hits */
     uint8_t note[4];
     uint8_t n, time, flags, vel;

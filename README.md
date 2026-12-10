@@ -169,7 +169,7 @@ Edge, over USB MIDI).
 | --- | --- |
 | **Tracks** | 6, each with its own engine, sound, sequence and mix; (2.5) up to 16 voices a track, 16 shared between them on two cores (MENU › CPU 2 CORES, the FM-1's default), 8 on one (T5 and T6 play every engine but PHYS and GRAIN) |
 | **Engines** | 14: ANALOG, FM6, PHASE, LOFI, SAMPLE, VOICE, TRIO, WHEEL, GRAIN, PHYS, NOISE, SLICE, DRUM, DRUM-X; 148 factory sounds, at least 8 an engine, each a BASS, LEAD, PAD, KEYS, PLUCK, DRUM or FX sound that SAVE › PRESETS lists by type; presets for all nine of DRUM's kits and eight DRUM-X kits among them; every value of an FM6 patch (6 operators, 32 algorithms) editable on the unit |
-| **Sequencer** | 64 steps a track; LENGTH 1–64; 1/1 to 1/32, triplets, 2 and 4 bars a step; chords of up to 4 notes, each note its own length (1–99 % of a step, or 1 to 128 steps, past its pattern's end on into a chain's next part) and free to overlap the next; velocity, accent, slide; per-step chance, ratchet ×1–4 or FLAM, 12 trig conditions (FILL, !FILL, 1:2 … 4:4), NUDGE (−32 to +31 64ths of a step); swing, gate; FWD, RVRS, PING, RAND, (ms13) CONV, DIVG, PEND, ODEV, WALK or SHUF; ranges of steps edited as one, copy, paste and delete |
+| **Sequencer** | 64 steps a track; LENGTH 1–64; 1/1 to 1/32, triplets, 2 and 4 bars a step; chords of up to 4 notes, each note its own length (1–99 % of a step, or 1 to 128 steps, past its pattern's end on into a chain's next part) and free to overlap the next; velocity, accent, slide; per-step chance, ratchet ×1–4 or FLAM, 14 trig conditions (FILL, !FILL, 1:2 … 4:4, (ms20) 1ST — only on the first pass after PLAY — and !1ST, every pass but that one), NUDGE (−32 to +31 64ths of a step); swing, gate; FWD, RVRS, PING, RAND, (ms13) CONV, DIVG, PEND, ODEV, WALK or SHUF; ranges of steps edited as one, copy, paste and delete |
 | **Recording** | live with overdub, FEEL (keeps where you played), count-in and click; step recording; TAKE keeps the last loop you played, after the fact; (2.5) FREE TAKE: play with the transport stopped, and Skiff finds the tempo, the bars and the first beat |
 | **Automation** | knob moves and parameter locks (hold a step, turn a knob), 64 records, listed and edited on SEQ › AUTOMATION |
 | **Patterns and songs** | a pool of 64 patterns shared by every project; each track a list of 16 entries (A–P), each a pattern played 1–16 times, or chained into the next as one long pattern; SONG walks each track down its list, round and round or once |
@@ -570,6 +570,9 @@ Turn GENERATE to OFF and the pattern plays as it was.
   common there. SPREAD how much that counts (0 all alike, middle in proportion, full the common ones far more), BIAS
   leans to the low or the high notes (middle none), RANGE 1 keeps their octave, 2–4 lets a draw land up to 1–3
   octaves higher; a chord keeps its shape, DEJA VU loops the draws), T BIAS.
+  (ms20) **MARBLES 3**: **RATCH**, each played step's chance (0–100 %) of ratcheting, 2, 3 or 4 hits at random (a
+  ratchet written on the step stays); **GATE RND**, each note's GATE moved at random up to that many steps of it
+  (of 127) shorter or longer, from the track's GATE (and the matrix's).
 - **RESET**: FREE counts from PLAY; LOOP starts the rings and Grids' bar again with each pass of the pattern.
 - **PRINT** (GENERATE, KNOB 4, then OCT+): writes what the generator plays into steps 1..LENGTH, turns GENERATE OFF,
   and is one undo (SAVE held).

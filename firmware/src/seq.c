@@ -482,14 +482,16 @@ static volatile uint8_t seq_fill;                   /* Skiff: FILL held (GLO + F
  * Not inlined, and called only for a step that has one: kept out of the audio ISR's loop (tests/target_budget.py) */
 static __attribute__((noinline)) int step_cond_ok(const track_t *t, const step_t *s, uint32_t ahead)
 {
-    static const uint8_t A[TC_COUNT] = {0, 0, 0, 1, 2, 1, 2, 3, 1, 2, 3, 4};
-    static const uint8_t B[TC_COUNT] = {1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4};
+    static const uint8_t A[TC_COUNT] = {0, 0, 0, 1, 2, 1, 2, 3, 1, 2, 3, 4, 0, 0};
+    static const uint8_t B[TC_COUNT] = {1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 1, 1};
     uint32_t c = s->cond, p;
     if (c == TC_NONE || c >= TC_COUNT)
         return 1;
     if (c == TC_FILL || c == TC_NFILL)
         return (c == TC_FILL) == (seq_fill != 0u);
     p = take_pass[trk_index(t)] + ahead;
+    if (c == TC_FIRST || c == TC_NFIRST)                /* ((ms20) the first pass since PLAY, or any after it) */
+        return (c == TC_FIRST) == (p <= 1u);
     return p > 0u && (p - 1u) % B[c] + 1u == A[c];
 }
 #include "motion.c"
@@ -1578,7 +1580,9 @@ static uint32_t flam_at(const track_t *t, uint32_t period)
 }
 static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint32_t period, uint32_t skip)
 {
-    uint32_t i, j, sg = mod_gate(t, P_SGATE), gate = period * sg / 128u;   /* ((mutable-seq) the matrix's GATE) */
+    uint32_t i, j, sg = (uint32_t)clamp((int32_t)mod_gate(t, P_SGATE) + gen_rt[trk_index(t)].goff, 1, 127),   /* ((mutable-seq) the
+                                                         * matrix's GATE; (ms20) MARBLES GATE RND) */
+             gate = period * sg / 128u;
     uint32_t vel = (s->flags & SF_ACCENT) ? 127u : (s->vel ? s->vel : 96u);
     uint32_t slide_in = t->seq_hold == 1u && t->seq_n && !(skip & SEQ_REP);   /* ((2.0) 2: held for ties, no slide) */
     uint32_t len = t->p[P_SLEN] ? (uint32_t)t->p[P_SLEN] : 1u, f = t->fire_idx, k = trk_index(t);

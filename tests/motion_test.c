@@ -1094,6 +1094,28 @@ static int conditions(void)
     }
     seq_stop();
     bad += check("conditions:   3:4 plays on passes 3 and 7 of 8", ok);
+    t = tk_track();                                   /* ((ms20) 1ST on step 1, !1ST on step 3: the first pass, the rest */
+    t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+    t->step[0].cond = TC_FIRST;
+    t->step[2] = (step_t){{62}, 1, ST_NOTE, 0, 100};
+    t->step[2].cond = TC_NFIRST;
+    t->p[P_SGATE] = 64;
+    for (k = 0, ok = 1; k < 2u; k++) {                /* twice: STOP and PLAY start it over */
+        seq_start(); seq_tick(t, CTL);
+        for (pass = 1; pass <= 4u; pass++) {
+            for (i = 0; i < 8u; i++) {
+                if (pass > 1u || i)
+                    lock_next(t);
+                if (i == 0u)
+                    ok &= cond_played(t, 60) == (pass == 1u);
+                if (i == 2u)
+                    ok &= cond_played(t, 62) == (pass > 1u);
+            }
+        }
+        seq_stop();
+    }
+    ok &= str_eq(TC_NAME[TC_FIRST], "1ST") && str_eq(TC_NAME[TC_NFIRST], "!1ST");
+    bad += check("conditions:   (ms20) 1ST plays on the first pass since PLAY alone, !1ST on every one after it", ok);
     {   /* saved in bit 7 of the note bytes; a step without one reads back none */
         project_t q, q2;
         project_store_t packed;

@@ -636,10 +636,58 @@ static int lanes(void)
     return bad;
 }
 
+/* ((ms20) MARBLES 3: RATCH, a played step's chance of 2..4 hits; GATE RND, its GATE moved either way */
+static int marbles3(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, rat = 0, h[5] = {0}, n = 0, gseen = 0;
+    int32_t glo = 99, ghi = -99;
+    track_t *t = gen_track(0, 16, GEN_MARBLES);
+    ok &= t->p[P_MBRAT] == 0 && t->p[P_MBGRND] == 0;    /* (the defaults: none) */
+    t->p[P_MBT] = MBT_ALL;
+    t->p[P_MBRAT] = 127;
+    t->p[P_MBGRND] = 20;
+    seq_start();
+    for (i = 0; i < 200000u && n < 300u; i++) {
+        uint32_t was = t->seq_idx;
+        seq_tick(t, CTL);
+        if (t->seq_idx != was) {
+            const step_t *l = &gen_rt[0].last;
+            n++;
+            rat += (l->flags & SF_RATCH) != 0;
+            h[step_ratchet(l)]++;
+            glo = gen_rt[0].goff < glo ? gen_rt[0].goff : glo;
+            ghi = gen_rt[0].goff > ghi ? gen_rt[0].goff : ghi;
+            gseen |= 1u << (gen_rt[0].goff + 20);
+        }
+    }
+    seq_stop();
+    ok &= n >= 300u && rat == n && h[2] > 60u && h[3] > 60u && h[4] > 60u && glo >= -20 && ghi <= 20 && glo < -15 && ghi > 15;
+    t->p[P_MBRAT] = 40;                                 /* RATCH 40: about a third */
+    t->p[P_MBGRND] = 0;
+    rat = n = 0;
+    seq_start();
+    for (i = 0; i < 200000u && n < 600u; i++) {
+        uint32_t was = t->seq_idx;
+        seq_tick(t, CTL);
+        if (t->seq_idx != was) {
+            n++;
+            rat += (gen_rt[0].last.flags & SF_RATCH) != 0;
+            ok &= gen_rt[0].goff == 0;
+        }
+    }
+    seq_stop();
+    ok &= rat > 130u && rat < 250u;
+    bad += check("gen: (ms20) MARBLES 3: RATCH 127 every step 2..4 hits, 40 a third; GATE RND 20: +-20, 0: none", ok);
+    t->p[P_MBRAT] = 0;
+    return bad;
+}
+
 int main(void)
 {
     int bad = 0;
     bad += lanes();
+    bad += marbles3();
     bad += euclid_live();
     bad += grids();
     bad += marbles();
