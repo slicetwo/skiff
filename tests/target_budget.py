@@ -39,7 +39,7 @@ FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_re
          "rev_room", "rev_spring",                # the reverb bus (fx.c): REVERB TYPE ROOM / SPRING
          "dist_hard", "dist_fold", "dist_crush",  # (Skiff phase 9) FX > DRIVE's TYPEs (fx.c), on a track that uses one
          "dist_fuzz",                             # ((2.0) INSERT's shapers; CRUSH was dist_bits)
-         "rev_hall", "rev_side_mix", "cho_mode",  # REVERB TYPE HALL ((Skiff #19) Felucca's) and its stereo; (Skiff
+         "rev_hall", "rev_side_mix", "cho_mode", "rev_plate", "dly_tape", "dly_reverse", "dly_multi",  # REVERB TYPE HALL ((Skiff #19) Felucca's) and its stereo; (Skiff
                                                   # phase 9) CHORUS MODE / FEEDBACK (fx.c)
          "mix_part", "mix_split",                 # (Skiff 1.3) a track's block (fx.c), on either core; the split
          "track_insert", "ins_drive", "ins_swept",   # (Skiff 1.3) FX > INSERT (fx.c), on a track that uses one
