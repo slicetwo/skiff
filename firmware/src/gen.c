@@ -34,6 +34,9 @@ static const uint8_t GRD_LANE[3] = {0, 1, GRD_LANE_HAT};
 typedef struct {
     uint16_t pos;                /* steps since PLAY (or the pass: LOOP); the step playing (gen_enter) */
     uint32_t lane;               /* ((ms17) steps since PLAY, every one: LANES' clock (lanes_apply) */
+    uint32_t wtick[5];           /* ((ms18) LANE DIR WALK: each lane's tick it last walked to, */
+    uint8_t walk[5];             /* .. and where */
+    uint8_t at[5];               /* ((ms18) where each lane last played (the LANES graph) */
     uint8_t perturb[3];          /* GRIDS: CHAOS's push of each part, drawn at its bar's step 0 */
     uint8_t seeded;              /* MARBLES: its loops hold values (the pool starts at 0) */
     uint8_t xh, xs, th, ts;      /* MARBLES: X's and T's loop: where the next new value goes, the step it reads */
@@ -309,12 +312,15 @@ static void gen_enter(const track_t *t, uint32_t pass)
     r->pos = pass && t->p[P_GRST] == GRST_LOOP ? 0u : (uint16_t)(r->pos + 1u);
     r->lane++;
 }
-/* ((mutable-seq, ms17) LANES, after monome's Kria: the pattern's steps give the rhythm (which play: LENGTH, DIR); NOTE,
- * VEL, CHANCE and RATCH each loop on their own through the pattern's first LENGTH steps (0: OFF, the playing step's
- * own), moving on every DIV steps, so they drift against the rhythm and each other. A lane at step k plays what was
- * written there: the notes (a chord, its shape), the velocity and ACCENT, the chance and the trig condition, RATCH
- * FLAM and SLIDE; where k holds nothing, the last written step before it in the lane (as Kria's rows always hold a
- * value). Not on a TIE or a REST, nor the notes of a drum step (its hits). ahead: the next step, played early */
+/* ((mutable-seq, ms17, ms18) LANES, after monome's Kria: the pattern's steps give the rhythm (which play: LENGTH,
+ * DIR); NOTE, VEL, CHANCE and RATCH each loop on their own through the pattern's first LENGTH steps (0: OFF, the
+ * playing step's own), moving on every DIV steps, in their own direction (LANE DIR: FWD .. SHUF, as DIR), so they
+ * drift against the rhythm and each other. A lane at step k plays what was written there: the notes (a chord, its
+ * shape), the velocity and ACCENT, the chance and the trig condition, RATCH FLAM and SLIDE; where k holds nothing, the
+ * last written step before it in the lane (as Kria's rows always hold a value). TRANSP: a row of its own, eight
+ * values in the scale's steps (-14..14: two octaves of a seven-note scale), looping its LENGTH (1..8) by its DIV and
+ * DIR, moving every note it reaches along the SCALE (each note of a chord its own steps: it stays in the key). Not on
+ * a TIE or a REST, nor the notes of a drum step (its hits). ahead: the next step, played early */
 static const step_t *lanes_src(const track_t *t, uint32_t k, uint32_t len)
 {
     uint32_t i;
@@ -325,9 +331,49 @@ static const step_t *lanes_src(const track_t *t, uint32_t k, uint32_t len)
     }
     return 0;
 }
-static const step_t *lanes_apply(const track_t *t, const gen_rt_t *r, const step_t *s, uint32_t ahead, step_t *g)
+/* lane j's place (0..len-1) at its tick L, in direction d (P_DIR's); WALK keeps its own (gen_rt_t walk) */
+static uint32_t lane_at(gen_rt_t *r, uint32_t j, uint32_t L, uint32_t len, uint32_t d)
 {
-    uint32_t k, on = 0;
+    uint32_t i = L % len, per;
+    switch (d) {
+    case DIR_FWD:
+        return i;
+    case DIR_REV:
+        return len - 1u - i;
+    case DIR_PING:
+        if (len < 2u)
+            return 0;
+        per = 2u * len - 2u;
+        i = L % per;
+        return i < len ? i : per - i;
+    case DIR_RAND:
+        return rng() % len;
+    case DIR_WALK:                              /* (a step at a time either way, on twice as often: from its last) */
+        if (r->wtick[j] > L || L - r->wtick[j] > 64u)
+            r->wtick[j] = L, r->walk[j] = 0;
+        for (; r->wtick[j] < L; r->wtick[j]++) {
+            uint32_t q = rng() & 3u, w = r->walk[j] % len;
+            r->walk[j] = (uint8_t)(q < 2u ? (w + 1u) % len : q == 2u ? (w + len - 1u) % len : w);
+        }
+        return r->walk[j] % len;
+    default:
+        return dir_order(d, i, len, L / len + 1u);
+    }
+}
+/* note n moved d steps along the track's SCALE (CHROMATIC: semitones), kept on the keyboard */
+static int32_t lane_scale(const track_t *t, int32_t n, int32_t d)
+{
+    uint32_t mask = scale_mask(t);
+    int32_t u = d > 0 ? 1 : -1, m = n;
+    for (; d; d -= u)
+        do
+            m += u;
+        while (m > 0 && m < 127 && !((mask >> (uint32_t)((m - t->p[P_ROOT] + 120) % 12)) & 1u));
+    return clamp(m, 0, 127);
+}
+static const step_t *lanes_apply(const track_t *t, gen_rt_t *r, const step_t *s, uint32_t ahead, step_t *g)
+{
+    uint32_t k, on = (uint32_t)t->p[P_LNTRN];
     for (k = 0; k < 4u; k++)
         on |= (uint32_t)t->p[P_LNNOTE + k];
     if (!on || s->time != ST_NOTE || (!s->n && !s->hit))
@@ -339,7 +385,8 @@ static const step_t *lanes_apply(const track_t *t, const gen_rt_t *r, const step
         const step_t *l;
         if (!len)
             continue;
-        l = lanes_src(t, ((r->lane + ahead) / div) % len, len);
+        r->at[k] = (uint8_t)lane_at(r, k, (r->lane + ahead) / div, len, (uint32_t)t->p[P_LRNOTE + k]);
+        l = lanes_src(t, r->at[k], len);
         if (!l)
             continue;
         switch (k) {
@@ -361,6 +408,14 @@ static const step_t *lanes_apply(const track_t *t, const gen_rt_t *r, const step
             g->flags = (uint8_t)((g->flags & ~(SF_RATCH | SF_FLAM | SF_SLIDE)) | (l->flags & (SF_RATCH | SF_FLAM | SF_SLIDE)));
             break;
         }
+    }
+    if (t->p[P_LNTRN] && g->n) {                /* ((ms18) TRANSP: along the scale */
+        uint32_t len = (uint32_t)clamp(t->p[P_LNTRN], 1, 8), div = (uint32_t)clamp(t->p[P_LDTRN], 1, 16);
+        int32_t d;
+        r->at[4] = (uint8_t)lane_at(r, 4, (r->lane + ahead) / div, len, (uint32_t)t->p[P_LRTRN]);
+        d = t->p[P_TRS0 + r->at[4]];
+        for (k = 0; d && k < g->n && k < NELEM(g->note); k++)
+            g->note[k] = (uint8_t)lane_scale(t, g->note[k], d);
     }
     return g;
 }

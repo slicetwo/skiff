@@ -233,6 +233,12 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LNPROB] = PD("CHANCE", F_STEPS, 0, NSTEP, 0), [P_LNRAT] = PD("RATCH", F_STEPS, 0, NSTEP, 0),
     [P_LDNOTE] = PD("NOTE /", F_INT, 1, 16, 1), [P_LDVEL] = PD("VEL /", F_INT, 1, 16, 1),
     [P_LDPROB] = PD("CHANCE /", F_INT, 1, 16, 1), [P_LDRAT] = PD("RATCH /", F_INT, 1, 16, 1),
+    [P_LRNOTE] = PE("NOTE", N_DIR, 0), [P_LRVEL] = PE("VEL", N_DIR, 0), [P_LRPROB] = PE("CHANCE", N_DIR, 0),   /* ((ms18) */
+    [P_LRRAT] = PE("RATCH", N_DIR, 0), [P_LRTRN] = PE("DIR", N_DIR, 0),
+    [P_LNTRN] = PD("LENGTH", F_STEPS, 0, 8, 0), [P_LDTRN] = PD("DIV", F_INT, 1, 16, 1),
+    [P_TRS0] = PD("1", F_INT, -14, 14, 0), [P_TRS1] = PD("2", F_INT, -14, 14, 0), [P_TRS2] = PD("3", F_INT, -14, 14, 0),
+    [P_TRS3] = PD("4", F_INT, -14, 14, 0), [P_TRS4] = PD("5", F_INT, -14, 14, 0), [P_TRS5] = PD("6", F_INT, -14, 14, 0),
+    [P_TRS6] = PD("7", F_INT, -14, 14, 0), [P_TRS7] = PD("8", F_INT, -14, 14, 0),
     [P_XBPOL] = PE("2 POL", N_LPOL, 0), [P_XCPOL] = PE("3 POL", N_LPOL, 0), [P_XDPOL] = PE("4 POL", N_LPOL, 0),   /* ((ms14)) */          /* .. BI: around the value, as before */
     [P_SPRD] = PD("SPREAD", F_PCT, 0, 127, 0),     /* (1.3) 0: every voice on PAN, as before */
     [P_ITYPE] = PE("TYPE", N_ITYPE, 0),            /* (1.3) the INSERT: OFF as before */
@@ -815,6 +821,10 @@ static const page_t PAGES[] = {
     {"GENERATE", FAM_SEQ, SC_TRACK, GR_GEN, {P_GEN, P_GRST, 0xFF, 0xFF}},
     {"LANE LEN", FAM_SEQ, SC_TRACK, GR_KLANES, {P_LNNOTE, P_LNVEL, P_LNPROB, P_LNRAT}},   /* ((ms17) after Kria */
     {"LANE DIV", FAM_SEQ, SC_TRACK, GR_KLANES, {P_LDNOTE, P_LDVEL, P_LDPROB, P_LDRAT}},
+    {"LANE DIR", FAM_SEQ, SC_TRACK, GR_KLANES, {P_LRNOTE, P_LRVEL, P_LRPROB, P_LRRAT}},   /* ((ms18) */
+    {"TRANSP", FAM_SEQ, SC_TRACK, GR_KLANES, {P_LNTRN, P_LDTRN, P_LRTRN, 0xFF}},
+    {"TRANSP 1-4", FAM_SEQ, SC_TRACK, GR_KLANES, {P_TRS0, P_TRS1, P_TRS2, P_TRS3}},
+    {"TRANSP 5-8", FAM_SEQ, SC_TRACK, GR_KLANES, {P_TRS4, P_TRS5, P_TRS6, P_TRS7}},
     {"EUCLID", FAM_SEQ, SC_TRACK, GR_EUCLID, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"GRIDS", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRX, P_GRY, P_GRCHAOS, 0xFF}},
     {"DENSITY", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRDK, P_GRDS, P_GRDH, 0xFF}},

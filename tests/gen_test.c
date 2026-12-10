@@ -525,7 +525,7 @@ static int stored(void)
         ok &= q[i] == p[i];
     for (i = 0; i < P_COUNT; i++)                       /* ((ms17) every sound id within the bitmap: past it the track's) */
         ok &= sound_kept(i) || p_sid(i) < UP_MAPB * 8u;
-    ok &= sound_kept(P_LNNOTE) && sound_kept(P_LDRAT) && !sound_kept(P_SLCR) && sound_kept(P_GEN) && sound_kept(P_G23) && sound_kept(P_AMODE);
+    ok &= sound_kept(P_LNNOTE) && sound_kept(P_TRS7) && !sound_kept(P_SLCR) && sound_kept(P_GEN) && sound_kept(P_G23) && sound_kept(P_AMODE);
     bad += check("gen: stored: GENERATE RESET and the block by SID 148..174, back as they were; a user preset's bitmap "
                  "reaches every sound SID, holds SLICER, not the generators, the arp or (ms17) LANES", ok);
     return bad;
@@ -590,6 +590,49 @@ static int lanes(void)
     bad += check("gen: (ms17) LANES on a rhythm of two: the pattern's beats; a lane step holding nothing plays the one "
                  "written before it", ok);
     t->p[P_LNNOTE] = 0;
+    for (i = 0; i < 8u; i++)                            /* ((ms18) LANE DIR, TRANSP: the 8 steps again, C major */
+        t->step[i] = (step_t){.note = {(uint8_t)(60 + i)}, .n = 1, .time = ST_NOTE, .vel = 100, .probability = 100};
+    t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
+    ok = scale_mask(t) == 0xAB5u;                       /* (major: C D E F G A B) */
+    t->p[P_LNNOTE] = 4; t->p[P_LRNOTE] = DIR_REV;
+    play_lanes(t, 16);
+    for (i = 0; i < 16u; i++)
+        ok &= played[i][1] == 63u - i % 4u;
+    t->p[P_LRNOTE] = DIR_PING;
+    play_lanes(t, 12);
+    {
+        static const uint8_t W[12] = {60, 61, 62, 63, 62, 61, 60, 61, 62, 63, 62, 61};
+        for (i = 0; i < 12u; i++)
+            ok &= played[i][1] == W[i];
+    }
+    t->p[P_LRNOTE] = DIR_SHUF;
+    play_lanes(t, 16);
+    {
+        uint32_t m0 = 0, m1 = 0;
+        for (i = 0; i < 4u; i++) {
+            m0 |= 1u << (played[i][1] - 60u);
+            m1 |= 1u << (played[4 + i][1] - 60u);
+        }
+        ok &= m0 == 0xFu && m1 == 0xFu;
+    }
+    bad += check("gen: (ms18) LANE DIR: NOTE 4 backward, ping-pong, shuffled (each once a loop)", ok);
+    t->p[P_LNNOTE] = 0; t->p[P_LRNOTE] = DIR_FWD;
+    for (i = 0; i < 8u; i++)
+        t->step[i] = (step_t){.note = {60, 64, 67}, .n = 3, .time = ST_NOTE, .vel = 100, .probability = 100};
+    t->p[P_LNTRN] = 3; t->p[P_TRS0] = 0; t->p[P_TRS1] = 1; t->p[P_TRS2] = 7;
+    play_lanes(t, 9);
+    ok = 1;
+    for (i = 0; i < 9u; i++) {
+        static const uint8_t W[3][3] = {{60, 64, 67}, {62, 65, 69}, {72, 76, 79}};
+        const uint8_t *w = W[i % 3u];
+        ok &= played[i][0] == 3u && played[i][1] == w[0] && played[i][2] == w[1] && played[i][3] == w[2];
+    }
+    t->p[P_TRS1] = -2; t->p[P_LDTRN] = 2;
+    play_lanes(t, 4);
+    ok &= played[0][1] == 60u && played[1][1] == 60u && played[2][1] == 57u && played[2][2] == 60u && played[2][3] == 64u &&
+          played[3][1] == 57u;
+    bad += check("gen: (ms18) TRANSP 3: 0, +1, +7 steps of C major (C E G, D F A, C E G an octave up); -2 / 2: A C E", ok);
+    t->p[P_LNTRN] = 0; t->p[P_LDTRN] = 1; t->p[P_SCALE] = 0;
     return bad;
 }
 

@@ -6036,12 +6036,20 @@ static int test_seq_tools(void)
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "LANE DIV");
     press(B_SEQ); frames(320);
+    ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "LANE DIR");   /* ((ms18)) */
+    press(B_SEQ); frames(320);
+    ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "TRANSP");
+    press(B_SEQ); frames(320);
+    ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "TRANSP 1-4");
+    press(B_SEQ); frames(320);
+    ok &= cur_page()->graph == GR_KLANES && str_eq(cur_page()->title, "TRANSP 5-8");
+    press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_EVENTS && str_eq(cur_page()->title, "AUTOMATION");
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_SONG;
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_ROLL;
-    bad += check("  a tap on NOTES: the next SEQ page ((2.0) FEEL PATTERN GENERATE (ms17) LANE LEN, LANE DIV, AUTOMATION SONG NOTES; the hint first)",
+    bad += check("  a tap on NOTES: the next SEQ page ((2.0) FEEL PATTERN GENERATE (ms17) LANE LEN, DIV, (ms18) DIR, TRANSP x3, AUTOMATION SONG NOTES; the hint first)",
                  ok);
 
     /* the whole sequence: REVERSE (a note's ties stay after it), SHIFT, CLEAR, locks, LEN, silent keys, undo */

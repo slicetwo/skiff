@@ -2683,7 +2683,12 @@ function makeMockDevice(opt = {}) {
   TP.push(D("NOTE", F.STEPS, 0, 64, 0), D("VEL", F.STEPS, 0, 64, 0), D("CHANCE", F.STEPS, 0, 64, 0), D("RATCH", F.STEPS, 0, 64, 0),
     D("NOTE /", F.INT, 1, 16, 1), D("VEL /", F.INT, 1, 16, 1), D("CHANCE /", F.INT, 1, 16, 1), D("RATCH /", F.INT, 1, 16, 1));   /* 189..196:
                                                     (ms17) LANES */
-  const P_COUNT = 205, G_COUNT = 55, NSTEP = 64, P_E0 = 197, G_ENGSEL = 20, P_SLCR = 45;
+  { const DIRS = ["FWD", "RVRS", "PING", "RAND", "CONV", "DIVG", "PEND", "ODEV", "WALK", "SHUF"];   /* 197..211: (ms18) LANE DIR,
+                                                    TRANSP */
+    TP.push(E("NOTE", DIRS, 0), E("VEL", DIRS, 0), E("CHANCE", DIRS, 0), E("RATCH", DIRS, 0), E("DIR", DIRS, 0),
+      D("LENGTH", F.STEPS, 0, 8, 0), D("DIV", F.INT, 1, 16, 1));
+    for (let i = 1; i <= 8; i++) TP.push(D(String(i), F.INT, -14, 14, 0)); }
+  const P_COUNT = 220, G_COUNT = 55, NSTEP = 64, P_E0 = 212, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* six tracks (firmware v3; Skiff phase 6), a synth part each; engine / preset / p / step below are the selected track's */

@@ -1100,26 +1100,37 @@ static void graph_marbles(const track_t *t, uint16_t c)
         cv_rect(5, 88, 224 * clamp(t->p[P_MBTBIAS], 0, 127) / 127, 4, c);
 }
 static void graph_scope(uint16_t c);
-/* ((ms17) SEQ > LANES, LANE DIV: a row each, the pattern's (STEPS) then NOTE VEL CHANCE RATCH: its loop's steps as
- * cells, the one it is on lit while playing; a lane OFF says so (it plays the pattern's) */
+/* ((ms17, ms18) SEQ > LANE LEN .. TRANSP 5-8: a row each, the pattern's (STEPS) then NOTE VEL CHANCE RATCH TRANSP: its
+ * loop's steps as cells, the one it last played lit while playing (each its own direction); TRANSP's cells its values
+ * (up from the middle, or down); a lane OFF says so (it plays the pattern's) */
 static void graph_klanes(const track_t *t, uint16_t c)
 {
-    static const char *const NM[5] = {"STEPS", "NOTE", "VEL", "CHANCE", "RATCH"};
+    static const char *const NM[6] = {"STEPS", "NOTE", "VEL", "CHANCE", "RATCH", "TRANSP"};
     const gen_rt_t *r = &gen_rt[trk_index(t)];
     uint32_t k;
-    for (k = 0; k < 5u; k++) {
-        int32_t y = 4 + 19 * (int32_t)k, x0 = 54, w = 182;
-        uint32_t len = k ? (uint32_t)clamp(t->p[P_LNNOTE + k - 1u], 0, NSTEP) : (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
-        uint32_t div = k ? (uint32_t)clamp(t->p[P_LDNOTE + k - 1u], 1, 16) : 1u, at, i;
-        cv_text(4, y + 1, &AF_S, NM[k], k ? T_MID : T_TEXT);
+    for (k = 0; k < 6u; k++) {
+        int32_t y = 3 + 16 * (int32_t)k, x0 = 54, w = 182;
+        uint32_t len = !k ? (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP) : k < 5u ? (uint32_t)clamp(t->p[P_LNNOTE + k - 1u], 0, NSTEP) :
+                       (uint32_t)clamp(t->p[P_LNTRN], 0, 8);
+        uint32_t at, i;
+        cv_text(4, y, &AF_S, NM[k], k ? T_MID : T_TEXT);
         if (!len) {
-            cv_text(x0, y + 1, &AF_S, "OFF", T_DIM);
+            cv_text(x0, y, &AF_S, "OFF", T_DIM);
             continue;
         }
-        at = !song.playing ? NSTEP : k ? (r->lane / div) % len : t->seq_idx;
+        at = !song.playing ? NSTEP : !k ? t->seq_idx : r->at[k - 1u];
         for (i = 0; i < len; i++) {
             int32_t a = x0 + (int32_t)i * w / (int32_t)len, b = x0 + (int32_t)(i + 1u) * w / (int32_t)len - 1;
-            cv_rect(a, y, b - a > 0 ? b - a : 1, 12, i == at ? T_ACCENT : (i % 4u ? T_RAISE : ux_mix(T_RAISE, c, 40)));
+            uint16_t col = i == at ? T_ACCENT : (i % 4u ? T_RAISE : ux_mix(T_RAISE, c, 40));
+            if (k == 5u) {                          /* TRANSP: its cell, its value a bar up or down from the middle */
+                int32_t v = t->p[P_TRS0 + i], m = v < 0 ? -v : v, hgt = m ? 1 + (m * 4 + 6) / 7 : 1;
+                if (hgt > 5)
+                    hgt = 5;
+                cv_rect(a, y, b - a > 0 ? b - a : 1, 11, i == at ? ux_mix(T_RAISE, T_ACCENT, 50) : T_RAISE);
+                cv_rect(a + 1, v > 0 ? y + 6 - hgt : y + 5, b - a > 2 ? b - a - 2 : 1, v ? hgt : 1, i == at ? T_ACCENT : c);
+                continue;
+            }
+            cv_rect(a, y, b - a > 0 ? b - a : 1, 11, col);
         }
     }
 }

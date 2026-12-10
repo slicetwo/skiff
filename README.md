@@ -615,6 +615,13 @@ that holds nothing plays the last written step before it, so a few written notes
 pattern's loop and each lane's, where each one is while playing. Not on a TIE or a REST, nor the notes of a drum
 step (its hits keep theirs; VEL CHANCE RATCH apply). With a generator on, the lanes colour what it makes.
 
+(ms18) **LANE DIR**: each of the four lanes its own direction through its loop, as the pattern's DIR (FWD, RVRS,
+PING, RAND, CONV, DIVG, PEND, ODEV, WALK, SHUF): the rhythm stays, NOTE plays its loop backwards, back and forth, at
+random, shuffled. **TRANSP**, **TRANSP 1-4**, **TRANSP 5-8**: a fifth lane with values of its own, eight shifts in
+the track's SCALE's steps (−14..14: two octaves of a seven-note scale, so +7 is an octave up in major), looping its
+LENGTH (OFF, 1–8), DIV and DIR; each note it reaches moves that many notes along the scale (a chord each of its notes:
+it stays in the key; CHROMATIC: semitones). The graph's last row: its values as bars.
+
 (ms16) **S&H** page (LFO): the clock of the S&H and SLEW sources, their own (LFO 1's before). **RATE** as the LFOs'
 (0.005 › 40 Hz) or **SYNC** a note value of the tempo; each tick a new random value: S&H steps to it, SLEW glides to
 it over **SLEW** of the tick (0: steps as S&H, 127: the whole tick, as before), from wherever it was.
