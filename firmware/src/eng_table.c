@@ -23,7 +23,7 @@ static inline int32_t wt_at(const int16_t *w, uint32_t ph)    /* the integral at
 static inline uint32_t wt_gain(uint32_t g, uint32_t inc)
 {
     uint32_t q = 0xFFFFFFFFu / ((inc >> 8) | 1u);      /* 2^32 / inc, Q8 */
-    return (uint32_t)(((uint64_t)g * q) >> 12);
+    return (q >> 6) * g >> 6;                         /* ((ms19) 32-bit: q < 2^26 over every note, g < 2^14) */
 }
 
 static void table_note_on(track_t *t, voice_t *v)
@@ -73,18 +73,19 @@ static void table_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     }
     tsvf_coef(&flt, cut, p[P_E5]);
     for (i = 0; i < n; i++) {
-        int32_t a = wt_at(A, ph0), b = wt_at(B, ph0), s;
-        int64_t y = (int64_t)(a - pa) * ra * (32768 - f) + (int64_t)(b - pb) * rb * f;
+        int32_t a = wt_at(A, ph0), b = wt_at(B, ph0), s, wa, wb;
+        /* (32-bit: the change times its gain is the wave, Q15, under 2^27; ms19: no 64-bit multiply on the unit) */
+        wa = ((a - pa) * ra) >> 12;
+        wb = ((b - pb) * rb) >> 12;
         pa = a;
         pb = b;
-        s = (int32_t)clamp((int32_t)(y >> 27), -65535, 65535);
+        s = clamp(wa + (((wb - wa) * f) >> 15), -65535, 65535);
         ph0 += inc1;
         if (det) {
-            int32_t c = wt_at(A, ph1), d = wt_at(B, ph1);
-            int64_t z = (int64_t)(c - qa) * ra2 * (32768 - f) + (int64_t)(d - qb) * rb2 * f;
+            int32_t c = wt_at(A, ph1), d = wt_at(B, ph1), za = ((c - qa) * ra2) >> 12, zb = ((d - qb) * rb2) >> 12;
             qa = c;
             qb = d;
-            s = (s + clamp((int32_t)(z >> 27), -65535, 65535)) * 5 >> 3;
+            s = (s + clamp(za + (((zb - za) * f) >> 15), -65535, 65535)) * 5 >> 3;
             ph1 += inc2;
         }
         if (sub) {

@@ -57,6 +57,9 @@ jobs:
           FELUCCA_SLICE: "0"   # (mutable-seq ms13) no SLICE engine, no BREAK / FUNK loops in flash
         run: ./build.sh
 
+      - name: Target cost report                # ((mutable-seq, ms19) the hot loops' static cost: see the log
+        run: python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
+
       - name: Version
         id: ver
         run: echo "v=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)" >> "$GITHUB_OUTPUT"
@@ -70,5 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v4          # (ms12.2) the ELF: a SKIFF CRASH screen's PC to a function
         with:
           name: skiff-${{ steps.ver.outputs.v }}-elf
-          path: build/felucca.elf
+          path: |
+            build/felucca.elf
+            build/felucca.dis
           if-no-files-found: warn

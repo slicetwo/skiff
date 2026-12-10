@@ -40,12 +40,12 @@ static void west_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 {
     const int16_t *p = t->p;
     uint32_t i, ph0 = v->ph[0], ph1 = v->ph[1], inc = m->inc, mode = (uint32_t)p[P_E5] % 3u;
-    uint32_t incm = (uint32_t)(((uint64_t)inc * WEST_RATIO_Q8[(uint32_t)p[P_E0] % NELEM(WEST_RATIO_Q8)]) >> 8);
+    uint32_t incm = (inc >> 8) * WEST_RATIO_Q8[(uint32_t)p[P_E0] % NELEM(WEST_RATIO_Q8)];   /* (per block) */
     int32_t fm = p[P_E1] * 129;                       /* the index, Q12: 0 .. 4 */
     int32_t mf = p[P_E2] * 14;                        /* MOD>FLD: the modulator on the fold, up to +-7 (Q8) */
     int32_t g = 90 + clamp((p[P_E3] << 8) + m->shape - (64 << 8), 0, 127 << 8) * 15 / 256;   /* 0.35 .. 7.8, Q8 */
     /* (below 1 the folder only rounds: a level up to make for it, so FOLD 0 is a sine as loud as the rest) */
-    int32_t mk = g < 256 ? (int32_t)(((int64_t)32767 << 12) / osc_sine((uint32_t)g << 22)) : 4096;
+    int32_t mk = g < 256 ? (32767 << 12) / osc_sine((uint32_t)g << 22) : 4096;
     int32_t sym = (p[P_E4] - 64) * 256;
     int32_t ic1 = v->s[0], ic2 = v->s[1], dx = v->s[2], dy = v->s[3];
     int32_t g0 = clamp(v->s[4], 0, 32767), g1, open, cut, kick = 0, reso = 12;
@@ -75,7 +75,7 @@ static void west_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         int32_t dev = (mod * fm) >> 15;               /* Q12 */
         ph1 += incm;
         c = osc_sine(ph0);
-        ph0 += inc + (uint32_t)(int32_t)(((int64_t)(int32_t)(inc >> 1) * dev) >> 11);   /* through zero */
+        ph0 += inc + ((uint32_t)((int32_t)(inc >> 14) * dev) << 2);   /* through zero ((ms19) 32-bit: inc dev / 4096) */
         gg = g + (mf ? (mod * mf) >> 15 : 0);
         x = clamp(c + sym, -49152, 49152);
         s = osc_sine((uint32_t)(x * clamp(gg, 0, 2304)) << 7);   /* (x g = 1: a quarter of the sine, its peak) */
