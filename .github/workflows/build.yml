@@ -58,7 +58,9 @@ jobs:
         run: ./build.sh
 
       - name: Target cost report                # ((mutable-seq, ms19) the hot loops' static cost: see the log
-        run: python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
+        run: |
+          python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
+          python3 tests/target_loops.py build/felucca.dis fm1_alnk0_irq dly_stereo || true
 
       - name: Version
         id: ver
