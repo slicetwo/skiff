@@ -189,15 +189,16 @@ enum {                          /* global parameters */
     G_RPRE, G_RDIFF, G_RMOD,    /* (mutable-seq) PLATE's PRE-DELAY, DIFFUSION, MOD */
     G_DSYNC, G_DMS,             /* (mutable-seq, ms12) DLY TIME: SYNC (TIME's note values) or FREE (MS: F_TIME's, to 1.4 s) */
     G_DDRIFT, G_DDUCK,          /* .. DRIFT (the echoes' time wandering: each repeat a little out of tune), DUCK */
-    G_DFILT, G_DRES, G_DDIFF,   /* .. DLY TONE: the feedback's FILTER (LP BP HP at COLOR), its RES, DIFFUSE (fx.c dx) */
+    G_DFILT, G_DRES, G_DXRSV,   /* .. DLY TONE: the feedback's FILTER (LP BP HP at COLOR), its RES; (ms21) G_DXRSV was DIFFUSE:
+                                 * gone, its GSID kept (a record's read and passed over) */
     G_RLOW, G_RHIGH, G_RDUCK,   /* .. REV TONE: the reverb's LOW CUT, HIGH CUT (its send), DUCK */
     G_M1, G_M8 = G_M1 + 7,      /* (mutable-seq) the 8 MACROs (mod.c: sources M1..M8, destinations MACRO 1..8); not by
                                  * GSID: SKF4 is full, a project keeps them in its REPS bytes' spare bits (project.c) */
     G_COUNT
 };
 enum { DM_MONO, DM_STEREO, DM_PING,   /* G_DMODE; (mutable-seq) then the modes of their own (fx_dly.c) */
-       DM_TAPE, DM_REVERSE, DM_DIFFUSE, DM_MULTI, DM_N };   /* ((mutable-seq) SHIMMER, CLOUDS out: project.c
-                                                            * PROJ_F_DM7 renumbers a record of before) */
+       DM_TAPE, DM_REVERSE, DM_MULTI, DM_N };   /* ((mutable-seq) SHIMMER, CLOUDS out: project.c PROJ_F_DM7
+                                               * renumbers a record of before; (ms21) DIFFUSE out: PROJ_F_DM6) */
 enum { RT_ROOM, RT_SPRING, RT_HALL, RT_PLATE, RT_N };   /* G_RTYPE ((mutable-seq) PLATE: fx_plate.c) */
 
 #define P_RECLAIMED(i) (((i) >= P_XBRATE && (i) <= P_M5DST) || (i) == P_M5AMT)   /* (one of the 21 reclaimed ids) */

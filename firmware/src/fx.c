@@ -730,17 +730,13 @@ static __attribute__((noinline)) void cho_st(const int32_t *cho_in, int32_t *wet
  * low-pass; its return added to wet. 2.2's bit for bit (fx_buses and cho_mode each ran this loop; its own now, a block
  * at a time: tests/target_budget.txt) */
 /* (mutable-seq, ms12) DLY TONE: the feedback's FILTER (LP BP HP, a trapezoidal SVF at COLOR, RES its resonance, its
- * peaks soft-kneed: a ringing loop, never a runaway one), then DIFFUSE (four allpasses, DIFFUSE's lengths, their gain
- * to 0.74: each repeat smeared more); at LP, RES 0, DIFFUSE 0 none of it: COLOR's one-pole as before (dly_fbf). STEREO
- * and PING run both at half the rate, a set each side (half the allpasses' lengths). dx_begin sets them a block */
-#define DX_AP 1408u                                     /* the allpasses' lines: .bss (the pool is full) */
-static const uint16_t DX_LEN[4] = {227, 175, 579, 426};   /* (DIFFUSE's, without its drift: 1407) */
-static int16_t dx_ap[DX_AP];
+ * peaks soft-kneed: a ringing loop, never a runaway one); at LP, RES 0 none of it: COLOR's one-pole as before
+ * (dly_fbf). ((ms21) DIFFUSE, four allpasses after it, gone: the cost.) STEREO and PING run it at half the rate, each
+ * side its own. dx_begin sets it a block */
 static struct {
     tsvf_t c, cs;                        /* the FILTER at the full rate, at half (STEREO, PING) */
-    int32_t k, z[4], dg;                 /* its damping (Q12), states (L z0 z1, R z0 z1); DIFFUSE's gain (Q15) */
+    int32_t k, z[4];                     /* its damping (Q12), states (L z0 z1, R z0 z1) */
     uint8_t on, ty;                      /* any of it; FILTER (0 LP 1 BP 2 HP) */
-    uint16_t api[8];                     /* the allpasses' write places: one set, or two halves */
     uint32_t rs, dcnt;                   /* DRIFT: its generator, blocks to its next target */
     int32_t drift, dtgt;                 /* .. where it is, where it heads (Q15) */
     int32_t denv, dgain, renv, rgain;    /* DUCK: the delay's send's level, the echoes' gain; the reverb's */
@@ -748,13 +744,11 @@ static struct {
 } dx = {.dgain = 32767, .rgain = 32767};
 static void dx_begin(void)
 {
-    int32_t ty = clamp(FXG(G_DFILT), 0, 2), res = clamp(FXG(G_DRES), 0, 127), dif = clamp(FXG(G_DDIFF), 0, 127);
+    int32_t ty = clamp(FXG(G_DFILT), 0, 2), res = clamp(FXG(G_DRES), 0, 127);
     int32_t cut = clamp(FXG(G_DCOLOR), 0, 127) << 8;
-    int on = ty || res || dif;
+    int on = ty || res;
     if (on && !dx.on) {                                 /* (from rest: no stale states) */
         memset(dx.z, 0, sizeof dx.z);
-        memset(dx_ap, 0, sizeof dx_ap);
-        memset(dx.api, 0, sizeof dx.api);
     }
     dx.on = (uint8_t)on;
     if (!on)
@@ -763,7 +757,6 @@ static void dx_begin(void)
     dx.k = 8192 - res * 7600 / 127;
     tsvf_coef_k(&dx.c, cut, dx.k);
     tsvf_coef_k(&dx.cs, cut + (13 << 8), dx.k);         /* (half the rate: the same Hz ~13 table steps up) */
-    dx.dg = dif * 190;
 }
 static inline int32_t dx_svf(int32_t x, int32_t *z, const tsvf_t *c)
 {
@@ -780,24 +773,6 @@ static inline int32_t dx_mulz(int32_t x, int32_t g)    /* x g in Q15, towards 0:
     int32_t v = x * g;
     return (v + ((v >> 31) & 32767)) >> 15;
 }
-static inline int32_t dx_diffuse(int32_t v, uint32_t set, uint32_t sh)   /* set 0, 1; sh: 0 the full lengths, 1 half */
-{
-    int16_t *a = dx_ap + (set ? DX_AP / 2u : 0u);
-    uint32_t k;
-    for (k = 0; k < 4u; k++) {                          /* v -> z + g u, u = v - g z: the allpass */
-        uint32_t len = DX_LEN[k] >> sh, wi = dx.api[4u * set + k], ri;
-        if (wi >= len)                                  /* ((ms12.2) a MODE changed from the full lengths to STEREO's
-                                                         * halves: wrote past dx_ap, the unit crashed) */
-            wi = 0;
-        ri = wi + 1u == len ? 0u : wi + 1u;
-        int32_t z = a[ri], u = clamp(v - dx_mulz(z, dx.dg), -32768, 32767);
-        a[wi] = (int16_t)u;
-        v = z + dx_mulz(u, dx.dg);
-        dx.api[4u * set + k] = (uint16_t)ri;
-        a += len;
-    }
-    return v;
-}
 /* the feedback of x (the line's output) at the full rate: COLOR's one-pole as before, or DLY TONE's (fx.dly_lp kept
  * as it, so a switch back goes on from it) */
 static inline int32_t dly_fbf(int32_t x, int32_t col)
@@ -808,8 +783,6 @@ static inline int32_t dly_fbf(int32_t x, int32_t col)
         return fx.dly_lp;
     }
     y = dx_svf(x, dx.z, &dx.c);
-    if (dx.dg)
-        y = dx_diffuse(y, 0, 0);
     fx.dly_lp = y;
     return y;
 }
@@ -918,10 +891,6 @@ static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32
         if (dx.on) {                                    /* ((mutable-seq, ms12) DLY TONE: each side its own) */
             fx.dly_lp = dx_svf(yl, dx.z, &dx.cs);
             fx.dly_lpr = dx_svf(yr, dx.z + 2, &dx.cs);
-            if (dx.dg) {
-                fx.dly_lp = dx_diffuse(fx.dly_lp, 0, 1);
-                fx.dly_lpr = dx_diffuse(fx.dly_lpr, 1, 1);
-            }
         } else {
         fx.dly_lp = yl + mulq15z(fx.dly_lp - yl, kd);   /* (towards the line: it reaches it, no offset kept) */
         fx.dly_lpr = yr + mulq15z(fx.dly_lpr - yr, kd);

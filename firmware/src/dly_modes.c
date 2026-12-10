@@ -7,17 +7,15 @@
  *     loop, a little hiss under the echoes (none once they are gone).
  *   (SHIMMER and CLOUDS were here: too thin at this rate and size; gone, project.c PROJ_F_DM7.)
  *   REVERSE: the last TIME of the line played backwards, a TIME at a time, faded at its ends.
- *   DIFFUSE: each echo through four allpasses (their lines: the line's last 2048 samples), DIFFUSE their gain, MOD a
- *     drift of the first two: the echoes smear into a wash.
+ *   ((ms21) DIFFUSE was here: gone, project.c PROJ_F_DM6.)
  *   MULTI: four taps up to TIME (PATTERN: where), the last fed back, SPREAD them across the stereo field. */
 
 static struct {
-    uint32_t ph[2];                      /* TAPE: WOW, FLUTTER; DIFFUSE: [0] the drift */
+    uint32_t ph[2];                      /* TAPE: WOW, FLUTTER */
     int32_t lp2, sat, hev;               /* TAPE: AGE's low-pass; (ms12.1) its hiss's level: the loop's */
     uint32_t rs;                         /* the hiss's own generator (never the shared rng: renders) */
     uint32_t rc;                         /* REVERSE: where in its TIME */
     uint32_t rw0;                        /* REVERSE: where the line was as this TIME began */
-    uint16_t api[4];                     /* DIFFUSE: the allpasses' write indices */
 } dm;
 
 static void dly_modes_reset(void)
@@ -154,41 +152,6 @@ static __attribute__((noinline)) void dly_reverse(const int32_t *in, int32_t *we
     fx.dly_w = w;
 }
 
-#define DF_RES 2048u                                    /* DIFFUSE: the line's last samples, the allpasses' */
-static const uint16_t DF_LEN[4] = {227, 175, 579, 426};   /* (Dattorro's 142 107 379 277 at 44.1 kHz, +16: the drift) */
-static __attribute__((noinline)) void dly_diffuse(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col,
-                                                  int32_t dmix)
-{
-    uint32_t i, k, L = fx.dlen - DF_RES, w = fx.dly_w % L;
-    int32_t g = clamp(FXG(G_DA), 0, 127) * 190, md = clamp(FXG(G_DB), 0, 127);   /* (0 .. 0.74) */
-    int32_t t = clamp(dly_target(delay_samples()), 16 << 8, ((int32_t)L - 4) << 8);
-    if (!fx.dlq)
-        fx.dlq = t;
-    for (i = 0; i < n; i++) {
-        int32_t x = dget(w, dly_step(t), L), v;
-        int16_t *a = dly_buf + L;
-        v = dly_fbf(x, col);
-        dm.ph[0] += 97391u;                             /* (MOD's drift: 1 Hz) */
-        for (k = 0; k < 4u; k++) {                      /* v -> z + g u, u = v - g z: the allpass */
-            uint32_t len = DF_LEN[k], wi = dm.api[k], ri;
-            int32_t z, u, d = 0;
-            if (k < 2u)
-                d = ((osc_sine(dm.ph[0] + k * 0x40000000u) * md) >> 19) + 8;   /* (0 .. 16 samples short) */
-            ri = wi >= len - 1u - (uint32_t)d ? wi - (len - 1u - (uint32_t)d) : wi + 1u + (uint32_t)d;
-            z = a[ri];
-            u = clamp(v - mulq15(z, g), -32768, 32767);
-            a[wi] = (int16_t)u;
-            v = z + mulq15(u, g);
-            dm.api[k] = (uint16_t)(wi + 1u == len ? 0u : wi + 1u);
-            a += len;
-        }
-        dly_buf[w] = (int16_t)clamp((in[i] >> 1) + mulq15(v, fb), -32768, 32767);
-        w = w + 1u == L ? 0u : w + 1u;
-        wet[i] += mulq15(clamp(v, -32768, 32767) << 1, dmix);
-    }
-    fx.dly_w = w;
-}
-
 static const uint8_t MT_AT[8][4] = {{64, 128, 192, 255}, {96, 192, 224, 255}, {85, 171, 213, 255}, {64, 149, 192, 255},
                                     {48, 64, 176, 255}, {128, 192, 224, 255}, {37, 110, 163, 255}, {160, 208, 240, 255}};
 static const int16_t MT_G[4] = {14000, 18000, 23000, 32767}, MT_PAN[4] = {-32767, 32767, -16384, 16384};
@@ -202,7 +165,7 @@ static __attribute__((noinline)) void dly_multi(const int32_t *in, int32_t *wet,
     for (i = 0; i < n; i++) {
         int32_t q = dly_step(t), m = 0, s = 0, x = 0;
         for (k = 0; k < 4u; k++) {
-            int32_t y = dget(w, (int32_t)(((int64_t)q * (MT_AT[pat][k] + 1)) >> 8), L);
+            int32_t y = dget(w, (int32_t)(((uint32_t)q * (MT_AT[pat][k] + 1u)) >> 8), L);   /* ((ms21) no 64 bits: q < 2^24) */
             m += mulq15(y, MT_G[k]);
             s += mulq15(mulq15(y, MT_G[k]), MT_PAN[k]);
             x = y;                                      /* (the last: TIME's) */
@@ -234,9 +197,6 @@ static void dly_run(const int32_t *in, const int32_t *inr, int32_t *wet, int32_t
         break;
     case DM_REVERSE:
         dly_reverse(in, wet, n, fb, col, dmix);
-        break;
-    case DM_DIFFUSE:
-        dly_diffuse(in, wet, n, fb, col, dmix);
         break;
     default:
         dly_multi(in, wet, sd, n, fb, col, dmix);

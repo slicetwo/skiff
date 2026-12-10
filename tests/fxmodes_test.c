@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* (mutable-seq) The DELAY's MODEs of their own (src/dly_modes.c: TAPE REVERSE DIFFUSE MULTI), the PLATE
+/* (mutable-seq) The DELAY's MODEs of their own (src/dly_modes.c: TAPE REVERSE MULTI), the PLATE
  * reverb (src/rev_plate.c), the delay's returns into the reverb and the chorus (DLY SENDS), the matrix on the FX
  * (mod.c mod_fx, fx.c fx_mod), through hostsim.c as stdelay_test.c.
  *   build/host/fxmodes_test
@@ -47,7 +47,6 @@ static void fresh(int16_t mode, int16_t rt)
         song.g[k] = GP[k].def;
     memset(&dx, 0, sizeof dx);
     dx.dgain = dx.rgain = 32767;
-    memset(dx_ap, 0, sizeof dx_ap);
     for (k = 0; k < 4u; k++)
         song.g[G_DA + k] = mode == DM_MULTI && !k ? 0 : (int16_t)GP[G_DA + k].def;
     for (k = 0; k < 80u && (fx.dmode != (uint8_t)mode || fx.dclr || fx.rtype != (uint8_t)rt); k++)
@@ -102,10 +101,10 @@ static uint32_t crossings(const int32_t *x, uint32_t a, uint32_t b)
 
 static void test_modes(void)
 {
-    static const int16_t M[4] = {DM_TAPE, DM_REVERSE, DM_DIFFUSE, DM_MULTI};
+    static const int16_t M[3] = {DM_TAPE, DM_REVERSE, DM_MULTI};
     uint32_t k, D;
     char what[200];
-    for (k = 0; k < 4u; k++) {
+    for (k = 0; k < 3u; k++) {
         int32_t pk, tail;
         double e, es;
         fresh(M[k], RT_ROOM);
@@ -468,13 +467,13 @@ static void test_ms12(void)
         snprintf(what, sizeof what, "DLY TIME FREE: MS's 103.7 ms is %u samples, its echo there; 100: 1.41 s", D);
         check(what, ok);
     }
-    {   /* every MODE with FILTER BP, RES 127, DIFFUSE 127, DRIFT 127, FEEDBACK 120: rings, bounded, silent at FEEDBACK 0 */
-        static const int16_t M[7] = {DM_MONO, DM_STEREO, DM_PING, DM_TAPE, DM_REVERSE, DM_DIFFUSE, DM_MULTI};
+    {   /* every MODE with FILTER BP, RES 127, DRIFT 127, FEEDBACK 120: rings, bounded, silent at FEEDBACK 0 */
+        static const int16_t M[6] = {DM_MONO, DM_STEREO, DM_PING, DM_TAPE, DM_REVERSE, DM_MULTI};
         ok = 1;
-        for (k = 0; k < 7u; k++) {
+        for (k = 0; k < 6u; k++) {
             int32_t pk, tail;
             fresh(M[k], RT_ROOM);
-            song.g[G_DFILT] = 1; song.g[G_DRES] = 127; song.g[G_DDIFF] = 127; song.g[G_DDRIFT] = 127;
+            song.g[G_DFILT] = 1; song.g[G_DRES] = 127; song.g[G_DDRIFT] = 127;
             song.g[G_DCOLOR] = 80; song.g[G_DFDBK] = 120;
             run(0, burst, 0, BURST, 4u * FS);
             pk = peak(L, 0, 4u * FS);
@@ -482,28 +481,16 @@ static void test_ms12(void)
             song.g[G_DFDBK] = 0;
             run(0, 0, 0, 0, 4u * FS);
             tail = peak(L, 3u * FS, 4u * FS);
-            ok &= pk > 100 && pk < 400000 && tail <= 8;   /* (DIFFUSE: its output the SVF's, a few LSB) */
+            ok &= pk > 100 && pk < 400000 && tail <= 8;   /* (its output the SVF's, a few LSB) */
             if (!(pk > 100 && pk < 400000 && tail <= 8))
                 printf("  (%s: peak %d, tail %d)\n", N_DMODE[M[k]], pk, tail);
         }
-        check("DLY TONE BP RES 127, DIFFUSE 127, DRIFT 127 in every MODE: rings, bounded, silent at FEEDBACK 0; DRIFT moves "
+        check("DLY TONE BP RES 127, DRIFT 127 in every MODE: rings, bounded, silent at FEEDBACK 0; DRIFT moves "
               "TIME", ok);
-    }
-    {   /* (ms12.2) DIFFUSE on, the MODE changed between the full-rate ones and STEREO / PING (their halves, shorter
-         * allpasses) and back, mid-echo: every allpass stays in its own line (ASan: dx_ap) */
-        static const int16_t SW[6] = {DM_MONO, DM_STEREO, DM_TAPE, DM_PING, DM_MULTI, DM_STEREO};
-        fresh(DM_MONO, RT_ROOM);
-        song.g[G_DDIFF] = 127; song.g[G_DFDBK] = 100;
-        for (k = 0; k < 6u; k++) {
-            song.g[G_DMODE] = SW[k];
-            run(0, burst, 0, BURST, FS / 3u);
-        }
-        check("DIFFUSE on through MONO > STEREO > TAPE > PING > MULTI > STEREO mid-echo: its allpasses in their lines",
-              peak(L, 0, FS / 3u) < 400000);
     }
     {   /* (ms12.2) a knob-twiddling walk: every delay and reverb setting turned at random, mid-sound, 600 times (ASan,
          * UBSan watching): nothing out of its buffers, nothing out of bounds */
-        static const uint8_t G[] = {G_DMODE, G_RTYPE, G_DFILT, G_DRES, G_DDIFF, G_DDRIFT, G_DDUCK, G_DSYNC, G_DMS, G_DTIME,
+        static const uint8_t G[] = {G_DMODE, G_RTYPE, G_DFILT, G_DRES, G_DDRIFT, G_DDUCK, G_DSYNC, G_DMS, G_DTIME,
                                     G_DFDBK, G_DCOLOR, G_DMIX, G_DA, G_DB, G_DC, G_DD, G_RLOW, G_RHIGH, G_RDUCK, G_RSIZE,
                                     G_RDAMP, G_RPRE, G_RDIFF, G_RMOD, G_DREV, G_DCHO};
         uint32_t rs = 12345u, it;
@@ -527,8 +514,8 @@ static void test_ms12(void)
                  "bounded (%d)", pk);
         check(what, pk < 2000000);
     }
-    {   /* HP at COLOR 90: a 100 Hz echo's repeats gone; LP keeps them. DIFFUSE: the repeats smeared (their peak down) */
-        int32_t lp2, hp2, d0, d1;
+    {   /* HP at COLOR 90: a 100 Hz echo's repeats gone; LP keeps them */
+        int32_t lp2, hp2;
         double el, eh;
         sine_in(lo, 4410u, 100.0, 12000.0);
         fresh(DM_MONO, RT_ROOM);
@@ -540,17 +527,9 @@ static void test_ms12(void)
         song.g[G_DFILT] = 2; song.g[G_DCOLOR] = 90; song.g[G_DFDBK] = 110;
         run(0, lo, 0, 4410u, 4u * D);
         eh = energy(L, 2u * D, 4u * D); hp2 = peak(L, 2u * D, 3u * D);
-        fresh(DM_MONO, RT_ROOM);
-        song.g[G_DFDBK] = 110;
-        run(0, burst, 0, BURST, 3u * D);
-        d0 = peak(L, 2u * D - 300u, 3u * D - 300u);
-        fresh(DM_MONO, RT_ROOM);
-        song.g[G_DDIFF] = 127; song.g[G_DFDBK] = 110;
-        run(0, burst, 0, BURST, 3u * D);
-        d1 = peak(L, 2u * D - 300u, 3u * D - 300u);
-        snprintf(what, sizeof what, "DLY TONE: HP takes a 100 Hz echo's repeats away (%.2g against LP's %.2g, peaks %d %d); "
-                 "DIFFUSE smears them (peak %d from %d)", eh, el, hp2, lp2, d1, d0);
-        check(what, eh < el / 20.0 && lp2 > 2000 && d1 < d0 * 3 / 4 && d1 > d0 / 20);
+        snprintf(what, sizeof what, "DLY TONE: HP takes a 100 Hz echo's repeats away (%.2g against LP's %.2g, peaks %d %d)",
+                 eh, el, hp2, lp2);
+        check(what, eh < el / 20.0 && lp2 > 2000);
     }
     {   /* DUCK: echoes of a long note down while it plays, back after */
         int32_t a0, a1, b0, b1;

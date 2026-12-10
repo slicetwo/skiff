@@ -2394,7 +2394,7 @@ function makeMockDevice(opt = {}) {
     E("TYPE", ["ROOM", "SPRING", "HALL", "PLATE"], 0),   /* ((mutable-seq) PLATE) G_RTYPE (id 24, was G_DRCH): the reverb's model ((Skiff phase 9) HALL) */
     E("MODE", ["CHORUS", "FLANGER", "PHASER"], 0), D("FEEDBACK", F.PCT, 0, 127, 0),   /* 25, 26: (Skiff phase 9) the CHORUS bus
                                                        (G_CMODE, G_CFDBK; G_DRLVL, G_DRREV before: inert since 1.0) */
-    E("DLY MODE", ["MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE", "MULTI"], 1),   /* 27: (2.5) the
+    E("DLY MODE", ["MONO", "STEREO", "PING", "TAPE", "REVERSE", "MULTI"], 1),   /* 27: (2.5) the
                                                      * DELAY's MODE (G_DMODE, a new id; SKF4 holds it by GSID; the unit:
                                                      * GLO > DELAY's PRESETS; STEREO new, MONO the older; (mutable-seq)
                                                      * TAPE ..) */
@@ -2403,7 +2403,7 @@ function makeMockDevice(opt = {}) {
     D("TO REV", F.PCT, 0, 127, 0), D("TO CHO", F.PCT, 0, 127, 0),   /* 32, 33: DLY SENDS */
     D("PRE", F.PCT, 0, 127, 10), D("DIFFUSE", F.PCT, 0, 127, 100), D("MOD", F.PCT, 0, 127, 40),   /* 34..36: PLATE's */
     E("SYNC", ["SYNC", "FREE"], 0), D("MS", F.TIME, 0, 100, 80), D("DRIFT", F.PCT, 0, 127, 0), D("DUCK", F.PCT, 0, 127, 0),
-    E("FILTER", ["LP", "BP", "HP"], 0), D("RES", F.PCT, 0, 127, 0), D("DIFFUSE", F.PCT, 0, 127, 0),
+    E("FILTER", ["LP", "BP", "HP"], 0), D("RES", F.PCT, 0, 127, 0), D("-", F.PCT, 0, 0, 0),   /* ((ms21) DIFFUSE gone) */
     D("LOW CUT", F.CUTOFF, 0, 127, 0), D("HIGH CUT", F.CUTOFF, 0, 127, 127), D("DUCK", F.PCT, 0, 127, 0),   /* 37..46: (ms12) */
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => D("M" + k, F.INT, -63, 63, 0)),   /* 37..44: (mutable-seq) the MACROs */
   ];

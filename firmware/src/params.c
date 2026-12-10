@@ -86,7 +86,7 @@ static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};   /* (
 static const char *const N_CMODE[] = {"CHORUS", "FLANGER", "PHASER"};   /* (Skiff phase 9) G_CMODE (fx.c cho_mode) */
 static const char *const N_DSYNC[] = {"SYNC", "FREE"};   /* ((mutable-seq, ms12) G_DSYNC) */
 static const char *const N_DFILT[] = {"LP", "BP", "HP"};   /* (G_DFILT) */
-static const char *const N_DMODE[] = {"MONO", "STEREO", "PING", "TAPE", "REVERSE", "DIFFUSE",
+static const char *const N_DMODE[] = {"MONO", "STEREO", "PING", "TAPE", "REVERSE",
                                       "MULTI"};   /* ((mutable-seq) TAPE ..: fx_dly.c) */        /* (2.5) G_DMODE: DM_MONO .. DM_PING (fx.c) */
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
@@ -324,7 +324,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DDUCK] = PD("DUCK", F_PCT, 0, 127, 0),
     [G_DFILT] = PE("FILTER", N_DFILT, 0),
     [G_DRES] = PD("RES", F_PCT, 0, 127, 0),
-    [G_DDIFF] = PD("DIFFUSE", F_PCT, 0, 127, 0),
+    [G_DXRSV] = PD("-", F_PCT, 0, 0, 0),                /* ((ms21) was DIFFUSE: on no page) */
     [G_RLOW] = PD("LOW CUT", F_CUTOFF, 0, 127, 0),
     [G_RHIGH] = PD("HIGH CUT", F_CUTOFF, 0, 127, 127),
     [G_RDUCK] = PD("DUCK", F_PCT, 0, 127, 0),
@@ -339,7 +339,6 @@ static const char *const N_MTAP[] = {"EVEN", "DOTTED", "TRIPLET", "SWING", "GALL
 static const param_desc_t DLY_DESC[DM_N][4] = {
     [DM_TAPE] = {PD("WOW", F_PCT, 0, 127, 40), PD("FLUTTER", F_PCT, 0, 127, 30), PD("DRIVE", F_PCT, 0, 127, 40),
                  PD("AGE", F_PCT, 0, 127, 30)},
-    [DM_DIFFUSE] = {PD("DIFFUSE", F_PCT, 0, 127, 90), PD("MOD", F_PCT, 0, 127, 30), {0}, {0}},
     [DM_MULTI] = {PE("PATTERN", N_MTAP, 0), PD("SPREAD", F_PCT, 0, 127, 100), {0}, {0}},
 };
 static const param_desc_t *dly_desc(uint32_t mode, uint32_t k)   /* (0: none) */
@@ -799,7 +798,7 @@ static const page_t PAGES[] = {
     {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DSYNC, G_DTIME, G_DFDBK, G_DMIX}},   /* ((U3, N4) the buses: FX's before;
                                                     * (ms12.4) SYNC by TIME (page_desc: its note or MS), COLOR on DLY TONE */
     {"DELAY 2", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DA, G_DB, G_DC, G_DD}},   /* ((mutable-seq) the MODE's own: DLY_DESC) */
-    {"DLY TONE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DFILT, G_DCOLOR, G_DRES, G_DDIFF}},   /* ((mutable-seq, ms12)) */
+    {"DLY TONE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DFILT, G_DCOLOR, G_DRES, 0xFF}},   /* ((ms21) DIFFUSE gone) */   /* ((mutable-seq, ms12)) */
     {"DLY MORE", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DREV, G_DCHO, G_DDRIFT, G_DDUCK}},   /* ((mutable-seq) its return onward; (ms12.4) DRIFT, DUCK) */
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* TYPE: ROOM / SPRING / HALL */
     {"REV TONE", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RLOW, G_RHIGH, G_RDUCK, 0xFF}},   /* ((mutable-seq, ms12)) */

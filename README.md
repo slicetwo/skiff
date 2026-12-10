@@ -643,18 +643,18 @@ loads. Presets of ms4 and before still load (their DIGITAL-era ids at defaults);
 
 ### Delay modes, PLATE, DLY SENDS, FX modulation (mutable-seq)
 
-DLY MODE (GLO › DELAY, the PRESETS knob) adds four modes after MONO, STEREO and PING, each in the delay's one line:
+DLY MODE (GLO › DELAY, the PRESETS knob) adds three modes after MONO, STEREO and PING, each in the delay's one line:
 **TAPE** (WOW, FLUTTER, DRIVE, AGE: DRIVE squashes the loud echoes and never adds gain, so FEEDBACK behaves as MONO's;
 AGE's hiss sits under the echoes only and goes with them),
-**REVERSE** (the last TIME played backwards), **DIFFUSE** (DIFFUSE, MOD: the echoes smear into a wash) and **MULTI**
-(PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode that has them. (SHIMMER and
-CLOUDS are gone: projects saved with them load as DIFFUSE.)
+**REVERSE** (the last TIME played backwards) and **MULTI**
+(PATTERN of four taps, SPREAD). Their own values are on **DELAY 2**, shown for a mode that has them. (SHIMMER,
+CLOUDS and (ms21) DIFFUSE are gone: projects saved with them load as STEREO.)
 
 **More delay (ms12)**, on GLO:
 - **DELAY**: **SYNC**, **TIME**, FEEDBACK, MIX. SYNC switches TIME between note values (1/8, 1/4D ..) and **FREE**, milliseconds (1 ms to 1.41 s); each keeps its own setting. (FX › DELAY's TIME follows it too.)
 - **DLY MORE** (was DLY SENDS): TO REV, TO CHO, **DRIFT** (the delay time wanders slowly at random, so each repeat is a little sharp or flat) and **DUCK** (the echoes down while you play, swelling back in the gaps).
-- **DLY TONE**: **FILTER** puts an LP, BP or HP filter in the feedback at COLOR, with **RES**. The peaks are softly limited, so the loop rings but doesn't run away. **DIFFUSE** smears each repeat a little more than the last, in every mode.
-- At their defaults (SYNC, DRIFT 0, DUCK 0, LP, RES 0, DIFFUSE 0) the delay sounds exactly as before.
+- **DLY TONE**: **FILTER** puts an LP, BP or HP filter in the feedback at COLOR, with **RES**. The peaks are softly limited, so the loop rings but doesn't run away. (ms21: DIFFUSE is gone, to save CPU.)
+- At their defaults (SYNC, DRIFT 0, DUCK 0, LP, RES 0) the delay sounds exactly as before.
 
 **REV TONE** (after REVERB): **LOW CUT** and **HIGH CUT** filter the reverb's send, so long tails stay clear. **DUCK** turns the reverb's tail down while its send plays, so it blooms in the gaps.
 

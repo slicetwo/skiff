@@ -817,7 +817,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
        S_GEN_OFF, S_GEN_EUCLID, S_GEN_EUCLID_PLAY, S_GEN_GRIDS, S_GEN_DENSITY, S_GEN_MARBLES,   /* (mutable-seq) */
        S_GEN_MARBLES_COIN, S_GEN_PRINT, S_GEN_TOOLS_LOCK,
-       S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6, S_SCL_PAGE2, S_SCL_PAGE3, S_DLY2_TAPE, S_DLY2_DIFFUSE, S_DLY2_MULTI, S_DLY_SENDS, S_PLATE, S_MOD_FX, S_MACRO_A, S_MOD_MAC, S_CURVES, S_ENV_CRV, S_ENV3, S_INS_COMB, S_KLANES, S_SHPAGE, S_TRANSP, S_MARBLES3,   /* (mutable-seq) */
+       S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6, S_SCL_PAGE2, S_SCL_PAGE3, S_DLY2_TAPE, S_DLY2_MULTI, S_DLY_SENDS, S_PLATE, S_MOD_FX, S_MACRO_A, S_MOD_MAC, S_CURVES, S_ENV_CRV, S_ENV3, S_INS_COMB, S_KLANES, S_SHPAGE, S_TRANSP, S_MARBLES3,   /* (mutable-seq) */
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -855,7 +855,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
     "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "gen_off", "gen_euclid", "gen_euclid_play", "gen_grids", "gen_density", "gen_marbles",
     "gen_marbles_coin", "gen_print", "gen_tools_lock", "lfox_b", "lfox_shot", "lfox_random", "lfox_modes", "lfox_syncs",
-    "mod_slot6", "scl_page2", "scl_page3", "dly2_tape", "dly2_diffuse", "dly2_multi", "dly_sends", "plate", "mod_fx", "macro_a", "mod_mac", "curves", "env_curve", "env3", "insert_comb", "lanes_kria", "sh_page", "lanes_transp", "gen_marbles3", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "mod_slot6", "scl_page2", "scl_page3", "dly2_tape", "dly2_multi", "dly_sends", "plate", "mod_fx", "macro_a", "mod_mac", "curves", "env_curve", "env3", "insert_comb", "lanes_kria", "sh_page", "lanes_transp", "gen_marbles3", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1419,15 +1419,15 @@ static void setup(int s)
     case S_GEN_OFF: go_title("GENERATE"); break;
 #if FELUCCA_FM4                                         /* ((mutable-seq) a build with DIGITAL: no LFO B..D, 4 slots) */
     case S_LFOX_B: case S_LFOX_SHOT: case S_LFOX_RANDOM: case S_LFOX_MODES: case S_LFOX_SYNCS: case S_MOD_SLOT6:
-    case S_SCL_PAGE2: case S_SCL_PAGE3: case S_DLY2_TAPE: case S_DLY2_DIFFUSE: case S_DLY2_MULTI: case S_DLY_SENDS:
+    case S_SCL_PAGE2: case S_SCL_PAGE3: case S_DLY2_TAPE: case S_DLY2_MULTI: case S_DLY_SENDS:
     case S_PLATE: case S_MOD_FX: case S_MACRO_A: case S_MOD_MAC:
         go_title("LFO 1"); break;
     case S_CURVES: case S_ENV_CRV: case S_ENV3:          /* ((mutable-seq) as on the unit: no DIGITAL there) */
         go_title("ENV"); break;
 #else
-    case S_DLY2_TAPE: case S_DLY2_DIFFUSE: case S_DLY2_MULTI:   /* ((mutable-seq) DELAY 2 in three MODEs */
-        song.g[G_DMODE] = s == S_DLY2_TAPE ? DM_TAPE : s == S_DLY2_DIFFUSE ? DM_DIFFUSE : DM_MULTI;
-        song.g[G_DA] = s == S_DLY2_MULTI ? 2 : 50; song.g[G_DD] = s == S_DLY2_DIFFUSE ? 12 : 30;
+    case S_DLY2_TAPE: case S_DLY2_MULTI:   /* ((mutable-seq) DELAY 2 in two MODEs ((ms21) DIFFUSE gone) */
+        song.g[G_DMODE] = s == S_DLY2_TAPE ? DM_TAPE : DM_MULTI;
+        song.g[G_DA] = s == S_DLY2_MULTI ? 2 : 50; song.g[G_DD] = 30;
         go_title("DELAY 2"); break;
     case S_DLY_SENDS: song.g[G_DREV] = 70; song.g[G_DCHO] = 20; go_title("DLY SENDS"); break;
     case S_PLATE: song.g[G_RTYPE] = RT_PLATE; go_title("PLATE"); break;

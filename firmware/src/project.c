@@ -207,6 +207,8 @@ static const proj_fmt_t PROJ_SKF3 = {PROJ_MAGIC3, PROJ_STORE3, 6u, PROJ_SCENES, 
 #define PROJ_F_MAC 1u
 #define PROJ_F_DM7 2u                           /* ((mutable-seq) bit 1: the DELAY's MODEs numbered without SHIMMER, CLOUDS;
                                                 * one without: 4 SHIMMER, 5 CLOUDS DIFFUSE, 6 .. 8 REVERSE .. MULTI 4 .. 6 */
+#define PROJ_F_DM6 4u                           /* ((ms21) bit 2: numbered without DIFFUSE; one without: 5 DIFFUSE (STEREO
+                                                * now), 6 MULTI (5) */
 #define PROJ_MAGIC4 0x534B4634u
 #define PROJ_STORE4 2816u                     /* ((mutable-seq) 2560 before ENV 3 and the CURVES: PROJ_SKF4A, read; (ms17)
                                                * 2688 before LANES: PROJ_SKF4B, read) */
@@ -1076,7 +1078,7 @@ static int proj_pack4(project_store_t *out, const project_t *q)
     if (!proj_ent_ok(q)) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &PROJ_SKF4.magic, 4); memcpy(b + 4, &PROJ_SKF4.size, 4);
     b[8] = PROJ_LAYOUT4;
-    b[9] = PROJ_F_MAC | PROJ_F_DM7;                     /* ((mutable-seq) the MACROs in the REPS bytes; the MODEs as now) */
+    b[9] = PROJ_F_MAC | PROJ_F_DM7 | PROJ_F_DM6;                     /* ((mutable-seq) the MACROs in the REPS bytes; the MODEs as now) */
     for (t = 0; t < NTRK; t++)
         for (e = 0; e < NENT; e++, pos += 4u) {            /* (+2, +3: the entry's sound, #30) */
             uint32_t j = t * NENT + e, m, bit = 0;
@@ -1153,13 +1155,16 @@ static int proj_unpack4(project_t *q, const uint8_t *b, const proj_fmt_t *f)
         q->g[G_M1 + e] = b[9] & PROJ_F_MAC ? (int16_t)clamp(mac[e] - 64, -63, 63) : GP[G_M1 + e].def;   /* (+64) */
     if (b[pos] <= G_DMODE)                               /* ((2.5) a record before it (2.2's: 27): MONO, as it played */
         q->g[G_DMODE] = DM_MONO;
-    else if (!(b[9] & PROJ_F_DM7) && q->g[G_DMODE] > DM_TAPE) {   /* ((mutable-seq) SHIMMER, CLOUDS: DIFFUSE, the
-                                                         * nearest wash; REVERSE .. MULTI two down) */
+    else {                                              /* ((mutable-seq) SHIMMER, CLOUDS gone, then (ms21) DIFFUSE:
+                                                         * a record before each renumbered; the washes STEREO now */
         int32_t m = q->g[G_DMODE];
-        q->g[G_DMODE] = (int16_t)(m <= 5 ? DM_DIFFUSE : m <= 8 ? m - 2 : DM_MONO);
-        if (m <= 5)                                     /* (DIFFUSE's own: DIFFUSE 90, MOD 30) */
-            q->g[G_DA] = 90, q->g[G_DB] = 30;
+        if (!(b[9] & PROJ_F_DM7) && m > DM_TAPE)        /* (4 SHIMMER, 5 CLOUDS: DIFFUSE's; 6 .. 8 REVERSE .. MULTI) */
+            m = m <= 5 ? 5 : m <= 8 ? m - 2 : DM_MONO;
+        if (!(b[9] & PROJ_F_DM6) && m > DM_REVERSE)     /* (5 DIFFUSE, 6 MULTI) */
+            m = m == 5 ? DM_STEREO : m == 6 ? DM_MULTI : DM_MONO;
+        q->g[G_DMODE] = (int16_t)m;
     }
+    q->g[G_DXRSV] = 0;                                  /* ((ms21) DIFFUSE's: passed over) */
     pos += n;
     for (t = 0; t < NTRK; t++) {
         if (end - pos < 3u) return 0;
