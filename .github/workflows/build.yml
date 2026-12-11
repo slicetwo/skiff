@@ -105,6 +105,9 @@ jobs:
           REL: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release }}
         run: |
           r="${REL#v}"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$r" >/dev/null 2>&1; then
+            echo "v$r is released already (its tag is the publish's): no new draft"; exit 0
+          fi
           test "v$r" = "${{ steps.ver.outputs.v }}" || { echo "release v$r != FELUCCA_VERSION ${{ steps.ver.outputs.v }}"; exit 1; }
           (cd build && zip -qr "coracle-$r-release.zip" "release-$r")
           notes="docs/releases/v$r.md"
