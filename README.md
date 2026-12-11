@@ -30,7 +30,8 @@ by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
   - the GM DRUM engine and its kits, and the SLICE engine and its breaks;
   - song mode: SONG ON / ONCE and an entry's own sound (the pattern lists, chains and scenes stay: Skiff's SEQ › SONG
     page is **LISTS**, and SAVE › PROJECT's CLEAR SONG is CLEAR LISTS);
-  - Skiff Studio, the browser editor: editing over USB, user sample upload, and the USB backup and restore;
+  - Skiff Studio, the browser editor: editing over USB and user sample upload (the USB backup and restore are back
+    since 1.0.3, on [Coracle's page](https://slicetwo.github.io/Coracle/));
   - the cast (the unit's screen copied live into a browser);
   - the user sample slots (no USR1..3 in SAMPLE's SET or GRAIN's SOURCE);
   - THEME CRYPT, NEON and QUARK's own graphics (widgets, sprites, pixel faces): they keep their colours.
@@ -44,6 +45,14 @@ Coracle's.
 ## Install
 
 Custom firmware, at your own risk; the way back to the official firmware is below.
+
+**In the browser:** [slicetwo.github.io/Coracle](https://slicetwo.github.io/Coracle/), in Chrome or Edge on a
+computer, with the FM-1 on USB. Connect, then **Install**. The same page **backs up** your user presets, projects,
+pattern pool and settings to a file and **restores** them (Coracle 1.0.3 on).
+
+**Updates keep what you saved** when they go through the firmware's own updater: the page above, or the Python
+installer below. M-Flasher and other tools that write the whole flash erase it (user presets, projects, patterns):
+back up on the page first, and restore after.
 
 **With Python 3:** download `coracle-X.Y.fwsc` from the [latest release](https://github.com/slicetwo/coracle/releases/latest)
 (or `coracle-dev-X.Y.Z.fwsc` from a build's artifact on the [Actions](https://github.com/slicetwo/coracle/actions) page) and,

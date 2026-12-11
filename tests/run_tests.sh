@@ -376,6 +376,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "full backup: CRC before writes, stale runtime, USB reset / timeout, malformed objects; (2.0) OLD FORMAT slots backed up" "$OUT/backup_test"
     $CC -w $LEGACY -Ibuild/gen -Ifirmware/src -o "$OUT/backup_test_legacy" tests/backup_test.c -lm
     run "full backup, the converter's build (FELUCCA_LEGACY): older projects, 1.0's FM6 bank, SKF2" "$OUT/backup_test_legacy"
+    UNITF="-DFELUCCA_OTA=1 -DSKIFF_EDITOR=0 -DFELUCCA_CAST=0 -DSKIFF_SONG=0 -DSKIFF_USMP=0 -DSKIFF_DRUM=0 -DFELUCCA_SLICE=0"
+    $CC -w $UNITF -Ibuild/gen -Ifirmware/src -o "$OUT/backup_test_unit" tests/backup_test.c -lm
+    run "(Coracle) full backup as the unit builds it (no editor, song, user samples, DRUM, SLICE)" "$OUT/backup_test_unit"
+    $CC -O1 -g -w $UNITF -Ibuild/gen -Ifirmware/src -fsanitize=address,undefined -fno-sanitize=shift \
+        -fno-sanitize-recover=all -o "$OUT/bkonly_test" tests/bkonly_test.c -lm
+    run "(Coracle) the backup without the editor (editor_bkonly.c): frames in and out, others dropped or left" \
+        "$OUT/bkonly_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/conv_test" tests/conv_test.c -lm
     mkdir -p "$OUT/conv"
     run "(2.0) the converter (web/conv/conv.c): archives of before -> SKF4 and presets v6; a fresh unit plays them" \
@@ -540,6 +547,8 @@ run "(#21) sample upload CLI: mix (a sound's LEVEL REV DLY) against a fake devic
 if command -v node >/dev/null 2>&1; then
     run "web pages: editor protocol + samples, package builder, update protocol" node web/test_web.mjs
     run "web backup: capture, validation before writes, restore order" node web/test_backup.mjs
+    run "(Coracle) the site's page against a simulated FM-1: connect, back up, restore ids 0..31, install only elsewhere" \
+        python3 tests/coracle_site_test.py
 else
     echo "== skip web tests (no node)"
 fi

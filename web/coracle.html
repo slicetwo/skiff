@@ -1,0 +1,241 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     (Coracle) The site's page (web/make_coracle_site.py inlines fm1pkg.js, fm1ota.js, fm1backup.js and the
+     package's metadata): back up and restore an FM-1 running Coracle over USB, and install the release through the
+     firmware's own updater (nothing saved is erased). WebMIDI with SysEx: Chrome or Edge. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coracle</title>
+<style>
+  :root { --bg: #f6f4ef; --fg: #1d1c1a; --dim: #6f6b63; --line: #d9d4c9; --accent: #1f5f8b; --bad: #a33a2a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141412; --fg: #ece9e2; --dim: #9a958b; --line: #34322d; --accent: #7fb6dc; --bad: #e08a7a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 600px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 28px; font-weight: 650; letter-spacing: .01em; margin: 0; }
+  .sub { color: var(--dim); margin: 4px 0 28px; }
+  section { border-top: 1px solid var(--line); padding: 22px 0 6px; }
+  h2 { font-size: 17px; font-weight: 650; margin: 0 0 8px; }
+  p { margin: 0 0 14px; }
+  .small { color: var(--dim); font-size: 13.5px; }
+  button { font: inherit; font-weight: 600; background: var(--fg); color: var(--bg); border: 0; border-radius: 6px;
+           padding: 9px 18px; cursor: pointer; }
+  button.quiet { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  button:disabled { opacity: .35; cursor: default; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  #device { font-variant-numeric: tabular-nums; }
+  #device.ok { color: var(--accent); }
+  #device.bad, .warn { color: var(--bad); }
+  progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  #status { min-height: 1.5em; margin: 10px 0 0; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--dim); font-size: 13.5px; }
+  pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
+  a { color: inherit; }
+  footer { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Coracle</h1>
+  <p class="sub" id="sub">Groovebox firmware for the M-VAVE FM-1</p>
+
+  <p id="nomidi" class="warn" hidden>This page needs a browser with Web MIDI: Chrome or Edge on a computer.</p>
+
+  <section>
+    <h2>1. Connect</h2>
+    <p class="small">Plug the FM-1 in with a USB data cable, switch it on, and quit any other app using it (M-Flasher,
+      a DAW, other installer pages). The browser will ask to allow MIDI device access: allow it.</p>
+    <div class="row"><button id="connect" disabled>Connect</button> <span id="device"></span></div>
+  </section>
+
+  <section>
+    <h2>2. Back up</h2>
+    <p class="small">Saves your user presets, the four projects, the current music, the pattern pool and the MENU
+      settings to one file on this computer. Playback stops while it reads.</p>
+    <div class="row"><button id="backup" disabled>Back up to a file</button></div>
+  </section>
+
+  <section>
+    <h2>3. Restore</h2>
+    <p class="small">Puts a backup file back on the FM-1. It replaces what is saved there now: user presets, projects,
+      the current music, the pattern pool and the settings. Coracle and Skiff backups work; samples in a Skiff
+      backup are skipped (Coracle has no user sample slots).</p>
+    <div class="row"><input id="file" type="file" accept=".json,application/json">
+      <button id="restore" disabled>Restore</button></div>
+  </section>
+
+  <section>
+    <h2>4. Install or update</h2>
+    <p class="small">Installs <span id="ver"></span> through the firmware's own updater, so everything saved on the
+      FM-1 stays (unlike M-Flasher). It takes about two minutes: keep the cable in and this page open.</p>
+    <p class="small"><label><input id="first" type="checkbox" checked> Back up to a file first</label></p>
+    <div class="row"><button id="install" disabled>Install</button>
+      <a class="small" id="pkglink" href="#">download the .fwsc</a></div>
+  </section>
+
+  <progress id="bar" max="100" value="0"></progress>
+  <p id="status"></p>
+  <details><summary>Details</summary><pre id="log"></pre></details>
+
+  <footer class="small">
+    <p>Coracle is a modified version of <a href="https://github.com/illuminus5/skiff">Skiff</a> by illuminus5, built on
+      <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita, Hügelton Instruments. It is not
+      made, endorsed or supported by either; report problems at
+      <a href="https://github.com/slicetwo/Coracle/issues">github.com/slicetwo/Coracle</a>.</p>
+    <p>Custom firmware, at your own risk; the README says how to go back to the official firmware. Free software:
+      <a href="firmware/LICENSE">GPL-3.0</a>, no warranty; the package also holds three JieLi AC79 SDK files
+      (<a href="firmware/LICENSES/Apache-2.0.txt">Apache-2.0</a>). <a href="firmware/LICENSING.md">Licensing</a>,
+      <a href="firmware/LICENSES/">all licence texts</a>. Source:
+      <a href="https://github.com/slicetwo/Coracle">github.com/slicetwo/Coracle</a>.</p>
+    <p>M-VAVE and FM-1 are trademarks of their respective owners; Coracle is not affiliated with them.</p>
+  </footer>
+</main>
+<script>
+/*LIB*/
+const meta = /*META*/;
+const $ = (id) => document.getElementById(id);
+const log = (t) => { $("log").textContent += t + "\n"; };
+const say = (t, cls = "") => { $("status").textContent = t; $("status").className = cls; };
+const isCoracle = (id) => id && id.model === "FM-1" && id.version >= 500 && id.version < 600;
+const RESTORE_IDS = Array.from({ length: 32 }, (_, i) => i);   // not 32..34: the user sample slots (none on Coracle)
+
+$("ver").textContent = `Coracle v${meta.version}`;
+$("sub").textContent = `Groovebox firmware for the M-VAVE FM-1 · v${meta.version}`;
+$("pkglink").href = meta.pkg;
+$("pkglink").textContent = `download ${meta.pkg.split("/").pop()}`;
+
+let midi = null, dev = null, busy = false, file = null;
+function refresh() {
+  const ok = !!dev && !busy;
+  $("connect").disabled = busy || !navigator.requestMIDIAccess;
+  $("backup").disabled = !ok || !isCoracle(dev.id);
+  $("restore").disabled = !ok || !isCoracle(dev.id) || !file;
+  $("install").disabled = !ok || !(dev.id.model === "FM-1" || dev.id.model === "ota-FM-1");
+}
+function showDevice() {
+  const d = $("device");
+  if (!dev) { d.textContent = "not connected"; d.className = "bad"; return; }
+  const id = dev.id;
+  d.className = isCoracle(id) || IS_OTA(id) ? "ok" : "bad";
+  d.textContent = IS_OTA(id) ? `${id.text}: in update mode (Install finishes the update)`
+    : isCoracle(id) ? `FM-1 running Coracle (${id.text})`
+    : id.model === "FM-1" ? `FM-1 running other firmware (${id.text}): Install only`
+    : `${id.text}: not an FM-1`;
+}
+window.addEventListener("beforeunload", (e) => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
+if (!navigator.requestMIDIAccess) { $("nomidi").hidden = false; $("connect").disabled = true; }
+else { $("connect").disabled = false; say("Connect the FM-1 to start."); }
+
+async function run(fn) {
+  if (busy) return;
+  busy = true; refresh();
+  try { await fn(); }
+  catch (e) { say(e && e.message ? e.message : String(e), "warn"); log(String(e && e.stack || e)); }
+  finally { busy = false; refresh(); }
+}
+async function findDevice() {
+  if (!midi) midi = await navigator.requestMIDIAccess({ sysex: true });
+  const up = new Updater(midi, log);
+  const found = await up.find((id) => id.model === "FM-1" || id.model === "ota-FM-1");
+  if (found) found.link.close();
+  return found;
+}
+async function withBackupLink(fn) {
+  const found = await findDevice();
+  if (!found || !isCoracle(found.id)) throw new Error("The FM-1 running Coracle is not answering: reconnect it.");
+  const link = new BackupConnection(found.link.input, found.link.output);
+  try { return await fn(link, found.id); } finally { link.close(); }
+}
+function saveFile(archive) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `Coracle-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function backup() {
+  $("bar").value = 0;
+  say("Reading the FM-1…");
+  const archive = await withBackupLink((link, id) => captureBackup((r, o) => link.request(r, o), id.text,
+    (done, total) => { $("bar").value = Math.round(done / Math.max(1, total) * 100); }));
+  saveFile(archive);
+  $("bar").value = 100;
+  say(`Backup saved to your downloads (${archive.objects.reduce((n, o) => n + o.size, 0)} bytes).`, "");
+  log(`backup: ${archive.objects.length} objects from ${archive.firmware}`);
+  return archive;
+}
+
+$("connect").addEventListener("click", () => run(async () => {
+  say("Looking for the FM-1…");
+  try { dev = await findDevice(); }
+  catch (e) { dev = null; throw new Error("MIDI access was not allowed. Allow it in the browser's site settings, then try again."); }
+  showDevice();
+  say(dev ? (isCoracle(dev.id) ? "Connected." : IS_OTA(dev.id) ? "The FM-1 is in update mode: Install finishes it." : "Connected: Back up and Restore need Coracle on the FM-1.")
+          : "No FM-1 found: check the cable, quit other MIDI apps, then Connect again.", dev ? "" : "warn");
+}));
+
+$("backup").addEventListener("click", () => run(backup));
+
+$("file").addEventListener("change", () => {
+  file = null;
+  const f = $("file").files[0];
+  if (!f) { refresh(); return; }
+  f.text().then((txt) => {
+    try { file = readBackup(txt); say(`Backup file ok: ${f.name}, made ${String(file.created || "").slice(0, 10)} on ${file.firmware || "?"}.`); }
+    catch (e) { say(`Not a usable backup file: ${e.message}`, "warn"); }
+    refresh();
+  });
+});
+
+$("restore").addEventListener("click", () => run(async () => {
+  if (!confirm("Restore this backup? It replaces the user presets, projects, current music, pattern pool and settings on the FM-1.")) return;
+  $("bar").value = 0;
+  say("Restoring…");
+  await withBackupLink((link) => restoreBackup((r, o) => link.request(r, o), file,
+    (done, total) => { $("bar").value = Math.round(done / Math.max(1, total) * 100); }, RESTORE_IDS));
+  $("bar").value = 100;
+  say("Restored.");
+}));
+
+let image = null;
+async function loadImage() {
+  if (image) return image;
+  const r = await fetch(meta.pkg);
+  if (!r.ok) throw new Error(`Could not load the firmware file (HTTP ${r.status}). Reload the page.`);
+  const pkg = new Uint8Array(await r.arrayBuffer());
+  if (productOf(pkg) !== meta.product) throw new Error("The firmware file is damaged. Reload the page.");
+  return (image = logicalImage(pkg));
+}
+const STEPS = { start: "Starting the update…", verify: "The FM-1 is checking the file…", loader: "Restarting into the updater…",
+  write: "Writing…", dropped: "The connection dropped: reconnect the cable, it will resume.", resume: "Resuming…",
+  reboot: "Restarting…", done: "Done." };
+$("install").addEventListener("click", () => run(async () => {
+  const img = await loadImage();
+  const up = new Updater(midi, log);
+  const step = (k, a) => {
+    log(`${k} ${a ?? ""}`);
+    if (STEPS[k]) say(STEPS[k] + (k === "resume" ? ` (try ${a})` : ""));
+    if (k === "verify") $("bar").value = Math.min(5, a * 5 / 80);
+    if (k === "write") $("bar").value = 5 + a * 0.95;
+    if (k === "done") $("bar").value = 100;
+  };
+  if (IS_OTA(dev.id)) {
+    if (!(await up.resume(img, step, meta.product))) throw new Error("The update did not finish. Reconnect and press Install again.");
+  } else {
+    if (!confirm(`Install Coracle v${meta.version} on this FM-1?`)) return;
+    if ($("first").checked && isCoracle(dev.id)) await backup();
+    $("bar").value = 0;
+    await up.install(img, meta.product, step);
+  }
+  dev = await findDevice();
+  showDevice();
+  say(`Installed Coracle v${meta.version}. Everything saved on the FM-1 is still there.`);
+}));
+</script>
+</body>
+</html>

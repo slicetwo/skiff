@@ -46,7 +46,7 @@
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v1.0.2"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "v1.0.3"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
@@ -56,6 +56,9 @@
  * build them all as before */
 #ifndef SKIFF_EDITOR
 #define SKIFF_EDITOR (FELUCCA_OTA && !FELUCCA_FLASH)
+#endif
+#ifndef SKIFF_BACKUP                             /* ((Coracle) without the editor, its complete backup alone */
+#define SKIFF_BACKUP FELUCCA_OTA                 /* (editor_bkonly.c: BACKUP_LIST / GET / PUT for web/coracle.html) */
 #endif
 #ifndef SKIFF_DRUM
 #define SKIFF_DRUM (!FELUCCA_FLASH)                /* ((mutable-seq, ms13) the DRUM engine (the GM kits): 0 on the unit,
@@ -179,6 +182,8 @@ static void cast_piece(void);
 #include "ota_hw.c"
 #if SKIFF_EDITOR
 #include "editor.c"              /* web editor SysEx (needs the OTA SysEx plumbing) */
+#elif SKIFF_BACKUP
+#include "editor_bkonly.c"       /* ((Coracle) the editor's complete backup alone */
 #endif
 #endif
 #if FELUCCA_CDC

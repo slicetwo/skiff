@@ -114,3 +114,30 @@ jobs:
           test -f "$notes" || notes=/dev/null
           gh release create "v$r" --draft --target "$GITHUB_SHA" --title "Coracle v$r" --notes-file "$notes" \
             "build/coracle-$r.fwsc" "build/coracle-$r-release.zip"
+
+      - name: Make the site                     # (Coracle) a release run: web/coracle.html and the release package
+        if: inputs.release != ''
+        env:
+          REL: ${{ inputs.release }}
+        run: python3 web/make_coracle_site.py "build/coracle-${REL#v}.fwsc" "${REL#v}" build/site
+
+      - name: Upload the site
+        if: inputs.release != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+
+  pages:                                        # (Coracle) a release run (Run workflow with a version) publishes the
+    needs: firmware                             # page: slicetwo.github.io/Coracle (Settings > Pages: GitHub Actions)
+    if: inputs.release != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy the site
+        id: deploy
+        uses: actions/deploy-pages@v4
