@@ -57,6 +57,12 @@
 #ifndef SKIFF_EDITOR
 #define SKIFF_EDITOR (FELUCCA_OTA && !FELUCCA_FLASH)
 #endif
+#ifndef SKIFF_LIVE                               /* ((Coracle) FM-1 Live: the screen mirror, Key Lights, the remote */
+#define SKIFF_LIVE (FELUCCA_OTA && !BOARD_SMK37) /* panel, PANEL OUT (live.c); silent until an app asks */
+#endif
+#if SKIFF_LIVE
+#define SXQ 256u                                 /* (usb.c's SysEx out ring: the mirror's rows go at USB speed) */
+#endif
 #ifndef SKIFF_BACKUP                             /* ((Coracle) without the editor, its complete backup alone */
 #define SKIFF_BACKUP FELUCCA_OTA                 /* (editor_bkonly.c: BACKUP_LIST / GET / PUT for web/coracle.html) */
 #endif
@@ -195,5 +201,8 @@ static void cast_piece(void);
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
 #if FELUCCA_CAST
 #include "cast.c"                /* (Skiff Studio) the cast: a copy of Skiff in the browser follows this unit */
+#endif
+#if SKIFF_LIVE
+#include "live.c"                /* ((Coracle) FM-1 Live: the screen mirror, Key Lights, the remote panel, PANEL OUT */
 #endif
 #include "main.c"

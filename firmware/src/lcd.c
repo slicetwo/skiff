@@ -71,6 +71,15 @@ static void lcd_window(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
     lcd_cmd(0x2C);
 }
 
+#ifndef SKIFF_LIVE
+#define SKIFF_LIVE 0
+#endif
+#if SKIFF_LIVE                                   /* ((Coracle) the screen mirror for FM-1 Live: each rectangle (live.c) */
+static void live_lcd(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint16_t c);
+#define LIVE_LCD(x, y, w, h, px, c) live_lcd(x, y, w, h, px, c)
+#else
+#define LIVE_LCD(x, y, w, h, px, c) ((void)0)
+#endif
 static uint16_t lcd_fillbuf[240];
 
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
@@ -83,6 +92,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
         w = 240u - x;
     if (y + h > 240u)
         h = 240u - y;
+    LIVE_LCD(x, y, w, h, 0, (uint16_t)c);
     lcd_sync();
     k = 240u / w * w;                       /* whole rows per transfer (narrow fills: one DMA) */
     for (i = 0; i < k; i++)
@@ -100,6 +110,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     if (w && h) {
         lcd_window(x, y, x + w - 1u, y + h - 1u);
         lcd_data(px, w * h * 2u);
+        LIVE_LCD(x, y, w, h, px, 0u);           /* (read while the DMA sends them) */
     }
     LCD_CAST(x, y, w, h, 0u, px, w * h);       /* (hashed while the DMA sends them) */
 }

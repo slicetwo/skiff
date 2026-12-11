@@ -90,11 +90,18 @@ static uint32_t panel_btn_of(uint32_t matrix_id)        /* label of a matrix but
 /* steps of a role, + = clockwise; ((2.5) REMOTE's turns added: midi_control.c through ui.c rmt_enc_q, in the audio ISR) */
 static uint8_t panel_moved;                     /* a knob turned since ui.c scr_input last looked (SCREEN OFF) */
 static volatile int16_t rmt_steps[NE];
+#if SKIFF_LIVE
+static void live_knob(uint32_t role, int32_t s);   /* ((Coracle) live.c: PANEL OUT) */
+#endif
 static int32_t panel_enc(uint32_t role)
 {
     int32_t s = fm1_enc_take(panel.enc[role]) * panel.dir[role];
     if (s)                                      /* (Skiff Studio: the knob's own detents; REMOTE's come as MIDI) */
         CAST(cast_rec('K', role | (uint32_t)cast.pass << 8, (uint32_t)s));
+#if SKIFF_LIVE
+    if (s)
+        live_knob(role, s);                     /* ((Coracle) PANEL OUT: the knob's own detents (live.c) */
+#endif
     if (rmt_steps[role]) {
         fm1_irq_off();
         s += rmt_steps[role];

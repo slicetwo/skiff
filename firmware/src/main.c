@@ -374,6 +374,9 @@ static void fm1_main(void)
             }
         }
 #if FELUCCA_OTA
+#if SKIFF_LIVE
+        live_service();                                 /* ((Coracle) FM-1 Live: its frames first (live.c) */
+#endif
 #if SKIFF_EDITOR || SKIFF_BACKUP
         ed_service();                                   /* web editor SysEx */
 #endif
@@ -424,6 +427,9 @@ static void fm1_main(void)
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();
 #if FELUCCA_OTA
+#if SKIFF_LIVE
+            live_service();
+#endif
 #if SKIFF_EDITOR || SKIFF_BACKUP
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif

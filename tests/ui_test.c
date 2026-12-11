@@ -81,6 +81,9 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++)
             host_screen[(y + j) * 240u + x + i] = (uint16_t)((c >> 8) | (c << 8));
+#ifdef HOST_LCD_TAP
+    HOST_LCD_TAP(x, y, w, h, 0, c);               /* ((Coracle) tests/live_test.c: the screen mirror's hook, lcd.c's */
+#endif
 }
 static void lcd_sync(void) {}
 /* MENU > SCREEN OFF (lcd.c lcd_power / lcd_wake_now): what the panel was told, in order (0 off: DISPOFF, SLPIN;
@@ -105,6 +108,9 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     host_blit_rows += h;
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++) host_screen[(y + j) * 240u + x + i] = p[j * w + i];
+#ifdef HOST_LCD_TAP
+    HOST_LCD_TAP(x, y, w, h, p, 0u);
+#endif
 }
 static struct { uint32_t stage; } felucca_dbg;
 #define FELUCCA_FLASH 0
@@ -10345,7 +10351,10 @@ static int test_cpu_boot_byte(void)
     return bad;
 }
 
-int main(void)
+#ifndef UI_TEST_MAIN
+#define UI_TEST_MAIN main                         /* ((Coracle) tests/live_test.c builds on this file: its own main */
+#endif
+int UI_TEST_MAIN(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     int bad = 0;
