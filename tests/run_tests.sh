@@ -383,7 +383,7 @@ if [ -f build/gen/felucca_tables.h ]; then
         -fno-sanitize-recover=all -o "$OUT/bkonly_test" tests/bkonly_test.c -lm
     run "(Coracle) the backup without the editor (editor_bkonly.c): frames in and out, others dropped or left" \
         "$OUT/bkonly_test"
-    $CC -O1 -g -w -DFELUCCA_OTA=1 -DSKIFF_LIVE=1 -Ibuild/gen -Ifirmware/src -fsanitize=address,undefined \
+    $CC -O1 -g -w -DFELUCCA_OTA=1 -DSKIFF_LIVE=1 -DSKIFF_READER=1 -DSXQ=256u -Ibuild/gen -Ifirmware/src -fsanitize=address,undefined \
         -fno-sanitize=shift -fno-sanitize-recover=all -o "$OUT/live_test" tests/live_test.c -lm
     run "(Coracle) FM-1 Live: the screen mirror pixel for pixel, Key Lights, the remote panel, PANEL OUT" "$OUT/live_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/conv_test" tests/conv_test.c -lm

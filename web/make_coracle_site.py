@@ -6,6 +6,8 @@
                               package's metadata inlined): Connect, Back up, Restore, Install or update
   firmware/coracle-X.Y.Z.fwsc the release package (+ LICENSE, LICENSING.md, LICENSES/: the package holds JieLi SDK
                               files under Apache-2.0, see LICENSING.md)
+  words/<id>.json             the screen reader's words files (web/words, made by tools/gen_words.py): the link a
+                              device sends with its HELLO
 
   web/make_coracle_site.py build/coracle-X.Y.Z.fwsc X.Y.Z OUT_DIR
 
@@ -67,6 +69,9 @@ def main(pkg, version, out):
         encoding="utf-8")
     for doc in ("LICENSE", "LICENSING.md"):
         shutil.copy(HERE.parent / doc, fw / doc)
+    words = HERE / "words"                          # the screen reader's words files (tools/gen_words.py): all of them,
+    if words.is_dir():                              # never changed, as devices in the wild point at their own
+        shutil.copytree(words, out / "words")
     print(f"site: {out}: index.html ({len(html)} B), firmware/{name} ({len(raw)} B, {product}), "
           f"{len(names)} licence texts")
 

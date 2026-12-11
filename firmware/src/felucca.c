@@ -46,7 +46,7 @@
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v1.0.3"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "v1.0.4"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
@@ -59,6 +59,9 @@
 #endif
 #ifndef SKIFF_LIVE                               /* ((Coracle) FM-1 Live: the screen mirror, Key Lights, the remote */
 #define SKIFF_LIVE (FELUCCA_OTA && !BOARD_SMK37) /* panel, PANEL OUT (live.c); silent until an app asks */
+#endif
+#ifndef SKIFF_READER                             /* ((Coracle) the screen reader, with FM-1 Live (reader.c) */
+#define SKIFF_READER SKIFF_LIVE
 #endif
 #if SKIFF_LIVE
 #define SXQ 256u                                 /* (usb.c's SysEx out ring: the mirror's rows go at USB speed) */
@@ -204,5 +207,8 @@ static void cast_piece(void);
 #endif
 #if SKIFF_LIVE
 #include "live.c"                /* ((Coracle) FM-1 Live: the screen mirror, Key Lights, the remote panel, PANEL OUT */
+#endif
+#if SKIFF_READER
+#include "reader.c"              /* ((Coracle) the screen reader (announce.c, fm1-base) */
 #endif
 #include "main.c"

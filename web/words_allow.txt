@@ -1,0 +1,33 @@
+# (Coracle) words the screen reader's audit should take as words (fm1-reader tools/audit.mjs --allow): real words
+# its dictionary lacks, and names
+converge
+pinky
+hirajoshi
+insen
+iwato
+pelog
+inversion
+reuse
+boxies
+grill
+lo-fi
+voicing
+reset
+pre-delay
+deja
+vu
+playhead
+return
+per
+display
+refused
+disarm
+copied
+unused
+applied
+undone
+after
+synth
+collider
+vox
+coracle

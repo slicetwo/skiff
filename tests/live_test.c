@@ -7,7 +7,10 @@
  *   - three seconds without a hello: nothing more is sent, and what the app held is let go;
  *   - a host that stops reading: a draw gives up within its bound (rows dropped), and the whole screen is sent again
  *     once it reads;
- *   - PANEL OUT: HELLO answered with the firmware's name and STATE, a knob's turn reported, BYE stops it.
+ *   - PANEL OUT: HELLO answered with the firmware's name and STATE, a knob's turn reported, BYE stops it;
+ *   - the screen reader (reader.c): HELLO answered with the name and the words link, the screen said first, a page's
+ *     name and columns, a knob's label and value, the menu's row with its place, PLAY, a message; LIVE_SAID_LOG=FILE
+ *     writes every SAY as KIND<TAB>text for fm1-reader's audit.
  * Built and run by tests/run_tests.sh (with -DFELUCCA_OTA=1 -DSKIFF_LIVE=1). */
 #include <stdint.h>
 static void live_lcd(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint16_t c);
@@ -36,9 +39,14 @@ static void ota_idle(void) { if (!host_halt) drain(); fm1_ms++; }
 static int32_t master_knob = 800 * 16;
 static void host_wait(void) { if (!host_halt) drain(); fm1_ms++; }   /* (time passes in a bounded wait: the ISR's clock) */
 #include "../firmware/src/live.c"
+#if SKIFF_READER
+#include "../firmware/src/reader.c"
+#endif
 
 static uint16_t mirror[240 * 240];
-static uint32_t rows_seen, names, lights, po_hello, po_state, po_knobs;
+static uint32_t rows_seen, names, lights, po_hello, po_state, po_knobs, sr_hello, sr_says;
+static char sr_link[160], sr_last[256], sr_all[8192];
+static FILE *said_log;
 static char name_seen[64];
 static uint8_t light_msg[32];
 static void parse(void)                           /* the SysEx out: rows into mirror[], the rest counted */
@@ -66,6 +74,20 @@ static void parse(void)                           /* the SysEx out: rows into mi
                 if (e - s + 1u <= sizeof light_msg) memcpy(light_msg, wire + s, e - s + 1u);
                 lights++;
             }
+        } else if (wire[s + 1] == 0x7D && wire[s + 2] == 'S' && wire[s + 3] == 'R') {
+            uint32_t k, n = 0;
+            if (wire[s + 4] == 1u) {                  /* HELLO: ver, name, 0, link */
+                for (k = s + 6; k < e && wire[k]; k++) {}
+                for (k++; k < e && n < sizeof sr_link - 1u; k++) sr_link[n++] = (char)wire[k];
+                sr_link[n] = 0;
+                sr_hello++;
+            } else if (wire[s + 4] == 16u) {          /* SAY: flags, text */
+                for (k = s + 6; k < e && n < sizeof sr_last - 1u; k++) sr_last[n++] = (char)wire[k];
+                sr_last[n] = 0;
+                sr_says++;
+                if (strlen(sr_all) + n + 2u < sizeof sr_all) { strcat(sr_all, sr_last); strcat(sr_all, "|"); }
+                if (said_log) fprintf(said_log, "%s\t%s\n", wire[s + 5] & 2u ? "WARN" : "MSG", sr_last);
+            }
         } else if (wire[s + 1] == 0x7D && wire[s + 2] == 'P' && wire[s + 3] == 'O') {
             if (wire[s + 4] == 1u) po_hello++;
             if (wire[s + 4] == 16u) po_state++;
@@ -77,6 +99,7 @@ static void parse(void)                           /* the SysEx out: rows into mi
 }
 static void frame_in(const uint8_t *m, uint32_t n)   /* a SysEx from the app: into usb.c's frame, then the loop */
 {
+    drain();                                      /* (the host reads what was sent before) */
     memcpy(sx_frame, m, n);
     sx_frame_len = n;
     sx_ready = 1;
@@ -199,6 +222,45 @@ int main(void)
         tick(200);
         parse();
         bad += check("live: PANEL OUT: BYE: nothing more", po_hello == 0u && po_state == 0u && po_knobs == 0u);
+    }
+    {   /* the screen reader */
+        uint8_t h[5] = {0x7D, 'S', 'R', 1, 1};
+        const char *log = getenv("LIVE_SAID_LOG");
+        said_log = log ? fopen(log, "a") : 0;
+        ui_power_on();
+        sr_hello = sr_says = 0; sr_all[0] = 0;
+        frame_in(h, 5);
+        tick(300);
+        parse();
+        bad += check("reader: HELLO answered with the words link; the screen said first (HOME, the track)",
+                     sr_hello == 1u && !strncmp(sr_link, "https://slicetwo.github.io/Coracle/words/", 41) &&
+                     strstr(sr_all, "HOME") && strstr(sr_all, "TRACK 1"));
+        sr_all[0] = 0;
+        press(B_ENV);
+        frame_in(h, 5);
+        tick(500);
+        parse();
+        bad += check("reader: a page: its name and its columns", strstr(sr_all, "ENV") != 0 && strstr(sr_all, ". ") != 0);
+        sr_all[0] = 0;
+        host_enc[panel.enc[EN_K2]] = 2;
+        tick(400);
+        parse();
+        bad += check("reader: a knob turned: its label and value, once settled", sr_says && sr_all[0] && !strstr(sr_all, "TRACK"));
+        sr_all[0] = 0;
+        song.playing = 1;                          /* (the audio ISR starts it: transport_req) */
+        frame_in(h, 5);
+        tick(200);
+        parse();
+        bad += check("reader: PLAY said", strstr(sr_all, "PLAY") != 0);
+        song.playing = 0;
+        tick(200);
+        sr_all[0] = 0;
+        ui_message("PATTERNS FULL");
+        frame_in(h, 5);
+        tick(100);
+        parse();
+        bad += check("reader: a message said", strstr(sr_all, "PATTERNS FULL") != 0);
+        if (said_log) fclose(said_log);
     }
     printf(bad ? "live test FAILED\n" : "live test passed\n");
     return bad != 0;

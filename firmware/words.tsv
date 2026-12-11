@@ -1,0 +1,198 @@
+# url: https://slicetwo.github.io/Coracle/words/
+# (Coracle) The screen reader's words: the screen's text <TAB> what to say (fm1-reader RULES.md). Built by
+# tools/gen_words.py into web/words/<id>.json (published on the site) and build/gen/ann_words.h (the link).
+# Whole words, capitals ignored, the longest match wins; # takes a number, * a word left out.
+# --- places and buttons
+HOME	home
+SEL	select
+SCL	scale
+OCT+: YES. OCT-: NO	octave up: yes. octave down: no
+T#	track #
+# --- the engines
+FM6	F M 6
+DRUMX	drum X
+DRUM-X	drum X
+LOFI	lo-fi
+LOFI KIT	lo-fi kit
+# --- generators, sequencer
+BOXIES	boxies
+GRILL	grill
+RATCH	ratchet
+RATCH /	ratchet
+NOTE /	note
+VEL /	velocity
+CHANCE /	chance
+TRG	trigger
+RND TRG	random trigger
+CLRSQ	clear sequence
+STUT	stutter
+UPDN	up and down
+UP/DN	up and down
+DN	down
+DNUP	down and up
+UP+8	up, octave
+CONV	converge
+DIVG	diverge
+PINKY	pinky
+ODEV	odd and even
+SHUF	shuffle
+RVRS	reverse
+PEND	pendulum
+DEJA VU	deja vu
+1ST	first
+!1ST	not first
+#BAR	# bars
+#BARS	# bars
+# --- scales
+CHR	chromatic
+DOR	dorian
+MIX	mixolydian
+PEN	pentatonic
+MPEN	minor pentatonic
+HARM	harmonic minor
+PHRY	phrygian
+LYD	lydian
+LOC	locrian
+MEL	melodic minor
+DIMHW	diminished half whole
+DIMWH	diminished whole half
+HMAJ	harmonic major
+PHDOM	phrygian dominant
+LYDOM	lydian dominant
+ALT	altered
+HUNG	hungarian minor
+DBHRM	double harmonic
+NEAP	neapolitan
+MBLUE	major blues
+HIRA	hirajoshi
+INSEN	insen
+IWATO	iwato
+PELOG	pelog
+PROM	prometheus
+SCL ALL	scale all
+# --- chords
+MAJ#	major #
+MIN#	minor #
+MAJ3	major third
+MIN3	minor third
+MAJ7	major seventh
+MIN7	minor seventh
+DOM7	dominant seventh
+DIA3	diatonic third
+DIA7	diatonic seventh
+SUS4	suspended fourth
+SUS2	suspended second
+INV1	first inversion
+INV2	second inversion
+# --- waves and oscillators
+TRI	triangle
+TRI#	triangle #
+SQR	square
+SIN	sine
+PLS	pulse
+PLS#	pulse #
+SAW#	saw #
+DSIN	double sine
+SPLS	saw pulse
+RSAW	resonant saw
+RTRI	resonant triangle
+RTRP	resonant trapezoid
+SQ#	square #
+#BIT	# bit
+BAS#	bass #
+ORGN	organ
+HOLW	hollow
+VOXA	vox A
+VOXO	vox O
+VOXE	vox E
+NOIS	noise
+SYNCP	sync plus
+SYNC#	sync #
+RING#	ring #
+R+S	ring and sync
+R+SP	ring and sync plus
+WAVE#	wave #
+#SOFT	# soft
+#SLOW	# slow
+PITCH#	pitch #
+VOWEL#	vowel #
+ANLG	analog
+LFSR	shift register
+PWM	pulse width
+PWM STR	pulse width strength
+SHP	shape
+SYMM	symmetry
+DCW	phase bend
+KEYTRK	key track
+LPF	low-pass
+MEMB	membrane
+SYMP	sympathetic
+STRNG	string
+CLARI	clarinet
+CHAPL	chapel
+BRITE	bright
+WRAM	wave memory
+CYM	cymbal
+UNI	unison
+LEG	legato
+ROT	rotate
+REUSE	reuse
+ALLOC	voice allocation
+IDX	index
+MDEC	modulation decay
+FB	feedback
+ALG	algorithm
+R#	ratio #
+OP#	operator #
+ENV#	envelope #
+ENV# DEC	envelope # decay
+ENV# SUS	envelope # sustain
+LFO#	L F O #
+USR#	user #
+CH#-#	channels # to #
+CH#	channel #
+# --- modulation
+SRC	source
+DEST	destination
+MODW	mod wheel
+EXPR	expression
+MOD>FLD	modulation to fold
+S&H	sample and hold
+# --- effects
+DLY>REV	delay to reverb
+DLY>CHO	delay to chorus
+CHO	chorus
+CHOR	chorus
+PHASR	phaser
+FLANG	flanger
+FILTR	filter
+VIB	vibrato
+FDBK	feedback
+COLR	color
+DPTH	depth
+PLT	plate
+DIFF	diffusion
+PRE	pre-delay
+LOWCUT	low cut
+BASS+	bass boost
+# --- MIDI and the menu
+PPQN	pulses per quarter note
+SYNC PPQN	sync pulses per quarter note
+PERC	percussion
+SAVE > USER	save to user
+SAVE >	save to
+MENU >	menu,
+> 	to
+PPT	two pulses and a triangle
+SST	two saws and a triangle
+S&T	saw and triangle
+P&S	pulse and saw
+P+N	pulse and noise
+CLK	clock
+CY	cymbal
+MONO/SYNC	mono and sync
+SYNC/MONO	sync and mono
+ANIM	animation
+LEDS	lights
+EQ	E Q
+KNOB ACCEL	knob acceleration

@@ -25,6 +25,9 @@ by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
   destinations; ENV 3 and envelope curves; S&H and SLEW with their own page; bipolar, MIDI-learnable macros.
 - **Effects:** delay modes MONO, STEREO, PING, TAPE, REVERSE and MULTI with DLY TONE (FILTER, COLOR, RES); a PLATE
   reverb; DLY SENDS; an INSERT COMB.
+- **FM-1 Live and other viewer apps** (1.0.4): the FM-1's screen mirrored pixel for pixel (Big Screen), its lit
+  keys and buttons, a remote panel the app can play, PANEL OUT, and a screen reader that says each page, knob and
+  message. See [FM-1 Live](#fm-1-live) below.
 - **Scales:** 22 more, and SCL ALL. **USB HOST:** another USB-MIDI device (another FM-1) on the USB-C port.
 - **Left out of the unit build** to give the new parts room:
   - the GM DRUM engine and its kits, and the SLICE engine and its breaks;
@@ -41,6 +44,22 @@ by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
 The rest of this README is Skiff's manual, kept for everything Coracle shares with it: where it says Skiff, the
 feature is in Coracle too, unless the list above says it was left out. Its sections marked (mutable-seq) are
 Coracle's.
+
+## FM-1 Live
+
+[FM-1 Live](https://github.com/PolarPatch/fm1-live-firmware-guide) (iPhone, iPad, Mac, Android) and the other FM-1
+viewer apps work with Coracle over USB. Each part is silent until an app asks, so a DAW on the same port sees nothing:
+
+- **Screen:** the FM-1's own screen, big ([Big Screen](https://github.com/pfkellogg/fm1_open/blob/screen-out/BIG_SCREEN.md)
+  by Patrick F. Kellogg; also [FM-1 Mirror](https://github.com/pfkellogg/fm1-mirror) on a computer), with the sound
+  playing as its title.
+- **Key Lights and the remote panel:** the keys and buttons lit as on the FM-1; the app can turn the knobs and press
+  the buttons and keys. What it holds is let go when it stops. MASTER stays on the real knob.
+- **PANEL OUT** (PolarPatch): the buttons and keys held, the octave and the knobs as you play, for apps that draw the
+  panel.
+- **Screen reader** ([fm1-reader](https://charlesvestal.github.io/fm1-reader/) by Charles Vestal, and FM-1 Live's Play
+  room): each page with its four values, a knob's name and value as it turns, the MENU's row and its place, PLAY and
+  STOP, and every message. The words it uses are published with this site (`firmware/words.tsv`).
 
 ## Install
 

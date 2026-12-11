@@ -113,7 +113,7 @@ static const preset_t WEST_PRESETS[] = {
     {"RING PLUCK", {5, 80, 30, 30, 64, WG_RING, 45, 120}, {0, 90, 127, 60}, 0, 0, FX(0, 20, 50, 50), TAG(PT_PLUCK)},
     {"SYM SWEEP", {1, 0, 0, 90, 30, WG_ENV, 60, 110}, {20, 80, 100, 60}, 0, 1, FX(0, 20, 40, 40), MORE({P_ED_SHP, 50}), TAG(PT_LEAD)},
     {"GONG", {11, 90, 60, 40, 64, WG_PING, 110, 110}, {0, 120, 127, 110}, 0, 0, FX(0, 30, 30, 90), TAG(PT_FX)},
-    {"BUCHLA BLIP", {9, 50, 20, 60, 64, WG_PING, 15, 127}, {0, 60, 127, 20}, 0, 0, FX(0, 10, 60, 40), TAG(PT_PLUCK)},
+    {"WEST BLIP", {9, 50, 20, 60, 64, WG_PING, 15, 127}, {0, 60, 127, 20}, 0, 0, FX(0, 10, 60, 40), TAG(PT_PLUCK)},
 };
 
 static const engine_t ENG_WEST = {

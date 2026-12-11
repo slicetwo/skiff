@@ -788,6 +788,9 @@ static uint32_t page_lane(void) { return *page_lane_p() % 8u; }
 /* transient message in the top bar, right of the transport and the BPM: a + b, for MSG_T frames (a second one,
  * ui.msg2, as long after it). (Skiff U1) 90 frames, about 1.5 s: 40 (0.6 s) went by unread while playing */
 #define MSG_T 90u
+#if SKIFF_READER
+static void reader_msg(const char *s, const char *way);   /* ((Coracle) reader.c: the screen reader says it */
+#endif
 static void ui_say(const char *a, const char *b)
 {
     uint32_t n;
@@ -798,6 +801,9 @@ static void ui_say(const char *a, const char *b)
     ui.msg2[0] = 0;
     ui.take_t = 0;                                     /* (Skiff: a newer word ends the TAKE box: an undo, a notice) */
     ui.undo_w = 0;                                     /* (.. and the undo window: OCT- / OCT+ the octave again) */
+#if SKIFF_READER
+    reader_msg(ui.msg, 0);
+#endif
 }
 
 static void ui_message(const char *s) { ui_say(s, ""); }
@@ -811,6 +817,9 @@ static void ui_way(const char *s, const char *way)
 {
     ui_say(s, "");
     str_cpy(ui.msg2, way, sizeof ui.msg2);
+#if SKIFF_READER
+    reader_msg(ui.msg, way);                           /* ((Coracle) a refusal: heard whole, with its way out */
+#endif
 }
 #define WAY_PATTERNS "SAVE > PATTERNS: CLEAR"           /* PATTERNS FULL: free a number */
 #define WAY_MOTION "AUTOMATION: DELETE ONE"           /* AUTOMATION FULL: free a record */

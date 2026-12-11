@@ -409,9 +409,15 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
  * the motion icon in place of its own, in the theme colour; a long label moves it left, up to the card's edge;
  * a label with no room for it at all (or FELUCCA_ICONS=0): the label in the theme colour.
  * vr: the value's colour, a VR_* role (ui.c: VR_LIVE the theme's, the accent while its knob is the one just turned) */
+#if SKIFF_READER
+static void reader_col(uint32_t c, const char *label, const char *val, const char *unit);   /* ((Coracle) reader.c */
+#endif
 static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint32_t vr,
                         int32_t ratio, uint32_t icon)
 {
+#if SKIFF_READER
+    reader_col(c, label, val, unit);                    /* ((Coracle) the screen reader: what the column shows */
+#endif
     char key[48];
     int hot = c == ui.hot_col && ui.hot_t, named = fmt_named, mot = card_mot_next && label[0], strip, snap;
     uint16_t vc = vr == VR_LIVE ? (hot ? T_ACCENT : T_THEME) : vr == VR_DIM ? T_DIM : vr == VR_ACCENT ? T_ACCENT

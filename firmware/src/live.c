@@ -9,7 +9,8 @@
  *     contacts (hal/fm1_input.h vbtn, vkey; a tap shorter than a scan still lands: vtap, vktap) and REMOTE's turns
  *     (panel.c rmt_steps); all let go when the hellos stop. 06 (MASTER) is not taken: the volume stays on the knob;
  *   - PANEL OUT (PolarPatch, protocol CC0, panel_out.c MIT; F0 7D 'P' 'O' ..): the buttons and keys held, the octave
- *     and each knob's turns, reported only.
+ *     and each knob's turns, reported only;
+ *   - the screen reader (Charles Vestal, announce.c MPL-2.0; F0 7D 'S' 'R' ..): reader.c.
  * Everything leaves through usb.c's SysEx ring without waiting on it (live_send: -2 when it has no room); the mirror
  * waits for room at most 60 ms a row and 0.4 s a draw, then drops rows and asks for the whole screen again later.
  * FM-1 only (SKIFF_LIVE): the SMK-37's panel and screen differ. */
@@ -29,6 +30,15 @@ static int live_send(const uint8_t *m, unsigned n)
     return ota_wire_send(m, n) ? -1 : 0;
 }
 static int po_wire_send(const uint8_t *p, uint32_t n) { return live_send(p, n) ? -1 : 0; }
+/* the mirror's rows: the same, but they leave the ring LIVE_KEEP packets for the rest (a screen reader's SAY: 83 at
+ * most; Key Lights, PANEL OUT, the name), so a page's redraw never crowds out what is said about it */
+#define LIVE_KEEP 96u
+static int live_send_row(const uint8_t *m, unsigned n)
+{
+    if (SXQ - (so_w - so_r) < (n + 2u) / 3u + 1u + LIVE_KEEP)
+        return -2;
+    return live_send(m, n);
+}
 
 /* the apps' ids: buttons by label (OCT- OCT+ FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC), encoders (Big Screen:
  * SELECT ALGORITHM KNOB 1..4 PRESETS; PANEL OUT: KNOB 1..4 SELECT ALGORITHM PRESETS) */
@@ -59,7 +69,7 @@ static void live_lcd(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
         for (i = 0; i < w; i++)
             live.row[i] = px ? (uint16_t)((px[r * w + i] >> 8) | (px[r * w + i] << 8)) : c;
         while (!sm_rows(live.row, x, y + r, w, 1)) {   /* full: send some, briefly; else the whole screen later */
-            sm_poll(fm1_ms, live_send);
+            sm_poll(fm1_ms, live_send_row);
             fm1_wdt_feed();                          /* (the wait is bounded, but the watchdog needn't know) */
             if (fm1_ms - t0 > 60u) {
                 live.lost = 1;
@@ -189,6 +199,10 @@ static void live_knob(uint32_t role, int32_t s)
         po_knob(PO_OF_ROLE[role], s);
 }
 
+#if SKIFF_READER
+static int ann_frame(const uint8_t *p, uint32_t n, uint32_t now);   /* (reader.c's announce.c) */
+static void reader_tick(void);
+#endif
 /* a received SysEx (between F0 and F7) of one of these protocols: taken (1), the frame done */
 static int live_frame(const uint8_t *p, uint32_t n)
 {
@@ -198,6 +212,10 @@ static int live_frame(const uint8_t *p, uint32_t n)
         live_fs(p, n);
         return 1;
     }
+#if SKIFF_READER
+    if (ann_frame(p, n, fm1_ms))
+        return 1;
+#endif
     return po_frame(p, n, fm1_ms);
 }
 
@@ -208,7 +226,7 @@ static void live_service(void)
     uint32_t n;
     if (ota_frame_get(&p, &n) && live_frame(p, n))
         ota_frame_done();
-    sm_poll(fm1_ms, live_send);
+    sm_poll(fm1_ms, live_send_row);
     if (sm_on()) {
         char nm[48];
         if (sm_take_full_request() || (live.lost && fm1_ms - live.full_at >= 500u)) {
@@ -222,6 +240,9 @@ static void live_service(void)
         sm_name(nm, fm1_ms, live_send);
     } else if (live.held)
         live_let_go();                           /* the app stopped asking: everything it held let go */
+#if SKIFF_READER
+    reader_tick();                               /* the screen reader (reader.c): what changed, once a frame */
+#endif
     if (po_on()) {
         uint32_t b = 0, k;
         for (k = 0; k < 14u; k++)
