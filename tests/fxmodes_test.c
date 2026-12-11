@@ -392,6 +392,8 @@ static void test_matrix(void)
                   sizeof slc_usr == sizeof slc_usr[0] && !slc_get(1) && !slc_get(3) &&
 #endif
                   sizeof esnd == sizeof esnd[0]);
+            check("(Coracle) the unit: SAMPLE's SET and GRAIN's SOURCE stop at the built-in sets (no USR1..3)",
+                  ENG_SAMPLE.edit[0].max == SMP_NSETS - 1 && ENG_GRAIN.edit[0].max == SMP_NSETS - 1);
         }
 #endif
     }

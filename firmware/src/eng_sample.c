@@ -61,6 +61,10 @@ _Static_assert(SMP_USER_BASE + SMP_USER_FLASH_SLOTS * SMP_USER_SIZE <= FL_SLOT_H
 #define SMP_SHOWN SMP_USER_SLOTS                     /* the slots offered (the editor's SMP_INFO) */
 #define SMP_PICK_MAX SMP_NALL - 1                    /* SAMPLE's SET, GRAIN's SOURCE: the last value */
 #endif
+#if !SKIFF_USMP                                     /* ((Coracle) no user slots on the unit: SET and SOURCE stop at */
+#undef SMP_PICK_MAX                                 /* the built-in sets, USR1..3 never offered */
+#define SMP_PICK_MAX (SMP_NSETS - 1)
+#endif
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
