@@ -125,7 +125,7 @@ static int grids(void)
     uint32_t i, nd = GRD_MAP[0][0];
     track_t *t = gen_track(ENGI_DRUM, 16, GEN_GRIDS);
     ok &= t->p[P_GOWN] == GEN_GRIDS && t->p[P_GRX] == 64 && t->p[P_GRDK] == 80;
-    bad += check("gen: GENERATE GRIDS: the block takes GRIDS' defaults (MAP X 64, KICK 80)", ok);
+    bad += check("gen: GENERATE GRILL: the block takes GRILL' defaults (MAP X 64, KICK 80)", ok);
     t->p[P_GRX] = 0; t->p[P_GRY] = 0; t->p[P_GRCHAOS] = 0;
     t->p[P_GRDK] = 127; t->p[P_GRDS] = 127; t->p[P_GRDH] = 127;          /* every step with a level above 1 */
     t->step[3].time = ST_NOTE; t->step[3].hit = 1u << 5;                 /* TOM: the pattern's */
@@ -137,24 +137,24 @@ static int grids(void)
         ok &= ((m >> 3) & 1u) == (GRD_NODE[nd][64u + s] > 1u);
         ok &= ((m >> 5) & 1u) == (i % 16u == 3u);
     }
-    bad += check("gen: GRIDS at X 0 Y 0: node 10's 32 steps on KICK SNARE CL HAT, twice over LEN 16; TOM its pattern", ok);
+    bad += check("gen: GRILL at X 0 Y 0: node 10's 32 steps on KICK SNARE CL HAT, twice over LEN 16; TOM its pattern", ok);
     t->p[P_GRDK] = 0; t->p[P_GRDS] = 0; t->p[P_GRDH] = 0;
     t->step[0].time = ST_NOTE; t->step[0].hit = 1u;
     play_steps(t, 32);
     for (ok = 1, i = 0; i < 32u; i++)
         ok &= (lanes_of(i) & 0xBu) == 0u;
-    bad += check("gen: GRIDS densities 0: KICK SNARE CL HAT silent (the pattern's KICK too)", ok);
+    bad += check("gen: GRILL densities 0: KICK SNARE CL HAT silent (the pattern's KICK too)", ok);
     t->p[P_GRX] = 127; t->p[P_GRY] = 127; t->p[P_GRCHAOS] = 127;
     t->p[P_GRDK] = 64; t->p[P_GRDS] = 64; t->p[P_GRDH] = 64;
     play_steps(t, 64);                                  /* (the map's far corner, CHAOS full: in range, no crash) */
-    bad += check("gen: GRIDS at the map's far corner with CHAOS full plays", 1);
+    bad += check("gen: GRILL at the map's far corner with CHAOS full plays", 1);
     {
         track_t *m = gen_track(ENGI_FM6, 16, GEN_GRIDS);
         m->step[0] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};
         play_steps(m, 16);
         for (ok = 1, i = 0; i < 16u; i++)
             ok &= played[i][0] == (i == 0u) && (i || played[i][1] == 60);
-        bad += check("gen: GRIDS on a melodic track: nothing generated (its pattern plays)", ok && gen_mode(m) == GEN_OFF);
+        bad += check("gen: GRILL on a melodic track: nothing generated (its pattern plays)", ok && gen_mode(m) == GEN_OFF);
     }
     return bad;
 }
@@ -169,43 +169,43 @@ static int marbles(void)
     uint32_t i, k, same;
     track_t *t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
     ok &= t->p[P_GOWN] == GEN_MARBLES && t->p[P_MBT] == MBT_ALL && t->p[P_MBLEN] == 8 && t->p[P_MBRANGE] == 2;
-    bad += check("gen: GENERATE MARBLES: the block takes MARBLES' defaults (T ALL, LENGTH 8, RANGE 2)", ok);
+    bad += check("gen: GENERATE BOXIES: the block takes BOXIES' defaults (T ALL, LENGTH 8, RANGE 2)", ok);
     t->p[P_SCALE] = 1;                                  /* MAJ */
     t->p[P_ROOT] = 2;                                   /* D */
     play_steps(t, 64);
     for (ok = 1, i = 0; i < 64u; i++)
         ok &= played[i][0] == 1u && in_scale(t, played[i][1]) && played[i][1] >= 50u && played[i][1] <= 74u;
-    bad += check("gen: MARBLES T ALL: a note every step, in D major (STEPS 64), within RANGE 2 (D3..D5)", ok);
+    bad += check("gen: BOXIES T ALL: a note every step, in D major (STEPS 64), within RANGE 2 (D3..D5)", ok);
     t->p[P_MBSTEPS] = 127;
     play_steps(t, 32);
     for (ok = 1, i = 0; i < 32u; i++)
         ok &= played[i][0] == 1u && (played[i][1] + 10u) % 12u == 0u;
-    bad += check("gen: MARBLES STEPS full: the root alone (D)", ok);
+    bad += check("gen: BOXIES STEPS full: the root alone (D)", ok);
     t->p[P_MBSTEPS] = 106;                              /* about half of the 7: the root, fifth, third (and seventh) */
     play_steps(t, 64);
     for (ok = 1, i = 0; i < 64u; i++) {
         uint32_t pc = (played[i][1] + 10u) % 12u;
         ok &= pc == 0u || pc == 7u || pc == 4u || pc == 11u;
     }
-    bad += check("gen: MARBLES STEPS 106: the scale's strongest notes only (root, fifth, third, seventh)", ok);
+    bad += check("gen: BOXIES STEPS 106: the scale's strongest notes only (root, fifth, third, seventh)", ok);
     t->p[P_MBSTEPS] = 0;
     t->p[P_MBSPRD] = 0;
     t->p[P_MBBIAS] = 127;
     play_steps(t, 16);
     for (ok = 1, i = 0; i < 16u; i++)
         ok &= played[i][0] == 1u && played[i][1] == 74u;
-    bad += check("gen: MARBLES SPREAD 0 BIAS full: always the range's top (D5), chromatic (STEPS 0)", ok);
+    bad += check("gen: BOXIES SPREAD 0 BIAS full: always the range's top (D5), chromatic (STEPS 0)", ok);
     t->p[P_MBSPRD] = 64; t->p[P_MBBIAS] = 64; t->p[P_MBSTEPS] = 64;
     t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 4;
     play_steps(t, 40);
     for (ok = 1, i = 0; i + 4u < 40u; i++)
         ok &= played[i][1] == played[i + 4u][1];
-    bad += check("gen: MARBLES DEJA VU at the middle, LENGTH 4: a loop of 4 notes", ok);
+    bad += check("gen: BOXIES DEJA VU at the middle, LENGTH 4: a loop of 4 notes", ok);
     t->p[P_MBDEJA] = 0;
     play_steps(t, 40);
     for (same = 0, i = 0; i + 4u < 40u; i++)
         same += played[i][1] == played[i + 4u][1];
-    bad += check("gen: MARBLES DEJA VU 0: new notes (no loop of 4)", same < 30u);
+    bad += check("gen: BOXIES DEJA VU 0: new notes (no loop of 4)", same < 30u);
     t->p[P_MBT] = MBT_COIN; t->p[P_MBTBIAS] = 0;
     play_steps(t, 32);
     for (ok = 1, i = 0; i < 32u; i++)
@@ -219,7 +219,7 @@ static int marbles(void)
     for (k = 0, i = 0; i < 64u; i++)
         k += played[i][0];
     ok &= k > 12u && k < 52u;
-    bad += check("gen: MARBLES T COIN: T BIAS 0 never, full always, half about half", ok);
+    bad += check("gen: BOXIES T COIN: T BIAS 0 never, full always, half about half", ok);
     t->p[P_MBT] = MBT_PATTERN;
     t->step[0] = (step_t){.note = {60, 64, 67}, .n = 3, .time = ST_NOTE};
     t->step[8] = (step_t){.note = {48}, .n = 1, .time = ST_NOTE};
@@ -232,7 +232,7 @@ static int marbles(void)
         else
             ok &= played[i][0] == 0u;
     }
-    bad += check("gen: MARBLES T PATTERN: the pattern's NOTE steps only, re-pitched; a chord keeps its shape", ok);
+    bad += check("gen: BOXIES T PATTERN: the pattern's NOTE steps only, re-pitched; a chord keeps its shape", ok);
     {                                                   /* ((ms15) T MODE VARY: Marbles' X fed the pattern's notes) */
         int16_t keep[P_COUNT];
         step_t ks[NSTEP];
@@ -250,7 +250,7 @@ static int marbles(void)
                   i % 16u ? played[i][0] == 1u && (played[i][1] == 60u || played[i][1] == 62u) :
                   played[i][0] == 3u && (played[i][1] == 60u || played[i][1] == 62u) &&
                   played[i][2] == played[i][1] + 4u && played[i][3] == played[i][1] + 7u;
-        bad += check("gen: (ms15) MARBLES VARY: the pattern's beats, every note one of the pattern's own; a chord's shape kept",
+        bad += check("gen: (ms15) BOXIES VARY: the pattern's beats, every note one of the pattern's own; a chord's shape kept",
                      ok);
         t->step[4] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};   /* 60 three times, 62 once, 67 once */
         t->step[12] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};
@@ -308,7 +308,7 @@ static int marbles(void)
         }
         seq_stop();
         want = 3u;
-        bad += check("gen: MARBLES on a RATCH x3 step: its three parts all at the generated pitch (not the pattern's)",
+        bad += check("gen: BOXIES on a RATCH x3 step: its three parts all at the generated pitch (not the pattern's)",
                      ons >= want && note0 != 30u && ok);
     }
     return bad;
@@ -365,7 +365,7 @@ static int locks(void)
         ok &= ((lit >> kx) & 1u) && !((lit >> kt) & 1u) && ((br >> kt) & 1u) && !((br >> key_at(1, 2)) & 1u);
     }
     btn_up(B_SEQ); frame();
-    bad += check("gen: SEQ TOOLS black keys 1, 2 latch T LOCK, X LOCK on MARBLES; their keys lit on, breathing off", ok);
+    bad += check("gen: SEQ TOOLS black keys 1, 2 latch T LOCK, X LOCK on BOXIES; their keys lit on, breathing off", ok);
     t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
     go_page(GR_STEPS); frame();
     ui.lane = 0;
@@ -394,7 +394,7 @@ static int modg(void)
         ok &= played[i][1] >= 73u;
     ok &= str_eq(mod_dst_name(t, MD_G1 + 1), "BIAS") && str_eq(mod_dst_name(t, MD_G1 + 3), "DEJA VU");
     t->mw = 0;
-    bad += check("gen: MOD WHEEL -> G2 (MARBLES' BIAS) at AMT 64: the notes from D3 to the top; DEST named BIAS", ok);
+    bad += check("gen: MOD WHEEL -> G2 (BOXIES' BIAS) at AMT 64: the notes from D3 to the top; DEST named BIAS", ok);
     t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
     play_steps(t, 16);
     for (ok = 1, i = 0; i < 16u; i++)
@@ -452,7 +452,7 @@ static int pages(void)
     ok &= !page_visible(eu) && !page_visible(gr) && !page_visible(mb);
     t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
     ok &= page_visible(mb) && !page_visible(eu);
-    bad += check("gen: pages: GENERATE always; EUCLID / GRIDS on a kit, MARBLES on the others, while GENERATE is on them", ok);
+    bad += check("gen: pages: GENERATE always; EUCLID / GRILL on a kit, BOXIES on the others, while GENERATE is on them", ok);
     {                                                   /* the block's names follow its owner */
         int16_t *vp;
         const param_desc_t *d;
@@ -473,7 +473,7 @@ static int pages(void)
         ok &= d && str_eq(d->label, "STEPS") && vp == &t->p[P_EUSTP0 + 2];
         d = page_desc(cur_page(), 1, &vp);
         ok &= d && str_eq(d->label, "HITS") && vp == &t->p[P_EUHIT0 + 2];
-        bad += check("gen: the block's values named by their generator (MARBLES' DEJA VU; EUCLID's lane 3 HITS STEPS)", ok);
+        bad += check("gen: the block's values named by their generator (BOXIES' DEJA VU; EUCLID's lane 3 HITS STEPS)", ok);
     }
     return bad;
 }
@@ -491,7 +491,7 @@ static int print(void)
     ok &= t->p[P_GEN] == GEN_OFF && msg_is("PRINTED 16 STEPS");
     for (i = 0; i < 16u; i++)
         ok &= t->step[i].time == ST_NOTE && t->step[i].n == 1u && t->step[i].note[0] == t->step[i % 4u].note[0];
-    bad += check("gen: PRINT (KNOB 4, OCT+): MARBLES' loop of 4 into steps 1..16, GENERATE OFF", ok);
+    bad += check("gen: PRINT (KNOB 4, OCT+): BOXIES' loop of 4 into steps 1..16, GENERATE OFF", ok);
     t = gen_track(ENGI_DRUM, 16, GEN_EUCLID);
     t->p[P_EUHIT0] = 5; t->p[P_EUSTP0] = 16;
     go_page(GR_GEN); frame();
@@ -678,7 +678,7 @@ static int marbles3(void)
     }
     seq_stop();
     ok &= rat > 130u && rat < 250u;
-    bad += check("gen: (ms20) MARBLES 3: RATCH 127 every step 2..4 hits, 40 a third; GATE RND 20: +-20, 0: none", ok);
+    bad += check("gen: (ms20) BOXIES 3: RATCH 127 every step 2..4 hits, 40 a third; GATE RND 20: +-20, 0: none", ok);
     t->p[P_MBRAT] = 0;
     return bad;
 }

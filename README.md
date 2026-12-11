@@ -1,117 +1,60 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/skiff-logo.svg">
-    <img src="docs/logo/skiff-logo-light.svg" alt="Skiff" width="560">
-  </picture>
-</p>
+# Coracle
 
-<p align="center"><b>A six-track groovebox firmware for the M-VAVE FM-1 and SMK-37 Pro</b><br>
-synths and drums, patterns and songs, live performance, and a screen that shows what every control does</p>
+**A six-track groovebox firmware for the M-VAVE FM-1, built on [Skiff](https://github.com/illuminus5/skiff) and
+[Felucca](https://github.com/hugelton/Felucca)**
 
-<p align="center">
-  <a href="https://github.com/illuminus5/skiff/releases/latest"><img src="https://img.shields.io/github/v/release/illuminus5/skiff?label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg" alt="License: GPL-3.0-only"></a>
-  <img src="https://img.shields.io/badge/hardware-M--VAVE%20FM--1%20%7C%20SMK--37%20Pro-555" alt="Hardware: M-VAVE FM-1 | SMK-37 Pro">
-</p>
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-<p align="center"><b>New in 2.7.2:</b> start-up in about a second again (since 2.6 it waited 10 seconds on the SKIFF picture) ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.7.2">the release notes</a><br>
-<b>New in 2.7.1:</b> fixes: the screen that stayed dark after SCREEN OFF, a crash on a user drum kit
-after SLICE, SCALE LEDS you can see, the way back to V15, 2 CORES at 320 MHz for the units that crashed at 360; the
-ARP on the beat, the SMK-37's chord pads, and the STARRYKEY-37 PLAY ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.7.1">the release notes</a><br>
-<b>New in 2.7:</b> the Screen tab goes full screen, works the FM-1 from the page (mouse, touch or
-keyboard) and comes to the SMK-37, the editor's Sequencer as a piano roll, SYNC OUT for Pocket Operators, and fixes: the phaser's squeal, the
-filter on spread voices, TRIO's and SUB BASS's clicks, the editor's stray entries ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.7">the release notes</a><br>
-<b>New in 2.6:</b> the Skiff Editor's Screen tab: the FM-1's screen, large, on a computer or an
-Android tablet, following the unit as you play ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.6">the release notes</a><br>
-<b>New in 2.5.1:</b> FX › DRIVE's CRUSH no longer cracks on chords and loud notes, as LOFI PIANO
-did ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.5.1">the release notes</a><br>
-<b>New in 2.5:</b> 16 voices a track, a true-stereo delay and chorus, takes played while stopped
-(Skiff finds the tempo), the delay and reverb beside their sends, a song you can follow and start from any entry, a
-FILTER insert, STRUM, and fixes from your issues ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.5">the release notes</a><br>
-<b>New in 2.2:</b> USB MIDI: everything the tracks play goes out, timed with the sound (steps, the
-arp, chords, ratchets), MIDI clock and Start / Stop, a track as an external synth's, knob CCs, remote buttons, Song
-Position; newer FM-1s with another flash chip save and update ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.2">the release notes</a><br>
-<b>New in 2.1.1:</b> a drum struck again while it still rings starts without a click: tom rolls,
-ratchets and the long-decay kits ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.1.1">the release notes</a><br>
-<b>New in 2.1:</b> chord follow, a bass line or an arp that moves with another track's chords, and
-QUANTIZE SOLO, chords on the white keys and a tune on the black ones ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.1">the release notes</a><br>
-<b>New in 2.0.3:</b> KBD HOLD, whole chords into the arpeggiator on MONO sounds, sampled notes
-struck again without a click, Learn's videos re-made on 2.0, and fixes from your issues ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.0.3">the release notes</a><br>
-<b>New in 2.0.2:</b> notes up to 128 steps long, the way back to the official firmware takes V16 too,
-and fixes from your issues ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.0.2">the release notes</a><br>
-<b>New in 2.0.1:</b> fixes from your issues: FM6 sounds from DX7 banks no longer crackle, OCT+ in the
-EDIT layer turns every drum lane back on, and the editor finds the unit on a Mac too ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.0.1">the release notes</a><br>
-<b>New in 2.0:</b> NOTES and FEEL, notes that overlap with lengths of their own, chains, songs
-that play once and change sounds, drum lanes panned and your own drum kits, one mute and one MOD page, and new save
-formats with room to grow ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v2.0">the release notes</a><br>
-<b>New in 1.4:</b> Skiff on M-VAVE's <a href="SMK37.md">SMK-37 Pro</a> keyboard, REST in SONG,
-your own theme colours, each user sample's own level and sends, and an installer that carries on after a cut-off
-install ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v1.4">the release notes</a><br>
-<b>New in 1.3:</b> the FM-1's second core (BETA: 12 voices), MIDI LEARN and a channel per track,
-an INSERT effect, LFO sync, SPREAD and more from Felucca 1.6.1 ·
-<a href="https://github.com/illuminus5/skiff/releases/tag/v1.3">the release notes</a></p>
+Coracle is a modified version of Skiff 2.7.2 by illuminus5, which is itself a fork of Felucca 1.1.5 by Hügelton
+Instruments (Leo Kuroshita). It keeps Skiff's six tracks, engines, sequencer, performance layer and sound, and changes
+the sequencer, the modulation and the effects. Coracle is not Skiff or Felucca: it is not made, endorsed or supported
+by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
+[here](https://github.com/slicetwo/coracle/issues), not in their Issues.
 
-<p align="center"><a href="https://youtu.be/c0HFI7AvN1M"><img src="docs/img/video_1_3.jpg" alt="Skiff 1.3 on YouTube: the FM-1's second core, 12 voices, MIDI LEARN" width="640"></a><br>
-<a href="https://youtu.be/c0HFI7AvN1M">▶ Watch the 1.3 tour on YouTube (3:38)</a></p>
+## What Coracle changes
 
-<p align="center"><b>New to Skiff?</b> <a href="https://illuminus5.github.io/skiff/learn/">Learn Skiff</a>: the manual in chapters, each
-with a video that shows every press on the unit. Start with <a href="https://illuminus5.github.io/skiff/learn/#first-beat">your first beat</a>.<br>
-<b>Try it first:</b> <a href="https://illuminus5.github.io/skiff/try/">Skiff in your browser</a>, the firmware itself on a
-drawn FM-1, played with the mouse, a touch screen or the computer keyboard.</p>
+- **Generators** (SEQ › GENERATE): EUCLID; **GRILL**, drum patterns from a map (Grids' drum maps); **BOXIES**, random
+  melodies and rhythms with T LOCK, X LOCK, DEJA VU and LOOP; its VARY draws from your pattern's own notes, weighted by
+  how often each appears; BOXIES 3 adds random ratchets (RATCH) and random gate lengths (GATE RND).
+- **Lanes** after Kria: NOTE, VEL, CHANCE, RATCH and TRANSP, each with its own length, clock division and direction.
+- **Play directions:** six more (CONV, DIVG, PEND, ODEV, WALK, SHUF); trig conditions **1ST** and **!1ST**.
+- **Engines:** **TABLE** (wavetables) and **WEST** (a west-coast complex oscillator with a low-pass gate and filter
+  pinging).
+- **Modulation:** LFO 1 to 4 (2 to 4 after Tides' slopes), each with UNI, and slower rates; an 8-slot matrix in order
+  (LFOs, envelopes, S&H / SLEW / RAND, macros, then the keys), with envelopes, FX, macros, GATE and the generators as
+  destinations; ENV 3 and envelope curves; S&H and SLEW with their own page; bipolar, MIDI-learnable macros.
+- **Effects:** delay modes MONO, STEREO, PING, TAPE, REVERSE and MULTI with DLY TONE (FILTER, COLOR, RES); a PLATE
+  reverb; DLY SENDS; an INSERT COMB.
+- **Scales:** 22 more, and SCL ALL. **USB HOST:** another USB-MIDI device (another FM-1) on the USB-C port.
+- **Left out of the unit build** to give the new parts room: the GM DRUM engine, SLICE, song mode (the pattern lists,
+  chains and scenes stay), the browser editor and the user sample slots.
 
-![Skiff on the FM-1's screen: HOME, a step page, PERFORM, the MIXER, DELAY and the SHIFT map](docs/skiff.png)
-
-Skiff turns the FM-1 into a six-track groovebox: fourteen synth and drum engines with 148 factory sounds you can list
-by type (only the basses, only the pads), a 64-step sequencer with chords, notes of any length that overlap, ratchets,
-trig conditions and parameter locks, a shared pool of patterns played through per-track lists and scenes, and a
-performance layer for launching it all live. Every page draws what its knobs do, and holding HOME shows what
-every button, encoder and key does right there. FM6 sounds can be built from a bare sine on the unit itself, every
-operator's envelope drawn as it plays and coloured by how bright the FM makes it. A browser editor reaches all of it
-from a computer. The same firmware runs on M-VAVE's SMK-37 Pro keyboard, its pads a step grid and its faders a
-mixer: [SMK37.md](SMK37.md).
-
-Skiff is free software, a fork of [Felucca](https://github.com/hugelton/Felucca) 1.1.5 by Hügelton Instruments: it
-keeps Felucca's engines, sound and file formats, so Felucca's sounds and projects load in Skiff. Skiff is not
-Felucca: please report Skiff's behaviour [here](https://github.com/illuminus5/skiff/issues), not in Felucca's Issues.
+The rest of this README is Skiff's manual, kept for everything Coracle shares with it: where it says Skiff, the
+feature is in Coracle too, unless the list above says it was left out. Its sections marked (mutable-seq) are
+Coracle's.
 
 ## Install
 
 Custom firmware, at your own risk; the way back to the official firmware is below.
 
-**In the browser** (Chrome or Edge on a computer): open the [Skiff installer](https://illuminus5.github.io/skiff/webapp/installer/),
-connect the FM-1 by USB and follow it. The same page takes the FM-1 back to the official firmware (V15 or V16: the
-version it had before Skiff), saving a complete backup of your music first. Going back with M-VAVE's own M-UPGRADE
-instead? Take a backup in the Skiff Editor first: on the way to V15, if M-UPGRADE stops near the end, the FM-1 stays
-on Skiff without its patterns (#156).
-
-**With Python 3:** download `skiff-2.7.2.fwsc` from the [latest release](https://github.com/illuminus5/skiff/releases/latest)
-and, with this repository's `tools/` folder,
+**With Python 3:** download `coracle-X.Y.fwsc` from the [latest release](https://github.com/slicetwo/coracle/releases/latest)
+(or `felucca.fwsc` from a build's artifact on the [Actions](https://github.com/slicetwo/coracle/actions) page) and,
+with this repository's `tools/` folder,
 
 ```
 pip install mido python-rtmidi
-python tools/fm1_install.py skiff-2.7.2.fwsc
+python tools/fm1_install.py coracle-X.Y.fwsc
 ```
 
-It takes about two minutes and the FM-1 restarts on Skiff.
+It takes about two minutes and the FM-1 restarts on Coracle. Web installers for FM-1 firmware that take a `.fwsc`
+file install it the same way.
 
-Skiff doesn't use the FM-1's Bluetooth, so there is nothing to pair; holding HOME (the official firmware's Bluetooth
-switch) opens Skiff's MENU when you let it go.
+Coracle doesn't use the FM-1's Bluetooth, so there is nothing to pair; holding HOME (the official firmware's Bluetooth
+switch) opens the MENU when you let it go.
 
-**Back to the official firmware:** the installer page above, `python tools/fm1_install.py FM-1.fwsc` with M-VAVE's
+### Skiff's install notes
+
+**Back to the official firmware:** Skiff's [installer page](https://illuminus5.github.io/skiff/webapp/installer/), `python tools/fm1_install.py FM-1.fwsc` with M-VAVE's
 file, or M-VAVE's own updater. An FM-1 that ran V16 before Skiff goes back to V16, one that only ever ran V15 to V15:
 its start-up part decides, and the installer says which one it needs. M-VAVE's download page has given V16 since
 October 21 (Skiff 2.0.2 and later; done on a unit: back to V16, then on to Skiff again); V15 is in M-VAVE's
@@ -559,18 +502,18 @@ Turn GENERATE to OFF and the pattern plays as it was.
 - **EUCLID** (DRUM, DRUM-X): SEQ › EUCLID. KNOB 1 picks the lane; HITS, STEPS (1–32) and ROTATE set its ring. Each
   lane runs its own ring, so lanes of different lengths drift against each other (polymeters). A lane on HITS GRID
   plays its pattern as usual.
-- **GRIDS** (DRUM, DRUM-X): Mutable Instruments Grids' map of drum patterns. SEQ › GRIDS: MAP X, MAP Y, CHAOS;
+- **GRILL** (DRUM, DRUM-X): Mutable Instruments Grids' map of drum patterns. SEQ › GRILL: MAP X, MAP Y, CHAOS;
   SEQ › DENSITY: KICK, SNARE, HAT. The three parts play the KICK, SNARE and CL HAT lanes (the others play their
   pattern). Steps loud on the map accent.
-- **MARBLES** (the other engines): a note each time T fires, drawn by X. SEQ › MARBLES: SPREAD, BIAS, STEPS
+- **BOXIES** (the other engines): a note each time T fires, drawn by X. SEQ › BOXIES: SPREAD, BIAS, STEPS
   (chromatic → the track's SCALE → its strongest notes), DEJA VU (new each time → a loop at the middle → the loop
-  shuffled). SEQ › MARBLES 2: LENGTH (the loop, 1–16), RANGE (octaves above the root), T MODE (PATTERN: re-pitch the
+  shuffled). SEQ › BOXIES 2: LENGTH (the loop, 1–16), RANGE (octaves above the root), T MODE (PATTERN: re-pitch the
   pattern's notes; COIN: each step by T BIAS's chance; ALL: every step; (ms15) VARY: as Marbles' X fed notes from
   outside: the pattern's own steps play, each drawing its note from the pattern's notes, a note as likely as it is
   common there. SPREAD how much that counts (0 all alike, middle in proportion, full the common ones far more), BIAS
   leans to the low or the high notes (middle none), RANGE 1 keeps their octave, 2–4 lets a draw land up to 1–3
   octaves higher; a chord keeps its shape, DEJA VU loops the draws), T BIAS.
-  (ms20) **MARBLES 3**: **RATCH**, each played step's chance (0–100 %) of ratcheting, 2, 3 or 4 hits at random (a
+  (ms20) **BOXIES 3**: **RATCH**, each played step's chance (0–100 %) of ratcheting, 2, 3 or 4 hits at random (a
   ratchet written on the step stays); **GATE RND**, each note's GATE moved at random up to that many steps of it
   (of 127) shorter or longer, from the track's GATE (and the matrix's).
 - **RESET**: FREE counts from PLAY; LOOP starts the rings and Grids' bar again with each pass of the pattern.
@@ -579,9 +522,9 @@ Turn GENERATE to OFF and the pattern plays as it was.
 
 The generator's settings are saved with the project and kept when you load a sound.
 
-On a MARBLES track, SEQ held + the first two black keys latch **T LOCK** and **X LOCK**, as Marbles' DEJA VU
+On a BOXIES track, SEQ held + the first two black keys latch **T LOCK** and **X LOCK**, as Marbles' DEJA VU
 buttons pressed into a locked loop: that section loops exactly, whatever DEJA VU says. The MOD page's DEST has
-**G1..G8**: the generator's values (MARBLES' SPREAD .. T BIAS, GRIDS' MAP X .. HAT, EUCLID's lanes' HITS) at each
+**G1..G8**: the generator's values (BOXIES' SPREAD .. T BIAS, GRILL' MAP X .. HAT, EUCLID's lanes' HITS) at each
 step, from any source (LFO, ENV, MODW, S&H, ..).
 
 ### LFO 2, 3, 4 and the 8-slot matrix (mutable-seq)
@@ -1162,6 +1105,11 @@ Skiff stands on Felucca. If it is useful to you, support Felucca's author:
 
 ## Credits
 
+- **[Skiff](https://github.com/illuminus5/skiff)** by **illuminus5**: the firmware Coracle is built on (2.7.2), with
+  everything credited below.
+- **Ideas, no code:** Mutable Instruments' Marbles (BOXIES), Tides (LFO 2 to 4) and Plaits (TABLE's antialiasing) by
+  Emilie Gillet; monome's Kria (the lanes); the Buchla 259 and 292 and Make Noise's DPO and Optomix (WEST). The GRILL
+  generator uses Grids' drum maps (Emilie Gillet, GPL-3.0-or-later).
 - **[Felucca](https://github.com/hugelton/Felucca)** by **[Hügelton Instruments](https://hugelton.com)** (Leo
   Kuroshita, [@kurogedelic](https://github.com/kurogedelic)): the firmware Skiff is built on, and in 1.3 the features of its
   1.2 to 1.6.1 (LFO 2, the INSERT, MIDI LEARN and the channels, SPREAD, ENV SYNC, the MOD additions, EUCLID, and more); the PHASE engine's waveforms (a C port of the oscillator of
@@ -1198,12 +1146,15 @@ Skiff stands on Felucca. If it is useful to you, support Felucca's author:
 
 ## Licence
 
-Free software: [GPL-3.0-only](LICENSE), the Hügelton Sample Pack included. Skiff is a modified version of
-Felucca; its changes are marked (Skiff) in the sources. The bundled fonts and the ported DSP keep their own
+Free software: [GPL-3.0-only](LICENSE), the Hügelton Sample Pack included. Coracle is a modified version of Skiff,
+changed from December 2026 (its changes marked (mutable-seq), msN or (Coracle) in the sources), and Skiff a modified
+version of Felucca (its changes marked (Skiff)). The bundled fonts and the ported DSP keep their own
 licences ([LICENSES/](LICENSES/)); details in [LICENSING.md](LICENSING.md).
 
-M-VAVE, FM-1 and SMK-37 are trademarks of their respective owners. Skiff and Felucca are not affiliated with or endorsed
-by them, and Skiff is not made or endorsed by Hügelton Instruments.
+M-VAVE, FM-1 and SMK-37 are trademarks of their respective owners. Coracle, Skiff and Felucca are not affiliated with
+or endorsed by them. Coracle is not made or endorsed by illuminus5 or by Hügelton Instruments, and Skiff is not made or
+endorsed by Hügelton Instruments. Mutable Instruments is a registered trademark; Coracle is not affiliated with it.
 
 Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments (Felucca)<br>
-Copyright (C) 2026 illuminus5 (Skiff)
+Copyright (C) 2026 illuminus5 (Skiff)<br>
+Copyright (C) 2026 slicetwo (Coracle's changes and additions)

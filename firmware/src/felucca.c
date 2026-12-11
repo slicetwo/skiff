@@ -40,13 +40,13 @@
 #endif
 #ifndef FELUCCA_ID
 #if BOARD_SMK37
-#define FELUCCA_ID SMK_MODEL "_700"   /* package identity (build.py: the .fwsc marker string) */
+#define FELUCCA_ID SMK_MODEL "_500"   /* package identity (build.py: the .fwsc marker string) */
 #else
-#define FELUCCA_ID "FM-1_700"    /* package identity (build.py: the .fwsc marker string) */
+#define FELUCCA_ID "FM-1_500"    /* package identity (build.py: the .fwsc marker string) */
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v2.7.2-ms21"   /* Skiff's ((mutable-seq) -msN: this fork's build); shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "v1.0"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"

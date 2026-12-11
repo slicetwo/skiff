@@ -1501,7 +1501,7 @@ static void setup(int s)
         TSEL->p[P_GEN] = GEN_GRIDS; gen_adopt(TSEL);
         TSEL->p[P_GRX] = 40; TSEL->p[P_GRY] = 90; TSEL->p[P_GRCHAOS] = 20;
         TSEL->p[P_GRDK] = 90; TSEL->p[P_GRDS] = 70; TSEL->p[P_GRDH] = 110;
-        go_title(s == S_GEN_GRIDS ? "GRIDS" : "DENSITY"); ui.hot_col = 0; ui.hot_t = 30;
+        go_title(s == S_GEN_GRIDS ? "GRILL" : "DENSITY"); ui.hot_col = 0; ui.hot_t = 30;
         break;
     case S_GEN_MARBLES: case S_GEN_MARBLES_COIN: case S_GEN_PRINT: case S_MARBLES3: {   /* MARBLES: a loop of 8 fixed values, the 3rd */
         uint32_t i;                                                     /* read last; COIN at T BIAS 80; GENERATE */
@@ -1512,11 +1512,11 @@ static void setup(int s)
         gen_rt[0].seeded = 1; gen_rt[0].xh = 0; gen_rt[0].xs = 2;
         if (s == S_GEN_MARBLES_COIN) { TSEL->p[P_MBT] = MBT_COIN; TSEL->p[P_MBTBIAS] = 80; }
         if (s == S_MARBLES3) {                      /* ((ms20) MARBLES 3: RATCH 30 %, GATE RND 40 */
-            TSEL->p[P_MBRAT] = 38; TSEL->p[P_MBGRND] = 40; go_title("MARBLES 3");
+            TSEL->p[P_MBRAT] = 38; TSEL->p[P_MBGRND] = 40; go_title("BOXIES 3");
         } else if (s == S_GEN_PRINT) {              /* (PRINT shown, not picked: LARGE's picked keycap is gfx's own) */
             go_title("GENERATE");
         } else {
-            go_title(s == S_GEN_MARBLES ? "MARBLES" : "MARBLES 2"); ui.hot_col = s == S_GEN_MARBLES ? 3 : 2; ui.hot_t = 30;
+            go_title(s == S_GEN_MARBLES ? "BOXIES" : "BOXIES 2"); ui.hot_col = s == S_GEN_MARBLES ? 3 : 2; ui.hot_t = 30;
         }
         break;
     }
@@ -2014,7 +2014,7 @@ static void draw(int s)
     }
     if (s == S_SPLASH) {                          /* the power-on splash (main.c, before the UI): its lines, the version
                                                    * shown FELUCCA_VERSION (run_tests.sh: src/felucca.c's) */
-        static const char WANT[] = "Skiff|" FELUCCA_VERSION "|on Felucca 1.1.5|H\xFCgelton + community";
+        static const char WANT[] = "Coracle|" FELUCCA_VERSION "|on Skiff + Felucca|H\xFCgelton + community";
         splash_seen[0] = 0;
         in_splash = 1;
         draw_splash();

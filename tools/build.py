@@ -6,7 +6,7 @@
   tools/build.py [--release X.Y[-suffix]] [--console] [--board fm1|smk37] [--model pro|elite|mke|starry]
 
 Outputs in build/: felucca.bin (app), loader/ota.bin (update loader),
-felucca.fwsc (package). A release build (--release X.Y) writes skiff-X.Y.fwsc and a folder
+felucca.fwsc (package). A release build (--release X.Y) writes coracle-X.Y.fwsc and a folder
 release-X.Y/ with the package, the app, SHA256SUMS, the samples' attributions and the licence files.
 Every build leaves the serial console out ((Skiff 2.0) a release's, (2.7) every one's: FELUCCA_CDC=0), so the unit
 is a plain audio + MIDI device (macOS 13-15 see its USB audio input) and MENU has no USB SERIAL. --console (a
@@ -15,12 +15,12 @@ FM-1's app still fits its slot; FELUCCA_CDC=1 alone keeps the cast too, if it fi
 See BUILDING.md for the toolchain and the SDK.
 
 BOARD=smk37 (or --board smk37) builds Skiff for the M-VAVE SMK-37 Pro (after genkigenki's SMK-37 layer for Felucca):
--DBOARD_SMK37=1 for the app and the loader, identity SMK-37 Pro_700 (release SMK-37 Pro_7XY), the SMK flash layout
-(fm1pkg_make.py), the package build/skiff-smk37.fwsc (skiff-smk37-X.Y.fwsc for a release). MODEL=elite / mke / starry
+-DBOARD_SMK37=1 for the app and the loader, identity SMK-37 Pro_500 (release SMK-37 Pro_5XY), the SMK flash layout
+(fm1pkg_make.py), the package build/coracle-smk37.fwsc (coracle-smk37-X.Y.fwsc for a release). MODEL=elite / mke / starry
 (or --model) with smk37: the same build under the SMK-37 Elite's, the MKE-P37's or the STARRYKEY-37 PLAY's model name
 (identity, loader, update record; -DSMK_MODEL), so the stock updater still takes that unit's factory package:
-skiff-smk37-elite.fwsc, -mke.fwsc, -starry.fwsc. STARRYKEY-37 PLAY's package identity drops its hyphens
-(STARRYKEY37 PLAY_7xx: the package's marker string keeps 20 characters); the firmware keeps the true name.
+coracle-smk37-elite.fwsc, -mke.fwsc, -starry.fwsc. STARRYKEY-37 PLAY's package identity drops its hyphens
+(STARRYKEY37 PLAY_5xx: the package's marker string keeps 20 characters); the firmware keeps the true name.
 The default stays the FM-1, whose build gets no new flag.
 
 The JieLi toolchain is Linux x86-64 only. JIELI_TOOLCHAIN points at it; on
@@ -66,12 +66,12 @@ SDK_SHA256 = {
     "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
 }
 
-PRODUCT = "FM-1_700"                # package identity; release builds are FM-1_7XY (Felucca's are FM-1_9XY)
+PRODUCT = "FM-1_500"                # package identity; release builds are FM-1_5XY (Felucca's are FM-1_9XY)
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
-BOARD_PRODUCT = {"fm1": "FM-1_700", "smk37": "SMK-37 Pro_700"}   # a dev build's identity
-BOARD_PREFIX = {"fm1": "FM-1_7", "smk37": "SMK-37 Pro_7"}        # a release build's: prefix + X + Y
+BOARD_PRODUCT = {"fm1": "FM-1_500", "smk37": "SMK-37 Pro_500"}   # a dev build's identity
+BOARD_PREFIX = {"fm1": "FM-1_5", "smk37": "SMK-37 Pro_5"}        # a release build's: prefix + X + Y
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}           # the FM-1 build gets no new flag (byte-identical)
-BOARD_STEM = {"fm1": "skiff", "smk37": "skiff-smk37"}            # a release package: STEM-X.Y.fwsc
+BOARD_STEM = {"fm1": "coracle", "smk37": "coracle-smk37"}            # a release package: STEM-X.Y.fwsc
 # smk37: the keyboard's model name (MODEL env or --model); one hardware, four names. pro adds no flag
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37", "starry": "STARRYKEY-37 PLAY"}
 VERSION = None                      # FELUCCA_VERSION for release builds (default: firmware/src/felucca.c)
@@ -381,7 +381,7 @@ def mmio_check():
 def main():
     global PRODUCT, VERSION, BOARD, APP_SLOT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_7XY, version string vX.Y")
+    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_5XY, version string vX.Y")
     ap.add_argument("--console", action="store_true",
                     help="with the USB serial console (FELUCCA_CDC=1), without the Screen tab's cast (FELUCCA_CAST=0)")
     ap.add_argument("--board", choices=sorted(BOARD_PRODUCT), default=None,
@@ -413,7 +413,7 @@ def main():
             PRODUCT = PRODUCT.replace("-", "")
             BOARD_PREFIX[BOARD] = BOARD_PREFIX[BOARD].replace("-", "")
             if len(PRODUCT) > 20:
-                raise SystemExit(f"MODEL={model}: {MODELS[model]}_700 does not fit the package identity "
+                raise SystemExit(f"MODEL={model}: {MODELS[model]}_500 does not fit the package identity "
                                  f"(20 characters, fm1pkg_make.py)")
         stem += "-" + model
         name = f"{stem}.fwsc"

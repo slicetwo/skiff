@@ -14,7 +14,7 @@ been tried on a keyboard.
    its Bluetooth pairings, which no download can replace. Skiff never writes them, but a backup is the way back if
    anything else goes wrong.
 3. **Install:** the [Skiff installer](https://illuminus5.github.io/skiff/webapp/installer/) (Chrome or Edge) finds the
-   keyboard and picks its build, or `python tools/fm1_install.py skiff-2.7.2-smk37.fwsc` (`-elite`, `-mke` for those
+   keyboard and picks its build, or `python tools/fm1_install.py coracle-2.7.2-smk37.fwsc` (`-elite`, `-mke` for those
    models, not tried on a keyboard yet). About two minutes.
 
 Keep it plugged in and switched on while it writes. If the cable or the power is cut anyway, the keyboard stays in
@@ -29,7 +29,7 @@ This needs a computer with Windows or Linux, Python 3, this repository's `tools/
 reads the whole 1 MiB through the chip's built-in boot mode:
 
 1. With the keyboard on M-VAVE's V016 (or on Skiff) and connected:
-   `python tools/fm1_install.py --uboot skiff-2.7.2-smk37.fwsc`. The keyboard starts Skiff's update loader without
+   `python tools/fm1_install.py --uboot coracle-2.7.2-smk37.fwsc`. The keyboard starts Skiff's update loader without
    writing the firmware, then switches to the chip's boot mode: the computer sees a USB disk named `WL82 UBOOT1.00`.
    **If Windows offers to format it, cancel.**
 2. In an **administrator** terminal (on Linux: with `sudo`, and `/dev/sgN` as the device), from jl-uboot-tool's folder,
@@ -89,16 +89,16 @@ stock. Credits: [LICENSING.md](LICENSING.md).
 ## Build
 
 ```sh
-BOARD=smk37 ./build.sh                  # build/skiff-smk37.fwsc        SMK-37 Pro_700
-BOARD=smk37 MODEL=elite ./build.sh      # build/skiff-smk37-elite.fwsc  SMK-37 Elite_700
-BOARD=smk37 MODEL=mke ./build.sh        # build/skiff-smk37-mke.fwsc    MKE-P37_700
-BOARD=smk37 MODEL=starry ./build.sh     # build/skiff-smk37-starry.fwsc STARRYKEY37 PLAY_700
+BOARD=smk37 ./build.sh                  # build/coracle-smk37.fwsc        SMK-37 Pro_500
+BOARD=smk37 MODEL=elite ./build.sh      # build/coracle-smk37-elite.fwsc  SMK-37 Elite_500
+BOARD=smk37 MODEL=mke ./build.sh        # build/coracle-smk37-mke.fwsc    MKE-P37_500
+BOARD=smk37 MODEL=starry ./build.sh     # build/coracle-smk37-starry.fwsc STARRYKEY37 PLAY_500
 ./build.sh                              # the FM-1 last: the tests read its binaries
 sh tests/run_tests.sh
 ```
 
 Everything SMK sits behind `BOARD_SMK37` (default 0). The FM-1 app, package and loader stay byte-identical. Release
-builds take `--release X.Y` as on the FM-1: identity `SMK-37 Pro_7XY`, `skiff-smk37-X.Y.fwsc`.
+builds take `--release X.Y` as on the FM-1: identity `SMK-37 Pro_5XY`, `coracle-smk37-X.Y.fwsc`.
 
 Sizes (Pro, 2.0 dev with the controls, the pedal hold and the app's own copy of the loader): app 571,388 B of the SMK's
 619,520 B slot (about 47 KB to spare); RAM .data+.bss 83,668 of 98,304 B; pool 347,088 of 356,352 B; the update
@@ -174,7 +174,7 @@ loader 7,859 B (the limit: 7,936 B, below).
   ignores the package's other entries. **What it skips:** the package's USR image (its type-50 entry, for
   0xF4000..0xFDFFF). Skiff never writes USR, so a return to the same stock version the unit came with (V016) loses
   nothing; a return to another stock version keeps the USR image the unit had. M-VAVE's M-UPGRADE tool is not covered
-  yet: Skiff's loader answers the same update protocol, but as `ota-<model>_700` on the USB device "Felucca Update",
+  yet: Skiff's loader answers the same update protocol, but as `ota-<model>_500` on the USB device "Felucca Update",
   and whether M-UPGRADE looks for that is not checked (a hardware check).
 - **The loader's size:** the stock app stages a loader at 0xBD000 below its record at 0xBEF00, 7,936 B. Skiff's SMK
   loader must fit that (the stock app staged genkigenki's smaller one without touching BTIF or USRTRIM), and the build
@@ -285,7 +285,7 @@ Left for the unit, because the host can't show them:
 ## Bring-up, with the keyboard
 
 1. A full flash backup, verified, before anything (the kit's recovery notes). Then install with
-   `tools/fm1_install.py build/skiff-smk37.fwsc` (the Pro; `-elite` / `-mke` for those models).
+   `tools/fm1_install.py build/coracle-smk37.fwsc` (the Pro; `-elite` / `-mke` for those models).
 2. Turn on MENU > USB SERIAL, restart, open the console (a `--console` build: no other has one).
 3. Check, in order: `smk` (adc_ok rising, adc_miss near 0; buttons and knobs one step a detent; pads idle at their
    base; faders 0..127; wheels move), `padtest` (the bottom row's first four: red, green, blue, white), every key
@@ -311,7 +311,7 @@ Left for the unit, because the host can't show them:
   store_cleared 1 (the first boot cleared the old store and wrote the owner tag), trimdat 1.
 - The first hands-on verdict was positive.
 - **Skiff's own loader (2026-10-20):** staged by the running Skiff (1.3.3, commit 4e4919e), it came up as
-  `ota-SMK-37 Pro_700` on the port `Felucca Update 0` and drew UPDATE MODE. It took the UBOOT key, and a
+  `ota-SMK-37 Pro_500` on the port `Felucca Update 0` and drew UPDATE MODE. It took the UBOOT key, and a
   Skiff-to-Skiff install through it went 0 to 100 %. Afterwards: console v1.3.3, audio_late 0.
 - **Update mode and a power cycle:** with an update record in flash and the app intact, a power cycle boots the app,
   not the loader. This happened twice: with genkigenki's loader over stock V016, and with Skiff's loader over Skiff.

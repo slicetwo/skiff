@@ -402,7 +402,7 @@ def smk():
     # a stock SMK older than V016 is updated with M-VAVE's tool (or the official V016 file) first
     ok(I.needs_stock_update("SMK-37 Pro_012") and I.needs_stock_update("SMK-37 Elite_015") and I.needs_stock_update("MKE-P37_013")
        and I.needs_stock_update("STARRYKEY-37 PLAY_012") and not I.needs_stock_update("STARRYKEY-37 PLAY_016")
-       and not I.needs_stock_update("SMK-37 Pro_016") and not I.needs_stock_update("SMK-37 Pro_700")
+       and not I.needs_stock_update("SMK-37 Pro_016") and not I.needs_stock_update("SMK-37 Pro_500")
        and not I.needs_stock_update("SMK-37 Pro_000") and not I.needs_stock_update("FM-1_015"),
        "stock check: SMK-37 Pro / Elite / MKE-P37 / STARRYKEY-37 PLAY below V016 only")
     dev = FakeFM1(image, identity="SMK-37 Pro_012", name="SMK-37 Pro Midi")
@@ -424,7 +424,7 @@ def smk():
     rec[8], rec[9] = 1, 0                                   # this start: waiting, cold
     rec[20], rec[21], rec[22:24] = 3, 0, (61).to_bytes(2, "little")   # the run before: writing, cold, 61 ms
     rec[24:28], rec[28:32] = (0x5A000).to_bytes(4, "little"), (38200).to_bytes(4, "little")
-    dev = FakeFM1(image, identity="ota-SMK-37 Pro_700", name="Felucca Update", record=bytes(rec), clocks=bytes(range(32)))
+    dev = FakeFM1(image, identity="ota-SMK-37 Pro_500", name="Felucca Update", record=bytes(rec), clocks=bytes(range(32)))
     rc, out, err = cli(["--info"], dev)
     ok(rc == 0 and "start 3: reset by watchdog" in out and "the run before: writing sector 0x5a000 at 38.2 s" in out
        and "cold (started by the boot stage)" in out and "clocks: 10008=03020100" in out and dev.upgrades == 0,

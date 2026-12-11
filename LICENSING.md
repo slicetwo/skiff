@@ -1,4 +1,26 @@
-# Skiff licensing
+# Coracle licensing
+
+Coracle is a modified version of Skiff 2.7.2 by illuminus5 (<https://github.com/illuminus5/skiff>), changed by
+slicetwo from December 2026, under the same licence. Coracle's changes are marked (mutable-seq), msN or (Coracle) in
+the sources; everything below about Skiff holds for Coracle too.
+
+Copyright (C) 2026 slicetwo (Coracle's changes and additions)
+
+Coracle is not Skiff: it is not made, endorsed or supported by illuminus5. "Mutable Instruments" is a registered
+trademark; Coracle is not affiliated with it, and its generators are named BOXIES and GRILL, not after the modules.
+
+## Coracle's additions
+
+| What | Licence | Where |
+| --- | --- | --- |
+| The generators, lanes, TABLE and WEST engines, LFO 2 to 4, the matrix, the delay modes and PLATE, and the rest of Coracle's changes | GPL-3.0-only | `firmware/`, `tools/`, `tests/`, `web/` |
+| TABLE's wavetables: all computed by `tools/gen_wavetables.py` (sums of harmonics); the integral (box-filter) antialiasing follows an idea of Mutable Instruments' Plaits, with none of its code or tables | GPL-3.0-only | `tools/gen_wavetables.py`, `firmware/src/eng_table.c` |
+| WEST: after the Buchla 259 and 292 and Make Noise's DPO and Optomix, their ideas only | GPL-3.0-only | `firmware/src/eng_west.c` |
+| LFO 2 to 4: after Mutable Instruments' Tides by Emilie Gillet (MIT), its ideas only, no code | GPL-3.0-only | `firmware/src/lfox.c` |
+| The LANES: after monome's Kria (ansible, GPL-2.0), its ideas only, no code | GPL-3.0-only | `firmware/src/gen.c` |
+| GRILL and BOXIES: Grids' maps and Marbles' design, as listed under Third-party material (GRIDS and MARBLES there) | as listed | `firmware/src/gen.c`, `firmware/src/grids_maps.h` |
+
+# Skiff licensing (as Skiff has it)
 
 Skiff is free software, licensed under the GNU General Public License, version 3 only
 (`GPL-3.0-only`, full text in `LICENSE`). That covers the code and its own assets. A few
@@ -75,7 +97,8 @@ made: `assets/breaks/ATTRIBUTION.txt`).
 | JieLi AC79 SDK by JieLi Technology: three of its files go into every `.fwsc` package (below); none are in this tree | Apache-2.0 | `LICENSES/Apache-2.0.txt` |
 
 On the device, HOME held > ABOUT opens the information screen; turning PRESETS scrolls on into
-CREDITS, a short list of these authors, licences and source URLs.
+CREDITS, a short list of these authors, licences and source URLs. (Coracle: the YuE2 breaks, the GM DRUM kits and the
+SLICE engine are in this tree but not in the unit's firmware: FELUCCA_SLICE=0 and no SKIFF_DRUM there.)
 
 ## JieLi SDK files in the packages (Apache-2.0)
 
@@ -108,16 +131,18 @@ never uploaded or redistributed.
 
 ## Contributions
 
-Contributions are welcome under GPL-3.0-only.
+Contributions are welcome under GPL-3.0-only. Report Coracle's behaviour at
+<https://github.com/slicetwo/coracle/issues>, not in Skiff's or Felucca's Issues.
 
 ## Trademarks
 
 "Felucca" and "Hügelton Instruments" are names of Hügelton Instruments. Skiff is not Felucca,
-and is not made, endorsed or supported by Hügelton Instruments.
+and is not made, endorsed or supported by Hügelton Instruments; nor is Coracle. "Skiff" is illuminus5's name for
+their firmware; Coracle uses it only to credit it.
 
 "M-VAVE" and "FM-1" are trademarks of their respective owners. Skiff is independent
-firmware that runs on FM-1 hardware. It is not affiliated with, endorsed by or supported
-by those owners.
+firmware that runs on FM-1 hardware, and so is Coracle. Neither is affiliated with, endorsed by or
+supported by those owners.
 
 ## Radio
 

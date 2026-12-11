@@ -7,14 +7,14 @@
 /* ------------------------------------------------------------ menu --- */
 /* (the rows, their values and names, usb_serial_apply: menu_items.c) */
 
-/* https://github.com/illuminus5/skiff, QR version 3, correction M, mask 3 (tools/gen_qr.py).
+/* https://github.com/slicetwo/coracle, QR version 3, correction M, mask 2 (tools/gen_qr.py).
  * One row per word, leftmost module in bit 0; the constant matrix needs no encoder or RAM. */
 static const uint32_t ABOUT_QR[29] = {
-    0x1FD99B7Fu, 0x1056C141u, 0x175CFA5Du, 0x174A195Du, 0x17482A5Du, 0x104D4641u,
-    0x1FD5557Fu, 0x0007F100u, 0x1A4778EDu, 0x11DF1002u, 0x0CA25A6Bu, 0x116CE8ABu,
-    0x060A9F7Eu, 0x1C49BA8Du, 0x1C5E534Eu, 0x09FCAAB0u, 0x0B1C8B47u, 0x0E84B330u,
-    0x05D19951u, 0x05C68D8Cu, 0x07F7BD7Au, 0x1F117700u, 0x0B593D7Fu, 0x0B158341u,
-    0x0DF7C45Du, 0x13AFDB5Du, 0x14940F5Du, 0x0AB12C41u, 0x0878B97Fu,
+    0x1FDD8C7Fu, 0x10560041u, 0x1741575Du, 0x174A035Du, 0x175CF35Du, 0x1041E141u,
+    0x1FD5557Fu, 0x0011BD00u, 0x07CAC07Du, 0x11D90902u, 0x011080F2u, 0x0A0DD5A1u,
+    0x06120356u, 0x11F96C98u, 0x0733E362u, 0x09F82988u, 0x06AAC767u, 0x15EF12A3u,
+    0x05D395D9u, 0x0870C529u, 0x1DFE9BE1u, 0x1F177D00u, 0x075AF47Fu, 0x11183741u,
+    0x0DF3C95Du, 0x1E1D355Du, 0x0FFFBD5Du, 0x0AB17841u, 0x05CA757Fu,
 };
 
 static void draw_about_qr(int32_t x, int32_t y)
@@ -34,6 +34,10 @@ static void draw_about_qr(int32_t x, int32_t y)
 enum { MC_TEXT, MC_TITLE, MC_URL };
 typedef struct { const char *text; uint8_t kind; } menu_credit_t;
 static const menu_credit_t MENU_CREDITS[] = {
+    {"SKIFF", MC_TITLE},                       /* (Coracle) the firmware Coracle is built on */
+    {"illuminus5 / GPL-3.0", MC_TEXT},
+    {"https://github.com/illuminus5/skiff", MC_URL},
+    {"", MC_TEXT},
     {"FELUCCA", MC_TITLE},                     /* (Skiff 1.0) the firmware Skiff is built on */
     {"Leo Kuroshita, H\xFCgelton Instruments / GPL-3.0", MC_TEXT},
     {"https://github.com/hugelton/Felucca", MC_URL},
@@ -43,6 +47,24 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"CrispyZebra (PHASE waveforms), the DRUM voices: GPL-3.0", MC_TEXT},
     {"Fukiai icon font: MIT", MC_TEXT},
     {"https://github.com/hugelton", MC_URL},
+    {"", MC_TEXT},
+    {"GRIDS", MC_TITLE},                         /* (Coracle) GRILL's drum maps */
+    {"Emilie Gillet: GRILL's drum maps / GPL-3.0", MC_TEXT},
+    {"https://github.com/pichenettes/eurorack", MC_URL},
+    {"", MC_TEXT},
+    {"MARBLES, TIDES, PLAITS", MC_TITLE},        /* (Coracle) ideas only, no code */
+    {"Emilie Gillet: the ideas behind BOXIES, LFO 2-4 and TABLE (no code)", MC_TEXT},
+    {"", MC_TEXT},
+    {"KRIA", MC_TITLE},                          /* (Coracle) ideas only, no code */
+    {"monome: the idea behind the LANES (no code)", MC_TEXT},
+    {"", MC_TEXT},
+    {"MELODEE", MC_TITLE},                       /* (Coracle) USB HOST */
+    {"Kerem Kilic, recursivefieldinstruments: USB HOST / GPL-3.0", MC_TEXT},
+    {"https://github.com/keremimo/melodee", MC_URL},
+    {"", MC_TEXT},
+    {"X0X + JANGADA", MC_TITLE},                 /* (Coracle) the second core's start */
+    {"charlesvestal, zednaked: the second core / GPL-3.0", MC_TEXT},
+    {"https://github.com/charlesvestal/fm1-x0x", MC_URL},
     {"", MC_TEXT},
     {"KLATTSCH", MC_TITLE},
     {"Tony Gies / MIT", MC_TEXT},
@@ -131,8 +153,8 @@ static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
     if (draw) {
-        cv_text(6, y + 2, &AF_L, "SKIFF", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Groovebox on Felucca", T_TEXT);
+        cv_text(6, y + 2, &AF_L, "CORACLE", T_THEME);
+        cv_text(6, y + 38, &AF_S, "On Skiff and Felucca", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
         {   /* (Skiff) the core clock now, from the PLL (hal/fm1_clk.h; MENU > SYSTEM > CPU CLOCK) */
@@ -142,15 +164,16 @@ static int32_t menu_document(int32_t y, int draw)
             str_cpy(c + str_len(c), " MHZ", sizeof c - str_len(c));
             cv_text_r(232, y + 82, &AF_S, c, T_MID, T_BG);
         }
-        cv_text(6, y + 82, &AF_S, "Skiff: illuminus5", T_TEXT);   /* (Skiff 1.0) its source (the QR), Felucca's */
-        cv_text(6, y + 100, &AF_S, "Felucca (C) 2026", T_TEXT);      /* credit; GPL-3.0-only */
-        cv_text(6, y + 118, &AF_S, "Leo Kuroshita, H\xFCgelton", T_TEXT);
-        cv_text(6, y + 138, &AF_S, "GPL-3.0-only", T_TEXT);
-        cv_text(6, y + 160, &AF_S, "github.com/illuminus5", T_MID);
-        cv_text(6, y + 178, &AF_S, "/skiff", T_MID);
+        cv_text(6, y + 82, &AF_S, "Coracle: slicetwo", T_TEXT);  /* (Coracle) its source (the QR); Skiff's, */
+        cv_text(6, y + 100, &AF_S, "Skiff: illuminus5", T_TEXT);  /* Felucca's credit; GPL-3.0-only */
+        cv_text(6, y + 118, &AF_S, "Felucca: Leo Kuroshita,", T_TEXT);
+        cv_text(6, y + 136, &AF_S, "H\xFCgelton Instruments", T_TEXT);
+        cv_text(6, y + 156, &AF_S, "GPL-3.0-only", T_TEXT);
+        cv_text(6, y + 178, &AF_S, "github.com/slicetwo", T_MID);
+        cv_text(6, y + 196, &AF_S, "/coracle", T_MID);
         draw_about_qr(158, y + 122);
     }
-    y = menu_text("CREDITS", y + 216, T_THEME, draw) + 8;
+    y = menu_text("CREDITS", y + 230, T_THEME, draw) + 8;
     for (i = 0; i < NELEM(MENU_CREDITS); i++) {
         const menu_credit_t *c = &MENU_CREDITS[i];
         const char *text = c->text;
@@ -165,7 +188,7 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
-    y = menu_text("github.com/illuminus5/skiff", y, T_MID, draw);
+    y = menu_text("github.com/slicetwo/coracle", y, T_MID, draw);
     return y + 4;
 }
 static int32_t menu_scroll_max(void)

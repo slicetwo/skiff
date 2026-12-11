@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* (mutable-seq) LFO B, C, D: three more LFOs a track, after Mutable Instruments' Tides (its ideas, none of its code).
  * Each is one slope: a rise then a fall (SLOPE: where the rise ends, ramp down .. triangle .. ramp up), the rise and the
  * fall bent by SHAPE (exponential .. linear .. sine .. logarithmic .. steps), then SMOOTH (below the middle a lowpass

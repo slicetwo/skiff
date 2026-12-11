@@ -1,5 +1,5 @@
 # (mutable-seq) Builds felucca.fwsc in the cloud on every push to mutable-seq (or by hand: Actions > build > Run
-# workflow). The file: the run's page, Artifacts, "skiff-<version>" (a zip holding felucca.fwsc). JieLi's toolchain
+# workflow). The file: the run's page, Artifacts, "coracle-<version>" (a zip holding felucca.fwsc). JieLi's toolchain
 # and AC79 SDK are fetched once and cached; Gitee is slow at times, so each fetch retries.
 name: build
 
@@ -68,13 +68,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: skiff-${{ steps.ver.outputs.v }}
+          name: coracle-${{ steps.ver.outputs.v }}
           path: build/felucca.fwsc
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4          # (ms12.2) the ELF: a SKIFF CRASH screen's PC to a function
         with:
-          name: skiff-${{ steps.ver.outputs.v }}-elf
+          name: coracle-${{ steps.ver.outputs.v }}-elf
           path: |
             build/felucca.elf
             build/felucca.dis

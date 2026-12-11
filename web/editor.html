@@ -2668,7 +2668,7 @@ function makeMockDevice(opt = {}) {
     E("NOTE", ["ROOT", "LOW", "HIGH", "LAST"], 0));   /* 135..137: (2.1) the chord follow */
   TP.push(D("STRUM", F.INT, 0, 100, 0, null, "ms"), E("DIR", ["DOWN", "UP", "ALT"], 0));   /* 138, 139: (2.5) STRUM (0
                                                     OFF), its DIR */
-  TP.push(E("GENERATE", ["OFF", "EUCLID", "GRIDS", "MARBLES"], 0), E("RESET", ["FREE", "LOOP"], 0),
+  TP.push(E("GENERATE", ["OFF", "EUCLID", "GRILL", "BOXIES"], 0), E("RESET", ["FREE", "LOOP"], 0),
     D("GEN OWN", F.INT, 0, 3, 0));                /* 140..142: (mutable-seq) SEQ > GENERATE (gen.c), the block's owner */
   for (let k = 0; k < 24; k++) TP.push(D("GEN " + k, F.INT, -64, 127, 0));   /* 143..166: the generator's values */
   for (const k of [6, 7, 8]) TP.push(E("SRC" + k, MSRC, 0), E("DEST" + k, MDST, 0), D("AMT" + k, F.BIPCT, -64, 63, 0));   /* 167..175:

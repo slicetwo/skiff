@@ -142,7 +142,7 @@ OUT=build/host
 mkdir -p "$OUT"
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0
-run() { echo "== $1"; shift; "$@" || fail=1; }
+run() { echo "== $1"; local what="$1"; shift; "$@" || { fail=1; echo "!! FAILED: $what"; }; }
 
 $CC -o "$OUT/storage_test" tests/storage_test.c
 run "flash storage (A/B, torn writes)" "$OUT/storage_test"
@@ -245,10 +245,10 @@ for m in 1 2 3; do                       # the MODEL=elite / mke / starry builds
     run "M-UPGRADE entry, SMK model $m build (MODEL=elite / mke / starry: its own record identity)" "$OUT/ota_test_smk_m$m"         "$OUT/smk_new.fwsc"
 done
 for m in pro elite mke starry; do        # the packages BOARD=smk37 MODEL=... sh build.sh made, when present
-    f=build/skiff-smk37.fwsc; id="SMK-37 Pro_700"
-    [ $m = elite ] && f=build/skiff-smk37-elite.fwsc && id="SMK-37 Elite_700"
-    [ $m = mke ] && f=build/skiff-smk37-mke.fwsc && id="MKE-P37_700"
-    [ $m = starry ] && f=build/skiff-smk37-starry.fwsc && id="STARRYKEY37 PLAY_700"
+    f=build/coracle-smk37.fwsc; id="SMK-37 Pro_500"
+    [ $m = elite ] && f=build/coracle-smk37-elite.fwsc && id="SMK-37 Elite_500"
+    [ $m = mke ] && f=build/coracle-smk37-mke.fwsc && id="MKE-P37_500"
+    [ $m = starry ] && f=build/coracle-smk37-starry.fwsc && id="STARRYKEY37 PLAY_500"
     [ -f $f ] && run "SMK package $f: identity $id, the stock region table" python3 tests/smk_pkg_test.py $f "$id"
 done
 $CC -DBOARD_SMK37=1 -o "$OUT/ldr_test_smk" tests/ldr_test.c
@@ -447,7 +447,7 @@ EOF
     fi
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/descdump" tests/descdump.c -lm
     echo "== parameter and engine tables as JSON (for the editor mock test)"
-    "$OUT/descdump" > "$OUT/desc.json" || fail=1
+    "$OUT/descdump" > "$OUT/desc.json" || { fail=1; echo "!! FAILED: line $LINENO"; }
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/phys_test" tests/phys_test.c -lm
     mkdir -p build/phys_demo
     run "PHYS: stability C-1..G9 over the parameter corners, worst-case cost against PHASE WIRE, demos" "$OUT/phys_test" build/phys_demo

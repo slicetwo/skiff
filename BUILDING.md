@@ -43,13 +43,13 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 1.2` makes a release build: the package identity becomes `FM-1_712`
-(Skiff's 7XY; Felucca's are 9XY) and the version string `v1.2`; the package is `build/skiff-1.2.fwsc`, and
+`./build.sh --release 1.2` makes a release build: the package identity becomes `FM-1_512`
+(Coracle's 5XY; Skiff's were 7XY, Felucca's are 9XY) and the version string `v1.2`; the package is `build/coracle-1.2.fwsc`, and
 `build/release-1.2/` holds what a release ships: the package, the app
-(`skiff-1.2-app.bin`), `SHA256SUMS`, the samples' attributions (`ATTRIBUTION.txt` for the CC0 sets,
+(`coracle-1.2-app.bin`), `SHA256SUMS`, the samples' attributions (`ATTRIBUTION.txt` for the CC0 sets,
 `ATTRIBUTION-BREAKS.txt` for SLICE's BREAK and FUNK), `LICENSE`, `LICENSING.md` and
 `LICENSES/` (the package contains Apache-2.0 SDK files, so the licence texts travel with it).
-`web/make_site.py build/skiff-1.2.fwsc 1.2 OUT` makes the GitHub Pages site from it: the browser installer, the
+`web/make_site.py build/coracle-1.2.fwsc 1.2 OUT` makes the GitHub Pages site from it: the browser installer, the
 editor and the package with its licences.
 
 No build has the USB serial console (MENU > SYSTEM > USB SERIAL), a developer tool: the unit is a plain audio + MIDI
@@ -57,10 +57,10 @@ device, as a release (before 2.7 every build but `--release` had it). `./build.s
 out the cast behind the Skiff Editor's Screen tab (`FELUCCA_CAST=0`), so the FM-1's app still fits its flash. Run the
 tests on a default build: a console build's TIMER5 interrupt polls the console too, past its target budget.
 
-`BOARD=smk37 ./build.sh` builds for the M-VAVE SMK-37 Pro instead ([SMK37.md](SMK37.md)): `build/skiff-smk37.fwsc`,
-identity `SMK-37 Pro_700` (a release `SMK-37 Pro_7XY`, `skiff-smk37-X.Y.fwsc`). `MODEL=elite`, `MODEL=mke` or
+`BOARD=smk37 ./build.sh` builds for the M-VAVE SMK-37 Pro instead ([SMK37.md](SMK37.md)): `build/coracle-smk37.fwsc`,
+identity `SMK-37 Pro_500` (a release `SMK-37 Pro_5XY`, `coracle-smk37-X.Y.fwsc`). `MODEL=elite`, `MODEL=mke` or
 `MODEL=starry` makes the same firmware under the SMK-37 Elite's, the MKE-P37's or the STARRYKEY-37 PLAY's model name
-(`skiff-smk37-elite.fwsc`, `skiff-smk37-mke.fwsc`, `skiff-smk37-starry.fwsc`; the Starrykey's package identity drops
+(`coracle-smk37-elite.fwsc`, `coracle-smk37-mke.fwsc`, `coracle-smk37-starry.fwsc`; the Starrykey's package identity drops
 its hyphen, the package's marker string keeps 20 characters),
 so each unit's stock updater still takes its factory package later. The FM-1 build is unchanged by it, byte for byte.
 Both boards write the same files in `build/`: build the SMK first, copy its package out, build the FM-1 last, then

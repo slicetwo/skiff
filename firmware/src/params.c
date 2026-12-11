@@ -35,7 +35,7 @@ static const char *const N_FNOTE[] = {"ROOT", "LOW", "HIGH", "LAST"};
 static const char *const N_SDIR[] = {"DOWN", "UP", "ALT"};   /* (2.5) STRUM's DIR (voice.c strum_flush; append-only) */
 /* (mutable-seq) SEQ > GENERATE (gen.c): GEN_* and GRST_*, MARBLES' T MODE (MBT_*); EUCLID's HITS, 0 the lane's grid
  * (append-only, as every list a project stores) */
-static const char *const N_GEN[] = {"OFF", "EUCLID", "GRIDS", "MARBLES"};
+static const char *const N_GEN[] = {"OFF", "EUCLID", "GRILL", "BOXIES"}   /* ((Coracle) after Grids, Marbles) */;
 static const char *const N_GRST[] = {"FREE", "LOOP"};
 static const char *const N_MBT[] = {"PATTERN", "COIN", "ALL", "VARY"};   /* (MBT_*) */
 static const char *const N_EUHIT[] = {"GRID", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
@@ -826,11 +826,11 @@ static const page_t PAGES[] = {
     {"TRANSP 1-4", FAM_SEQ, SC_TRACK, GR_KLANES, {P_TRS0, P_TRS1, P_TRS2, P_TRS3}},
     {"TRANSP 5-8", FAM_SEQ, SC_TRACK, GR_KLANES, {P_TRS4, P_TRS5, P_TRS6, P_TRS7}},
     {"EUCLID", FAM_SEQ, SC_TRACK, GR_EUCLID, {0xFF, 0xFF, 0xFF, 0xFF}},
-    {"GRIDS", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRX, P_GRY, P_GRCHAOS, 0xFF}},
+    {"GRILL", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRX, P_GRY, P_GRCHAOS, 0xFF}},
     {"DENSITY", FAM_SEQ, SC_TRACK, GR_GRIDS, {P_GRDK, P_GRDS, P_GRDH, 0xFF}},
-    {"MARBLES", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBSPRD, P_MBBIAS, P_MBSTEPS, P_MBDEJA}},
-    {"MARBLES 2", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBLEN, P_MBRANGE, P_MBT, P_MBTBIAS}},
-    {"MARBLES 3", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBRAT, P_MBGRND, 0xFF, 0xFF}},   /* ((ms20)) */
+    {"BOXIES", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBSPRD, P_MBBIAS, P_MBSTEPS, P_MBDEJA}},
+    {"BOXIES 2", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBLEN, P_MBRANGE, P_MBT, P_MBTBIAS}},
+    {"BOXIES 3", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBRAT, P_MBGRND, 0xFF, 0xFF}},   /* ((ms20)) */
     {"AUTOMATION", FAM_SEQ, SC_TRACK, GR_EVENTS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* 1.1.5's AUTO LIST: the locks and events */
     {"SONG", FAM_SEQ, SC_TRACK, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Skiff phase 5) the lists (ui_input.c song_knob) */
 };
