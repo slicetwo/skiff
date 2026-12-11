@@ -10,6 +10,11 @@ on:
     branches: [mutable-seq]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release:                                  # (Coracle) Run workflow with a version (1.0.2): the release build,
+        description: "Release version (e.g. 1.0.2): draft a release. Empty: an ordinary build"   # drafted, tag made
+        required: false
+        default: ""
 
 permissions:
   contents: write                               # (Coracle) a tag's run drafts the release
@@ -61,8 +66,10 @@ jobs:
       - name: Build
         env:
           FELUCCA_SLICE: "0"   # (mutable-seq ms13) no SLICE engine, no BREAK / FUNK loops in flash
+          REL: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then ./build.sh --release "${GITHUB_REF_NAME#v}"; else ./build.sh; fi
+          r="${REL#v}"
+          if [ -n "$r" ]; then ./build.sh --release "$r"; else ./build.sh; fi
 
       - name: Target cost report                # ((mutable-seq, ms19) the hot loops' static cost: see the log
         run: |
@@ -91,15 +98,16 @@ jobs:
             build/felucca.dis
           if-no-files-found: warn
 
-      - name: Draft the release                 # (Coracle) a tag's run only: Releases > the draft > Publish
-        if: github.ref_type == 'tag'
+      - name: Draft the release                 # (Coracle) a tag's run, or Run workflow with a version: Releases >
+        if: github.ref_type == 'tag' || inputs.release != ''   # the draft > Publish (the tag made on this commit)
         env:
           GH_TOKEN: ${{ github.token }}
+          REL: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release }}
         run: |
-          r="${GITHUB_REF_NAME#v}"
-          test "v$r" = "${{ steps.ver.outputs.v }}" || { echo "tag $GITHUB_REF_NAME != FELUCCA_VERSION ${{ steps.ver.outputs.v }}"; exit 1; }
+          r="${REL#v}"
+          test "v$r" = "${{ steps.ver.outputs.v }}" || { echo "release v$r != FELUCCA_VERSION ${{ steps.ver.outputs.v }}"; exit 1; }
           (cd build && zip -qr "coracle-$r-release.zip" "release-$r")
-          notes="docs/releases/$GITHUB_REF_NAME.md"
+          notes="docs/releases/v$r.md"
           test -f "$notes" || notes=/dev/null
-          gh release create "$GITHUB_REF_NAME" --draft --title "Coracle $GITHUB_REF_NAME" --notes-file "$notes" \
+          gh release create "v$r" --draft --target "$GITHUB_SHA" --title "Coracle v$r" --notes-file "$notes" \
             "build/coracle-$r.fwsc" "build/coracle-$r-release.zip"
