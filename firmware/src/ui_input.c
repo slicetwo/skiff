@@ -1651,14 +1651,14 @@ static void song_del(void)
 }
 static void song_wipe(void)
 {
-    lists_undo("SONG");
+    lists_undo(LISTS_WORD);
     fm1_irq_off();
     memset(lists.ent, 0, sizeof lists.ent);
     memset(lists.snd, 0, sizeof lists.snd);
     memset(lists.cur, 0, sizeof lists.cur);
     lists.song = 0;
     fm1_irq_on();
-    ui_message("SONG CLEARED");
+    ui_message(LISTS_WORD " CLEARED");
 }
 /* .. CLEAR TRACKS: stopped, every track's pattern kept in the pool first (as NEW does: SAVE > PATTERNS and the song's
  * entries still have them), then each track's steps and automation emptied, on no pattern (a new one when kept);

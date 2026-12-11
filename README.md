@@ -27,7 +27,8 @@ by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
   reverb; DLY SENDS; an INSERT COMB.
 - **Scales:** 22 more, and SCL ALL. **USB HOST:** another USB-MIDI device (another FM-1) on the USB-C port.
 - **Left out of the unit build** to give the new parts room: the GM DRUM engine, SLICE, song mode (the pattern lists,
-  chains and scenes stay), the browser editor and the user sample slots.
+  chains and scenes stay: Skiff's SEQ › SONG page is **LISTS**, and SAVE › PROJECT's CLEAR SONG is CLEAR LISTS), the
+  browser editor and the user sample slots (no USR1..3 in SAMPLE's SET or GRAIN's SOURCE).
 
 The rest of this README is Skiff's manual, kept for everything Coracle shares with it: where it says Skiff, the
 feature is in Coracle too, unless the list above says it was left out. Its sections marked (mutable-seq) are
@@ -38,7 +39,7 @@ Coracle's.
 Custom firmware, at your own risk; the way back to the official firmware is below.
 
 **With Python 3:** download `coracle-X.Y.fwsc` from the [latest release](https://github.com/slicetwo/coracle/releases/latest)
-(or `felucca.fwsc` from a build's artifact on the [Actions](https://github.com/slicetwo/coracle/actions) page) and,
+(or `coracle-dev-X.Y.Z.fwsc` from a build's artifact on the [Actions](https://github.com/slicetwo/coracle/actions) page) and,
 with this repository's `tools/` folder,
 
 ```

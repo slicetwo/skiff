@@ -832,7 +832,7 @@ static const page_t PAGES[] = {
     {"BOXIES 2", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBLEN, P_MBRANGE, P_MBT, P_MBTBIAS}},
     {"BOXIES 3", FAM_SEQ, SC_TRACK, GR_MARBLES, {P_MBRAT, P_MBGRND, 0xFF, 0xFF}},   /* ((ms20)) */
     {"AUTOMATION", FAM_SEQ, SC_TRACK, GR_EVENTS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* 1.1.5's AUTO LIST: the locks and events */
-    {"SONG", FAM_SEQ, SC_TRACK, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Skiff phase 5) the lists (ui_input.c song_knob) */
+    {LISTS_WORD, FAM_SEQ, SC_TRACK, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Skiff phase 5) the lists (ui_input.c song_knob) */
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 /* (2.0, D 1A) the MOD page: the route KNOB 1 picks (0..10): the seven fixed routings (LFO DEST's and ENV DEST's of

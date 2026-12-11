@@ -601,6 +601,11 @@ typedef struct { uint8_t slot, repeat; } chain_row_t;
 #endif
 #define SMP_URAM (SKIFF_USMP ? 3u : 1u)         /* .. their RAM copies (eng_sample.c, eng_slice.c): one, never filled, without */
 #define USR_RAM(k) (SKIFF_USMP ? (k) : 0u)      /* .. a slot's copy */
+#if SKIFF_SONG                                  /* ((Coracle) the lists' name on screen: SONG with the song, */
+#define LISTS_WORD "SONG"                       /* LISTS without (SEQ's page, SAVE > PROJECT's CLEAR) */
+#else
+#define LISTS_WORD "LISTS"
+#endif
 #define ESND(k) esnd[SKIFF_SONG ? (k) : 0u]     /* ((mutable-seq) launch.c esnd: one, never made, without the song */
 #ifndef SKIFF_SONG
 #define SKIFF_SONG 1                            /* ((mutable-seq) felucca.c: 0 on the unit; a test built without it: 1) */

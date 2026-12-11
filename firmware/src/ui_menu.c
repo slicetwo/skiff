@@ -108,10 +108,12 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://github.com/sgossner/VSCO-2-CE", MC_URL},
     {"https://github.com/sgossner/VCSL", MC_URL},
     {"", MC_TEXT},
+#if FELUCCA_SLICE                               /* ((Coracle) SLICE's: not on the unit) */
     {"YUE2", MC_TITLE},                          /* (Skiff phase 9) the music model SLICE's BREAK and FUNK were made with */
     {"Multimodal Art Projection: SLICE's BREAK and FUNK", MC_TEXT},
     {"https://github.com/multimodal-art-projection/YuE", MC_URL},
     {"", MC_TEXT},
+#endif
     {"VOICE", MC_TITLE},
     {"Dennis H. Klatt (1980)", MC_TEXT},
     {"https://doi.org/10.1121/1.383940", MC_URL},
@@ -184,7 +186,7 @@ static int32_t menu_document(int32_t y, int draw)
         else y = menu_text(text, y, c->kind == MC_TITLE ? T_THEME : c->kind == MC_URL ? T_MID : T_TEXT, draw);
     }
     y = menu_text("LICENSES + SOURCE", y + 12, T_THEME, draw);
-    y = menu_text("DRUM + own samples: GPL-3.0-only", y, T_TEXT, draw);
+    y = menu_text(SKIFF_DRUM ? "DRUM + own samples: GPL-3.0-only" : "Own samples: GPL-3.0-only", y, T_TEXT, draw);
     y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);

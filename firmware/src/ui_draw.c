@@ -1168,7 +1168,7 @@ static void draw_columns(void)
         if (cur_page()->graph == GR_SLOTS && c == 2u) {   /* ((2.5, the user's 3A) KNOB 3: LOAD, NEW ((1.2.1, #6) */
             uint32_t a = proj_k3();                       /* an empty slot's first), CLEAR SONG, CLEAR TRACKS: */
             if (a >= PK3_SONG)                            /* CLEAR over what goes */
-                draw_column(2, "CLEAR", a == PK3_SONG ? "SONG" : "TRACKS", "", VR_ACCENT, -1, ICON_AUTO);
+                draw_column(2, "CLEAR", a == PK3_SONG ? LISTS_WORD : "TRACKS", "", VR_ACCENT, -1, ICON_AUTO);
             else
                 draw_act_column(2, a == PK3_LOAD ? "LOAD" : "NEW", VR_THEME, ICON_AUTO);
             continue;
@@ -1362,7 +1362,7 @@ static void confirm_text(char *a, char *b)
             b[0] = 0;
         break;
     case CF_CLEAR_SONG:                                 /* ((2.5, 3A) SAVE > PROJECT's KNOB 3) */
-        str_cpy(a, "CLEAR THE SONG?", 24);
+        str_cpy(a, "CLEAR THE " LISTS_WORD "?", 24);
         str_cpy(b, "its lists; the patterns stay", 40);
         break;
     case CF_CLEAR_TRKS:

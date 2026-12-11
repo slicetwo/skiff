@@ -2550,7 +2550,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
     if (cur_page()->graph == GR_SLOTS && c == 1u)
         return ui.act == 2u && ui.act2 ? "NAME" : "DELETE";   /* ((1.2.1, #6) DELETE, one step further NAME) */
     if (cur_page()->graph == GR_SLOTS && id == G_LOAD) {   /* ((2.5, 3A) KNOB 3: LOAD, NEW ((1.2.1, #6) an empty */
-        static const char *const K3[4] = {"LOAD", "NEW", "CLEAR SONG", "CLEAR TRACKS"};   /* slot's), CLEAR SONG, */
+        static const char *const K3[4] = {"LOAD", "NEW", "CLEAR " LISTS_WORD, "CLEAR TRACKS"};   /* slot's), CLEAR SONG, */
         return K3[proj_k3()];                                                         /* CLEAR TRACKS */
     }
     if (cur_page()->graph == GR_BANK)

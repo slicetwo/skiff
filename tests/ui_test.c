@@ -9573,7 +9573,7 @@ static int test_song_page(void)
     a = ent_pat(song.sel, 0);
     go_page(GR_SONG);
     frame();
-    ok = str_eq(cur_page()->title, "SONG") && sg.entry == 0u && str_eq(song_act_name(), "PLAY");
+    ok = str_eq(cur_page()->title, LISTS_WORD) && sg.entry == 0u && str_eq(song_act_name(), "PLAY");
     press(B_OCTUP);                                  /* OCT+ on A: the track to A, at once */
     ok &= t->step[0].note[0] == 50 && bank_cur(song.sel) == 0u && msg_is("LOADED T1 A");
     turn(EN_K1, 2);                                  /* C, its repeats 2, SONG ON */
@@ -9975,7 +9975,7 @@ static int test_proj_k3(void)
     go_page(GR_SLOTS); frame();
     turn(EN_K3, 1); ok = ui.act == 3u && str_eq(act_name(2), "LOAD");
     turn(EN_K3, 1); ok &= str_eq(act_name(2), "NEW");
-    turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR SONG");
+    turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR " LISTS_WORD);
     turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR TRACKS");
     turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR TRACKS");
     turn(EN_K3, -4); ok &= !ui.act;
