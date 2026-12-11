@@ -26,9 +26,16 @@ by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
 - **Effects:** delay modes MONO, STEREO, PING, TAPE, REVERSE and MULTI with DLY TONE (FILTER, COLOR, RES); a PLATE
   reverb; DLY SENDS; an INSERT COMB.
 - **Scales:** 22 more, and SCL ALL. **USB HOST:** another USB-MIDI device (another FM-1) on the USB-C port.
-- **Left out of the unit build** to give the new parts room: the GM DRUM engine, SLICE, song mode (the pattern lists,
-  chains and scenes stay: Skiff's SEQ › SONG page is **LISTS**, and SAVE › PROJECT's CLEAR SONG is CLEAR LISTS), the
-  browser editor and the user sample slots (no USR1..3 in SAMPLE's SET or GRAIN's SOURCE).
+- **Left out of the unit build** to give the new parts room:
+  - the GM DRUM engine and its kits, and the SLICE engine and its breaks;
+  - song mode: SONG ON / ONCE and an entry's own sound (the pattern lists, chains and scenes stay: Skiff's SEQ › SONG
+    page is **LISTS**, and SAVE › PROJECT's CLEAR SONG is CLEAR LISTS);
+  - Skiff Studio, the browser editor: editing over USB, user sample upload, and the USB backup and restore;
+  - the cast (the unit's screen copied live into a browser);
+  - the user sample slots (no USR1..3 in SAMPLE's SET or GRAIN's SOURCE);
+  - THEME CRYPT, NEON and QUARK's own graphics (widgets, sprites, pixel faces): they keep their colours.
+- **Changed:** a user preset (SAVE › USER) keeps the sound alone (engine, envelopes, LFOs, matrix, FX sends, SLICER),
+  not the arp, scale, pattern, generators, level, pan or mute.
 
 The rest of this README is Skiff's manual, kept for everything Coracle shares with it: where it says Skiff, the
 feature is in Coracle too, unless the list above says it was left out. Its sections marked (mutable-seq) are
@@ -652,7 +659,7 @@ records of before load with every CURVE at 0 and ENV 3 at its defaults), user so
 
 No browser editor (Skiff Studio, USB SysEx editing, user sample upload, backups) and no cast; no song (SONG ON / ONCE,
 an entry's own sound): the pattern lists A..P stay, with REPS and CHAIN. The firmware updater over USB stays. No user
-sample slots either (only the editor fills USR1..3: they show, empty). Main RAM freed by both: about 7.5 KB.
+sample slots either (only the editor fills USR1..3; (Coracle 1.0.1) SET and SOURCE no longer offer them). Main RAM freed by both: about 7.5 KB.
 
 (ms14) With TABLE and WEST, fourteen engines; the EDIT layer's white keys F3 › E5 hold them all, INIT on F5. A build with
 DRUM and SLICE too (the host's) has sixteen: WEST there is on the ENGINE knob alone.
