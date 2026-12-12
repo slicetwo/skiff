@@ -1366,7 +1366,7 @@ static union {                               /* serialized main-loop work; no re
     project_store_t s;
     uint8_t raw[4064];                         /* (the staging of a backup object, up to a storage object or ((Coracle
                                                 * 1.1) a bank chunk, BK_LEN: editor_backup.c) */
-} proj_wire_u __attribute__((section(".pool")));   /* ((Coracle 1.1) the main loop's alone: off the tight RAM) */
+} proj_wire_u;
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
 

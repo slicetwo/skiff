@@ -64,7 +64,8 @@ static struct {
     uint32_t gen;                                  /* any change (the page redraws) */
 } bk;
 static uint8_t bk_buf[BK_LEN] __attribute__((section(".pool")));   /* a chunk read, changed and written */
-static uint8_t bk_rec[BK_REC] __attribute__((section(".pool")));   /* a track's pattern packed (pool_put) */
+static uint8_t bk_rec[BK_REC];                     /* a track's pattern packed (pool_put); ((Coracle 1.1) .bss: the pool
+                                                    * keeps its 8 KiB spare) */
 /* (phase 5) keeping edits: a pattern changed while playing waits here for the next quiet stop (pat_flush_one), and every
  * read of it sees this copy first. PEND_N records, each its pool id (PAT_NONE: the slot free); a record all 0: the
  * pattern is to be emptied */
@@ -245,7 +246,8 @@ static int bk_write(uint32_t c)
     h.rsv[1] = 0xFFFFFFFFu;
     h.hsum = proj_hash(&h, sizeof h - 4u);
     {
-        static uint8_t pg[sizeof h + BK_HX] __attribute__((section(".pool")));   /* (one program: the record last) */
+        uint8_t pg[sizeof h + BK_HX];               /* (one program: the record last; the main loop's stack, not the
+                                                    * pool's 8 KiB spare) */
         memcpy(pg, &h, sizeof h);
         memcpy(pg + sizeof h, bk_buf + BK_PAY, BK_HX);
         if ((rc = bk_prog(base, pg, sizeof pg)) != 0)

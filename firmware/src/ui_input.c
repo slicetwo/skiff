@@ -1122,7 +1122,7 @@ static struct {
     uint8_t n, lane;                                  /* its steps; the lane it holds (CLIP_ALL: every lane, notes) */
     uint32_t at;                                      /* the grid's lane copy last: track, steps, lane + 1 (0: none) */
     step_t step[CLIP_N];
-} clip __attribute__((section(".pool")));
+} clip;                                               /* ((Coracle 1.1) .bss: the pool keeps its 8 KiB spare) */
 static void sel_copy(const track_t *t)
 {
     step_t w[NSTEP];

@@ -2385,11 +2385,11 @@ static void eng_list_step(int32_t direction)         /* the next / previous soun
 #define EDG_REST_MS 300u
 #define EDG_MS 4000u
 static int snd_of(uint32_t k, uint8_t *b);            /* (bank.c: the track's sound as loaded, 0 edited since) */
-static struct { uint32_t at, last; uint8_t trk, on; } edg __attribute__((section(".pool")));
+static struct { uint32_t at, last; uint8_t trk, on; } edg;
 /* .. the sound as it was last loaded (load_end: a preset, an engine's INIT, a user sound; a project, project.c): its
  * signature, | 1 (0: none taken). The sound: engine, preset, user slot, every value a load sets (not param_kept's; the
  * base, not where automation has it), an FM6 track's patch, a DRUM-X track's kit */
-static uint32_t snd_mark[NTRK] __attribute__((section(".pool")));
+static uint32_t snd_mark[NTRK];
 static uint32_t snd_sig(uint32_t k)
 {
     const track_t *t = &trk[k % NTRK];
