@@ -266,6 +266,25 @@ int main(void)
                early, late, early_b, late_b, longer, again, ring_start, ping_start);
         check("WEST GATE PING: struck, dies by itself, darker as it does; DECAY longer; struck again; RING rings louder",
               late < early * 0.2 && late_b < early_b && longer > late * 3 && again > late * 5 && ring_start > ping_start * 1.5);
+        /* (1.0.5) a retrigger on a voice still sounding (quick notes, a steal) goes through voice_start, which puts back
+         * the slots in .keep after note_on: the strike must survive it */
+        {
+            double died, restruck;
+            uint32_t r, okr = 1;
+            e8[5] = WG_PING; e8[3] = 60; e8[6] = 40; e8[7] = 127;
+            for (r = 0; r < 2u; r++) {
+                setup(ENGI_WEST, e8);
+                voice_start(T, &V, 57, 100, 0);
+                run(ENGI_WEST, 57 * 16, 32767, NS, 0);  /* (voice_start struck it) */
+                died = rms(NS - 512, NS);
+                V.stage = 2;                            /* still sounding: the retrigger path */
+                voice_start(T, &V, r ? 60 : 57, 100, 0);
+                run(ENGI_WEST, 57 * 16, 32767, 1024, 0);
+                restruck = rms(0, 1024);
+                okr &= restruck > died * 5;
+            }
+            check("WEST GATE PING: a quick retrigger (voice still sounding, same or other note) strikes it again", okr);
+        }
         check("WEST: GATE's third knob DEPTH at ENV, DECAY at PING and RING",
               str_eq(param_desc_of(ENGI_WEST, P_E6)->label, "DEPTH") && (T->p[P_E5] = WG_RING, 1) &&
               ENG_WEST.desc(T, 6) && str_eq(ENG_WEST.desc(T, 6)->label, "DECAY"));

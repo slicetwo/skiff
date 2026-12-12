@@ -135,5 +135,6 @@ static const engine_t ENG_WEST = {
     .render = west_render,
     .desc = west_desc,
     .knob = {P_E3, P_E1, P_E6, P_E7},
-    .keep = 0x3F,                /* the filter, the DC blocker, the gate (a retrigger strikes it again from where it is) */
+    .keep = 0x1F,                /* the filter, the DC blocker, the gate (a retrigger strikes it again from where it is);
+                                  * (1.0.5) not s[5], the strike note_on asks for: kept, a retrigger lost its strike */
 };
