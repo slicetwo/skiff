@@ -63,7 +63,9 @@ static struct {
     uint8_t div[BK_POOL];                          /* ((2.5, 2B) .. its DIV (N_DIV): a song's bars, song_at) */
     uint32_t gen;                                  /* any change (the page redraws) */
 } bk;
-static uint8_t bk_buf[BK_LEN] __attribute__((section(".pool")));   /* a chunk read, changed and written */
+#define bk_buf (proj_wire_u.raw)                   /* a chunk read, changed and written: ((Coracle 1.1) project.c's
+                                                    * staging, the same RAM (bk_scratch, wire_touch) */
+_Static_assert(sizeof proj_wire_u.raw >= BK_LEN, "the chunk buffer");
 static uint8_t bk_rec[BK_REC];                     /* a track's pattern packed (pool_put); ((Coracle 1.1) .bss: the pool
                                                     * keeps its 8 KiB spare) */
 /* (phase 5) keeping edits: a pattern changed while playing waits here for the next quiet stop (pat_flush_one), and every
@@ -80,6 +82,12 @@ static uint32_t q_lsig[NTRK] __attribute__((section(".pool")));   /* ((2.0.3) tr
 _Static_assert(BK_POOL == NPAT, "the pool is the bank's records");
 static uint8_t bk_bufc;                            /* the chunk + 1 bk_buf holds whole (0: none, or changed; a backup's
                                                     * LIST reads a chunk in, its GETs read on: bank_chunk) */
+static void bk_scratch(void)                       /* ((Coracle 1.1) bk_buf about to be rewritten: the staging's backup
+                                                    * copy stale (project.c proj_wire_gen), the cached chunk gone */
+{
+    bk_bufc = 0;
+    proj_wire_gen++;
+}
 
 #if BOARD_SMK37
 /* (SMK-37 Pro) twenty sectors in a row in USRFLASH, after the user sample slot (fm1_flash_map.h FL_BANK); the first
@@ -158,6 +166,7 @@ static int bk_img(uint32_t i, const bk_hdr_t *h, uint8_t *b)
 }
 static int bk_body(uint32_t i, const bk_hdr_t *h)  /* its chunk -> bk_buf, the hashes right: 0 */
 {
+    bk_scratch();
     if (h->len == BK_LEN1)
         return bk_read(bk_sector(i) + 256u, bk_buf + (BK_LEN - BK_LEN1), BK_LEN1) ||
                proj_hash(bk_buf + (BK_LEN - BK_LEN1), BK_LEN1) != h->sum ? -1 : (bk_widen(bk_buf), 0);
@@ -186,7 +195,7 @@ static void bank_boot(void)
     uint32_t i, c;
     memset(&bk, 0, sizeof bk);
     memset(pend_id, PAT_NONE, sizeof pend_id);     /* (phase 5: nothing waiting to be kept) */
-    bk_bufc = 0;
+    bk_scratch();
     if (!BK_ON)
         return;
     for (i = 0; i < BK_NSECT; i++) {
@@ -319,7 +328,7 @@ static int bk_pack(uint8_t *r, const track_t *t)
 /* chunk c as it is now -> bk_buf (never saved: all empty): 0, 2 a flash error */
 static int bk_load(uint32_t c)
 {
-    bk_bufc = 0;
+    bk_scratch();
     bk_hdr_t h;
     if (!bk.sect[c]) {
         memset(bk_buf, 0, BK_LEN);
@@ -332,7 +341,7 @@ static int pool_put(uint32_t id, const uint8_t *rec)
 {
     uint32_t c = bk_chunk(id);
     uint8_t *r = bk_buf + id % BK_PER * BK_REC;
-    bk_bufc = 0;
+    bk_scratch();
     if (!BK_ON)
         return 3;
     if (transport_busy() || bk_load(c))
@@ -397,7 +406,7 @@ static int pat_keep_rec(uint32_t id, const uint8_t *r)
 {
     uint32_t i = pend_at(id);
     int now = pat_read(id, bk_buf);
-    bk_bufc = 0;
+    bk_scratch();
     if (bk_ver(r[0]) ? !now && !memcmp(bk_buf, r, BK_REC) : now)
         return 0;                                  /* (the same, or empty and empty) */
     if (i == PEND_N)
@@ -480,11 +489,11 @@ static uint32_t pool_find(const uint8_t *r)
         if (!pool_used(id) || (i == PEND_N && bk.len[id] != (uint8_t)(len < 1 ? 1 : len > (int32_t)NSTEP ? NSTEP : len)))
             continue;
         if (!pat_read(id, bk_buf) && !memcmp(bk_buf, r, BK_REC)) {
-            bk_bufc = 0;
+            bk_scratch();
             return id;
         }
     }
-    bk_bufc = 0;
+    bk_scratch();
     return NPAT;
 }
 
@@ -510,7 +519,7 @@ static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, mot
 {
     uint8_t *r = bk_buf;
     uint32_t tk = trk_index(t), i, out;
-    bk_bufc = 0;
+    bk_scratch();
     if (pat_read(id, r))                           /* (a waiting copy first) */
         return 1;
     memset(st, 0, NSTEP * sizeof *st);
@@ -868,7 +877,7 @@ static void rec_motion_of(uint8_t *r, uint32_t id)  /* pattern id's stored autom
         r[7] = bk_buf[7];
         memcpy(r + BK_MOT, bk_buf + BK_MOT, BK_X - BK_MOT);   /* ((Coracle 1.1) not its RATCHET page: r's own) */
     }
-    bk_bufc = 0;
+    bk_scratch();
 }
 /* track k as a record (bk_rec): its steps, the sound's own timing, its automation (a pattern that came in without its
  * automation keeps its stored one: motion_lost). 0: a step no format holds */
@@ -2127,7 +2136,7 @@ static const uint8_t *bank_chunk(uint32_t c, uint32_t *len)
         return bk_buf;
     if (bk_bufc != c + 1u) {
         bk_hdr_t h;
-        bk_bufc = 0;
+        bk_scratch();
         if (bk_cur(c, &h) || bk_img(bk.sect[c] - 1u, &h, bk_buf))
             return bk_buf;
         bk_bufc = (uint8_t)(c + 1u);
@@ -2163,16 +2172,19 @@ static int bank_restore(uint32_t c, const uint8_t *b, uint32_t len)
 {
     uint32_t k;
     c %= BK_CHUNKS;
-    bk_bufc = 0;
+    bk_scratch();
     if (!len && !bk.sect[c])
         return 0;                                  /* (empty here too) */
     if (!BK_ON)
         return 1;
     if (len == BK_LEN1) {                          /* ((Coracle 1.1) a 1.0.x backup's: no RATCHET page) */
-        memcpy(bk_buf + (BK_LEN - BK_LEN1), b, BK_LEN1);
+        uint32_t i = BK_LEN1;                      /* (b: the staging, bk_buf itself: copied from the end back) */
+        while (i--)
+            bk_buf[(BK_LEN - BK_LEN1) + i] = b[i];
         bk_widen(bk_buf);
     } else if (len) {
-        memcpy(bk_buf, b, BK_LEN);
+        if (b != bk_buf)                           /* (the staging: in place already) */
+            memcpy(bk_buf, b, BK_LEN);
     } else {
         memset(bk_buf, 0, BK_LEN);
     }
@@ -2214,7 +2226,7 @@ static int proj_migrate(int allowed)
     for (o = 0; o < 5u; o++) {
         uint32_t obj = o < 4u ? OBJ_PROJECT0 + o : OBJ_AUTOSAVE;
         fm1_wdt_feed();
-        proj_wire_gen++;
+        (void)wire_touch();
         len = st_load(obj, &proj_wire, sizeof proj_wire);
         if (len <= 0 || proj_fmt_of(&proj_wire, len) || !proj_import(p, &proj_wire, len))
             continue;                              /* (none, SKF2 .. SKF4 already, or no project) */

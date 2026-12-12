@@ -39,10 +39,23 @@ static void ed_bk_pack(const uint8_t *p, uint32_t n)
         p += k; n -= k;
     }
 }
+/* ((Coracle 1.1) the runtime copy packed again into the staging, when the staging has been rewritten since (a bank chunk
+ * read in: the same RAM, bank.c bk_buf): the same bytes while nothing has changed; LIST's CRC tells the page if it has */
+static int ed_bk_snap(void)
+{
+    project_capture(&proj_scratch);
+    if (!proj_pack2((project_store_t *)ED_BK_RAW, &proj_scratch, PROJ_SKF)) return 0;
+    ed_bk_gen = proj_wire_gen;
+    return 1;
+}
 static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
 {
     *len = 0;
-    if (id == 0u) { *len = PROJ_SKF->size; return ED_BK_RAW; }    /* (Skiff phase 5: SKF2; phase 6: SKF3; 2.0: SKF4) */
+    if (id == 0u) {                                 /* (Skiff phase 5: SKF2; phase 6: SKF3; 2.0: SKF4) */
+        if (ed_bk_gen != proj_wire_gen && (!ed_bk_valid || !ed_bk_snap())) return 0;
+        *len = PROJ_SKF->size;
+        return ED_BK_RAW;
+    }
     if (id == 1u) { *len = sizeof ed_bk_settings; return (const uint8_t *)&ed_bk_settings; }
     if (id >= 2u && id <= 5u) {                     /* ((2.0) the record's own size; one of a format of before as flash
                                                      * keeps it, for the editor's Restore to convert: proj_old) */
@@ -80,9 +93,8 @@ static uint32_t ed_bk_capture(void)
 {
     if (ed_flash_stop()) return 3;
     (void)keep_all();                               /* (phase 5) the tracks' patterns written: the chunks hold them */
-    project_capture(&proj_scratch);
-    if (!proj_pack2((project_store_t *)ED_BK_RAW, &proj_scratch, PROJ_SKF)) return 2;
-    ed_bk_gen = ++proj_wire_gen;
+    (void)wire_touch();
+    if (!ed_bk_snap()) return 2;
 #if FELUCCA_FLASH
     ed_bk_settings = persist_saved;                 /* fields absent from this build survive */
 #else
@@ -239,7 +251,7 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
             (a[1] == 9u && len && len != sizeof(upf_t)) ||
             (ED_BK_BANK(a[1]) && len && len != BK_LEN && len != BK_LEN1)) return 1;   /* ((Coracle 1.1) 1.0.x's too) */
         if (ed_flash_stop()) return 3;
-        ed_bk_valid = 0; ed_bk_put = 1; ed_bk_id = a[1]; ed_bk_len = len; ed_bk_gen = ++proj_wire_gen;
+        ed_bk_valid = 0; ed_bk_put = 1; ed_bk_id = a[1]; ed_bk_len = len; ed_bk_gen = wire_touch();
         ed_bk_crc = ed_bk_r32(a + 7); ed_bk_pos = 0;
         ed_bk_usb = usb.resets; ed_bk_ms = fm1_ms;
         return 0;

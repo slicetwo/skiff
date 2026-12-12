@@ -185,7 +185,7 @@ static uint32_t get(uint32_t id, uint32_t off, uint32_t count)
 int main(void)
 {
     int bad = 0;
-    uint32_t len = 0, crc = 0, before;
+    uint32_t len = 0, crc = 0, before, run_len, run_crc;
     static project_store_t st, was;
 #if FELUCCA_LEGACY
     static project_v6_t v6;
@@ -197,13 +197,21 @@ int main(void)
     bad += check("LIST captures the runtime: 29 objects (id 8 empty, id 9 the FM6 patches, (Skiff) 16..31 the pattern "
                  "bank), runtime 2816 B ((2.0) SKF4, six tracks), the tracks' patterns written first",
                  list(0, &len, &crc) == 0 && rep[2] == 29u && rep[3 + 10u * 11u] == 16u && rep[3 + 25u * 11u] == 31u &&
-                 len == PROJ_SKF->size && len == 2816u && crc == st_crc32(ED_BK_RAW, len) &&
+                 len == PROJ_SKF->size && len == 2816u && !get_all(0, (uint8_t *)&was, len) &&
+                 crc == st_crc32((uint8_t *)&was, len) &&   /* ((Coracle 1.1) the staging the bank chunks' too, since:
+                                                             * the runtime packed again, the same bytes) */
                  bank_used(0, 0) && keep_waiting() == 0u);
+    run_len = len; run_crc = crc;
     bad += check("an empty project slot lists as length 0", list(2, &len, &crc) == 0 && len == 0);
     bad += check("GET of the runtime copy", get(0, 0, 64) == 0);
     project_save(0);
-    bad += check("a project save after LIST reused the staging RAM: GET of the runtime is stale (5)",
-                 get(0, 0, 64) == 5u);
+    bad += check("a project save after LIST reused the staging RAM: ((Coracle 1.1) GET of the runtime packs it again, "
+                 "the same bytes", !get_all(0, (uint8_t *)&st, run_len) && !memcmp(&st, &was, run_len));
+    trk[0].p[P_PAN] = (int16_t)(trk[0].p[P_PAN] ^ 5);   /* (a mixer value: the runtime copy holds the sounds) */
+    (void)wire_touch();
+    bad += check("  .. the music changed since LIST: the bytes differ from LIST's CRC (the page: changed during backup)",
+                 !get_all(0, (uint8_t *)&st, run_len) && st_crc32((uint8_t *)&st, run_len) != run_crc);
+    trk[0].p[P_PAN] = (int16_t)(trk[0].p[P_PAN] ^ 5);
     bad += check("a new LIST makes it readable again", list(0, &len, &crc) == 0 && get(0, 0, 64) == 0);
     usb.resets++;
     bad += check("a USB reset after LIST: GET is stale (5)", get(2, 0, 16) == 5u);

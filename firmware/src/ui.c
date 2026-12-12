@@ -1471,7 +1471,8 @@ typedef struct {
  * are undone (each then holds the track as it was after it: its redo). A copy is one swap, so undo and redo are the
  * same act (undo_step). A new copy drops the undone ones (a new edit ends the redo); the oldest goes when all UNDO_N
  * are used. `undo` is the newest: loads in a row share it as before */
-#define UNDO_N 6u                        /* (2.5: 8 before; their 3.3 KiB of .ramx went to the stopped take's log) */
+#define UNDO_N 5u                        /* (2.5: 8 before; their 3.3 KiB of .ramx went to the stopped take's log; (Coracle 1.1)
+                                          * 6 before: one undo's 1.9 KiB to the knob log and the clipboard, off the RAM) */
 #define UNDO_WIN 180u                    /* the undo window, frames (~2.7 s): OCT- back, OCT+ redo (undo_step) */
 static undo_t undo_ring[UNDO_N] __attribute__((section(".ramx")));
 static uint8_t undo_n, undo_top, undo_back;

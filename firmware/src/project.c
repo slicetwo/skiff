@@ -1366,9 +1366,17 @@ static union {                               /* serialized main-loop work; no re
     project_store_t s;
     uint8_t raw[4064];                         /* (the staging of a backup object, up to a storage object or ((Coracle
                                                 * 1.1) a bank chunk, BK_LEN: editor_backup.c) */
-} proj_wire_u;
+} proj_wire_u __attribute__((section(".pool")));   /* ((Coracle 1.1) bank.c's chunk buffer too, bk_buf: one of them in
+                                                * use at a time, each telling the other (wire_touch, bank.c) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
+static uint8_t bk_bufc;                       /* (bank.c: the chunk its buffer holds, cached; the same RAM) */
+static uint8_t wire_touch(void)               /* ((Coracle 1.1) the staging about to be rewritten: bank.c's cached chunk
+                                               * gone, a backup's runtime copy stale): the new generation */
+{
+    bk_bufc = 0;
+    return ++proj_wire_gen;
+}
 
 #if FELUCCA_LEGACY
 static void proj_steps(step_t *s)            /* a loaded sequence stays inside its fixed fields */
@@ -1416,7 +1424,7 @@ static void proj_fetch(uint32_t slot)
     project_store_t *q = &proj_slot[slot & 3u];
     const proj_fmt_t *f;
     int n;
-    proj_wire_gen++;
+    (void)wire_touch();
     n = st_load(OBJ_PROJECT0 + (slot & 3u), proj_wire_u.raw, sizeof proj_wire_u.raw);   /* ((2.0) a longer one too) */
     f = proj_fmt_of(proj_wire_u.raw, n);           /* (phase 5, 6, 2.0) SKF2 .. SKF4 stay as they are: they name their
                                                    * patterns */
@@ -1499,7 +1507,7 @@ static int project_save_as(uint32_t slot, const char *name)
         memset(p->name, 0, sizeof p->name);
         memcpy(p->name, name, str_len(name) < PROJ_NAME_LEN ? str_len(name) : PROJ_NAME_LEN);
     }
-    proj_wire_gen++;
+    (void)wire_touch();
     if (!proj_pack2(&proj_wire, p, PROJ_SKF)) { ui_message("SAVE FORMAT ERROR"); return 2; }
 
 #if FELUCCA_FLASH
@@ -1559,7 +1567,7 @@ static int project_rename(uint32_t slot, const char *name)
     }
     memset(p->name, 0, sizeof p->name);
     memcpy(p->name, name, str_len(name) < PROJ_NAME_LEN ? str_len(name) : PROJ_NAME_LEN);
-    proj_wire_gen++;
+    (void)wire_touch();
 #if FELUCCA_LEGACY
     if (!(f ? proj_pack2(&proj_wire, p, f) : proj_pack(&proj_wire, p))) { ui_message("SAVE FORMAT ERROR"); return 2; }
 #else
@@ -2088,7 +2096,7 @@ static void autosave_poll(void)
         return;
     if (!(ui_prefs & PREF_RESTORE_OFF)) {
         project_capture(&proj_scratch);
-        proj_wire_gen++;
+        (void)wire_touch();
         as.err = !proj_pack2(&proj_wire, &proj_scratch, PROJ_SKF) || st_save(OBJ_AUTOSAVE, &proj_wire, PROJ_SKF->size) != 0;
         if (as.err)
             return;
@@ -2107,7 +2115,7 @@ static int autosave_boot(int allowed)
 #if FELUCCA_FLASH
     if (flash_ok && allowed && !(ui_prefs & PREF_RESTORE_OFF)) {
         int n;
-        proj_wire_gen++;
+        (void)wire_touch();
         n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
         if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
             proj_bound(&proj_scratch);
