@@ -15,7 +15,13 @@ by illuminus5 or by Hügelton Instruments, so please report Coracle's behaviour
 
 - **Generators** (SEQ › GENERATE): EUCLID; **GRILL**, drum patterns from a map (Grids' drum maps); **BOXIES**, random
   melodies and rhythms with T LOCK, X LOCK, DEJA VU and LOOP; its VARY draws from your pattern's own notes, weighted by
-  how often each appears; BOXIES 3 adds random ratchets (RATCH) and random gate lengths (GATE RND).
+  how often each appears; BOXIES 3 adds random ratchets (RATCH), random gate lengths (GATE RND) and (1.1) chords
+  (NOTES, up to 4 a step).
+- **Ratchets** (1.1): ×1–8 or FLAM a step, and SEQ › **RATCHET**, a step's ratchet shaped: RHYTHM (EVEN, SWING,
+  GALLOP, FIRST or LAST long), VEL (−7 to +7: the hits rising to the step's velocity, or falling from it) and SPEED
+  (−7 to +7: slowing down, or speeding up).
+- **Edited sounds kept** (1.1): PRESETS, the ENGINE knobs and the EDIT layer's engine keys first say SOUND EDITED
+  when the sound has changed since it was loaded; another turn (or press) after a pause changes it.
 - **Lanes** after Kria: NOTE, VEL, CHANCE, RATCH and TRANSP, each with its own length, clock division and direction.
 - **Play directions:** six more (CONV, DIVG, PEND, ODEV, WALK, SHUF); trig conditions **1ST** and **!1ST**.
 - **Engines:** **TABLE** (wavetables) and **WEST** (a west-coast complex oscillator with a low-pass gate and filter
@@ -148,7 +154,7 @@ Edge, over USB MIDI).
 | --- | --- |
 | **Tracks** | 6, each with its own engine, sound, sequence and mix; (2.5) up to 16 voices a track, 16 shared between them on two cores (MENU › CPU 2 CORES, the FM-1's default), 8 on one (T5 and T6 play every engine but PHYS and GRAIN) |
 | **Engines** | 14: ANALOG, FM6, PHASE, LOFI, SAMPLE, VOICE, TRIO, WHEEL, GRAIN, PHYS, NOISE, SLICE, DRUM, DRUM-X; 148 factory sounds, at least 8 an engine, each a BASS, LEAD, PAD, KEYS, PLUCK, DRUM or FX sound that SAVE › PRESETS lists by type; presets for all nine of DRUM's kits and eight DRUM-X kits among them; every value of an FM6 patch (6 operators, 32 algorithms) editable on the unit |
-| **Sequencer** | 64 steps a track; LENGTH 1–64; 1/1 to 1/32, triplets, 2 and 4 bars a step; chords of up to 4 notes, each note its own length (1–99 % of a step, or 1 to 128 steps, past its pattern's end on into a chain's next part) and free to overlap the next; velocity, accent, slide; per-step chance, ratchet ×1–4 or FLAM, 14 trig conditions (FILL, !FILL, 1:2 … 4:4, (ms20) 1ST — only on the first pass after PLAY — and !1ST, every pass but that one), NUDGE (−32 to +31 64ths of a step); swing, gate; FWD, RVRS, PING, RAND, (ms13) CONV, DIVG, PEND, ODEV, WALK or SHUF; ranges of steps edited as one, copy, paste and delete |
+| **Sequencer** | 64 steps a track; LENGTH 1–64; 1/1 to 1/32, triplets, 2 and 4 bars a step; chords of up to 4 notes, each note its own length (1–99 % of a step, or 1 to 128 steps, past its pattern's end on into a chain's next part) and free to overlap the next; velocity, accent, slide; per-step chance, ratchet ×1–8 or FLAM (with its own rhythm, velocity ramp and speed), 14 trig conditions (FILL, !FILL, 1:2 … 4:4, (ms20) 1ST — only on the first pass after PLAY — and !1ST, every pass but that one), NUDGE (−32 to +31 64ths of a step); swing, gate; FWD, RVRS, PING, RAND, (ms13) CONV, DIVG, PEND, ODEV, WALK or SHUF; ranges of steps edited as one, copy, paste and delete |
 | **Recording** | live with overdub, FEEL (keeps where you played), count-in and click; step recording; TAKE keeps the last loop you played, after the fact; (2.5) FREE TAKE: play with the transport stopped, and Skiff finds the tempo, the bars and the first beat |
 | **Automation** | knob moves and parameter locks (hold a step, turn a knob), 64 records, listed and edited on SEQ › AUTOMATION |
 | **Patterns and songs** | a pool of 64 patterns shared by every project; each track a list of 16 entries (A–P), each a pattern played 1–16 times, or chained into the next as one long pattern; SONG walks each track down its list, round and round or once |
@@ -376,9 +382,14 @@ the page: click or tap the buttons and keys, drag or scroll a knob, Shift-click 
   goes on under the notes after it, a chord's notes can end apart, and REC and TAKE record them so; with REC off a
   key picks one note of a chord. **SHIFT + OCT− / OCT+** copy and paste the selection, **SHIFT + EDIT** deletes it
   (on the drum grid copy and paste follow the LANE: a figure moved from lane to lane). SEQ › FEEL, 16 tiles, sets
-  CHANCE (OFF, 1–100 %, then the trig conditions), RATCHET (×1–4, FLAM), NUDGE and TYPE (accent, slide) on every
+  CHANCE (OFF, 1–100 %, then the trig conditions), RATCHET (×1–8, FLAM), NUDGE and TYPE (accent, slide) on every
   selected step. A new note is 1 STEP long (PATTERN's GATE 100 %); PATTERN's PRESETS turns the direction. (2.5) With a
   note in the selection, NOTES' footer says SHIFT + EDIT: DELETE
+- **RATCHET** (Coracle 1.1): SEQ › RATCHET, after FEEL, on the same tiles: RATCHET (×1–8, FLAM), **RHYTHM** (EVEN;
+  SWING, long-short pairs; GALLOP, short-short-long; FIRST or LAST, that hit as long as all the others), **VEL** (+:
+  the hits rising to the step's velocity from as little as an eighth of it; −: falling from it) and **SPEED** (+: each
+  hit sooner than the last, speeding up; −: slowing down; ±7 the first gap 16 times the last). Saved with the pattern;
+  a pattern of 1.0.x loads as it played (EVEN, flat).
 - **Patterns and songs:** 64 patterns shared by every project; each track has a list of 16 entries (A–P),
   each a pattern played REPS times; **SONG** plays each track down its list. Patterns keep themselves: no save
   needed. (2.0) Entries on **CHAIN** play and edit as one long pattern, **SONG ONCE** plays the lists once and stops,
@@ -551,7 +562,10 @@ Turn GENERATE to OFF and the pattern plays as it was.
   octaves higher; a chord keeps its shape, DEJA VU loops the draws), T BIAS.
   (ms20) **BOXIES 3**: **RATCH**, each played step's chance (0–100 %) of ratcheting, 2, 3 or 4 hits at random (a
   ratchet written on the step stays); **GATE RND**, each note's GATE moved at random up to that many steps of it
-  (of 127) shorter or longer, from the track's GATE (and the matrix's).
+  (of 127) shorter or longer, from the track's GATE (and the matrix's). (1.1) **NOTES** (1–4): a chord a step, its other
+  notes drawn from the same loop as the first (so DEJA VU repeats whole chords), in the same SCALE, STEPS and RANGE,
+  none twice; on PATTERN and VARY the step's own notes and more up to NOTES. The track's VOICE must be POLY to hear
+  them all.
 - **RESET**: FREE counts from PLAY; LOOP starts the rings and Grids' bar again with each pass of the pattern.
 - **PRINT** (GENERATE, KNOB 4, then OCT+): writes what the generator plays into steps 1..LENGTH, turns GENERATE OFF,
   and is one undo (SAVE held).

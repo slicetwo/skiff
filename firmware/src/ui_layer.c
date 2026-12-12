@@ -359,14 +359,16 @@ static void layer_tap(uint32_t l)
 /* EDIT: a sound load in the layer. The first one takes the undo copy as the track is now (when the layer
  * opened, unless KNOB 2 / 3 had loaded already), so OCT- and SAVE held go back to it */
 static uint32_t snd_id(void) { return TSEL->eng_req | (uint32_t)TSEL->preset << 8 | (uint32_t)TSEL->user << 16; }
-static void edit_load(uint32_t e, int32_t step)
+static void edit_load(uint32_t e, int32_t step, int key)
 {
     uint32_t id = snd_id();
+    if (e < NENGINES && e == TSEL->eng_req % NENGINES)
+        return;                                         /* its engine already: the sound stays */
+    if (!snd_guard_way(key ? "PRESS AGAIN TO LOSE IT" : "TURN AGAIN TO LOSE IT"))   /* ((Coracle 1.1) edited: */
+        return;                                         /* the first turn or press warns) */
     if (!lys.loaded)
         undo.keep = 0;
     if (e < NENGINES) {
-        if (e == TSEL->eng_req % NENGINES)
-            return;                                     /* its engine already: the sound stays */
         select_engine(e);
         ui.force = 1;
     } else {
@@ -597,7 +599,7 @@ static void layer_key(uint32_t l, uint32_t k)
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */
     } else if (l == LAYER_EDIT && !key_black(k)) {
         if (p < NENG_SHOWN && p < LY_INIT)
-            edit_load(eng_vis(p), 0);
+            edit_load(eng_vis(p), 0, 1);
         else if (p == LY_INIT)
             confirm_open(CF_INIT_SOUND, song.sel);      /* (the dialog closes the layer) */
     } else if (l == LAYER_EDIT && p < NLANE && drum_track(TSEL)) {   /* ((1.3, from Felucca 1.4.1) black keys 1..8:
@@ -664,9 +666,9 @@ static void layer_knob(uint32_t k, int32_t s)
         ml_knob(t, P_LEVEL);                            /* ((1.3) MIDI LEARN: Tk LEVEL picked) */
     } else if (l == LAYER_EDIT) {                       /* ENG, No., FAV */
         if (k == 0u)
-            edit_load(eng_step_for(song.sel, TSEL->eng_req, s), 0);
+            edit_load(eng_step_for(song.sel, TSEL->eng_req, s), 0, 0);
         else if (k == 1u)
-            edit_load(NENGINES, s);
+            edit_load(NENGINES, s, 0);
         else if (k == 2u)
             preset_mark(s > 0);
     } else if (l == LAYER_PERF) {                       /* (Skiff) KNOB 1..4: throws, CUT VERB DLY DRV (throw.c) */

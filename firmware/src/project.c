@@ -848,6 +848,7 @@ static int step_get9(step_t *s, const uint8_t *b)
     uint32_t meta = b[4], j;
     memcpy(s->note, b, 4);
     s->n = meta & 7u; s->time = (meta >> 3) & 3u; s->flags = (meta >> 5) & 3u;
+    s->rshape = s->rramp = 0;                           /* ((Coracle 1.1) the RATCHET page: not in these bytes, bank.c) */
     s->vel = b[5] & 127u; meta |= (b[5] & 128u) << 1u;   /* (RATCH bit 0 at bit 8 of meta) */
     s->hit = b[6]; s->acc = b[7];
     s->probability = b[8] & 127u; meta |= (b[8] & 128u) << 2u;   /* (bit 1 at bit 9) */
@@ -1363,8 +1364,9 @@ static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded fr
                                               * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
 static union {                               /* serialized main-loop work; no retained expansion */
     project_store_t s;
-    uint8_t raw[3840];                         /* (the staging of a backup object, up to a storage object: editor_backup.c) */
-} proj_wire_u;
+    uint8_t raw[4064];                         /* (the staging of a backup object, up to a storage object or ((Coracle
+                                                * 1.1) a bank chunk, BK_LEN: editor_backup.c) */
+} proj_wire_u __attribute__((section(".pool")));   /* ((Coracle 1.1) the main loop's alone: off the tight RAM) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
 
@@ -1682,6 +1684,7 @@ static int project_restore_runtime(const project_t *input)
     undo_depth--;
     sync_reload = 1;
     ui.force = 1;
+    snd_marked_all();                                   /* ((Coracle 1.1) its sounds as loaded: ui.c snd_guard) */
     ui_message("LOADED");
     memset(snd_said, 0, sizeof snd_said);               /* a missing sample is said again, after LOADED */
     return 0;

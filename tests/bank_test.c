@@ -128,9 +128,12 @@ static void rich(uint32_t k, uint32_t seed)
         }
         step_set_chance(s, (i * 11u + seed) % 101u);
         if (i % 7u == 3u)
-            step_set_rflam(s, 5);                     /* FLAM */
+            step_set_rflam(s, RF_FLAM);               /* FLAM */
         else
-            step_set_ratchet(s, 1u + (i + seed) % 4u);
+            step_set_ratchet(s, 1u + (i + seed) % RATCH_MAX);   /* ((Coracle 1.1) x1..x8, the RATCHET page) */
+        step_set_rhythm(s, (i + seed) % RR_COUNT);
+        step_set_rvel(s, (int32_t)((i * 3u + seed) % 15u) - 7);
+        step_set_rspeed(s, (int32_t)((i * 5u + seed) % 15u) - 7);
         s->cond = (uint8_t)((i + seed) % TC_COUNT);
         s->nudge = (int8_t)((int32_t)((i * 13u + seed) % 64u) - 32);
     }
@@ -192,7 +195,9 @@ static int layout(void)
     bad += check(BOARD_SMK37 ? "20 sectors (SMK-37 Pro): USRFLASH after the user slot, nor any other object's" :
                  "20 sectors: the VM area's last two, the package's USR region; not BTIF, nor any other object's", ok);
     bad += check("a pattern 888 bytes (steps, NUDGE, timing, 64 motion records), 4 a sector, 16 chunks + 4 spare",
-                 BK_REC == 888u && BK_LEN <= 3840u && BK_CHUNKS == 16u && BK_NSECT == 20u);
+                 BK_RM == 888u && BK_LEN1 <= 3840u && BK_CHUNKS == 16u && BK_NSECT == 20u);
+    bad += check("(Coracle 1.1) + the RATCHET page, 2 bytes a step: 1016; a chunk 4064, 3840 in the payload, 224 after the"
+                 " commit record", BK_REC == 1016u && BK_LEN == 4064u && BK_PAY == 3840u && BK_HX == 224u);
     return bad;
 }
 
@@ -487,7 +492,8 @@ static int torn(void)
     bank_put(0, 2, 0);                            /* the copy before: C, pattern 01 (ids 0..3's chunk) */
     rich(0, 9);
     snap(&c, 0);
-    for (n = 0; n <= (int)(BK_LEN / 256u) + 1; n++) {   /* the power goes after n writes: the payload's pages, the header */
+    for (n = 0; n <= (int)((BK_PAY + 255u) / 256u); n++) {   /* the power goes after n writes: the payload's pages, the
+                                                                * header (its page: (Coracle 1.1) the rest of the chunk) */
         rich(0, 9);
         fail_after = n;
         ok &= bank_put(0, 2, 0) != 0;
@@ -1388,6 +1394,11 @@ static int migrate(void)
     fresh();
     rich(0, 5);                                   /* T1 every field; T2 the same pattern (on its own track); T3 empty; */
     rich(1, 5);                                   /* T4 8 steps */
+    for (k = 0; k < 2u; k++)                      /* ((Coracle 1.1) what those formats hold: x1..x4, no RATCHET page) */
+        for (n = 0; n < (int)NSTEP; n++) {
+            trk[k].step[n].rshape &= (uint8_t)~(7u | RS_HI);
+            trk[k].step[n].rramp = 0;
+        }
     simple(3, 50, 8, DIR_FWD);
     for (k = 0; k < NTRK; k++)
         snap(&a[k], k);
@@ -1644,11 +1655,68 @@ static int song_chain(void)
     return bad;
 }
 
+/* (Coracle 1.1) a chunk 1.0.x wrote (its payload BK_LEN1, no RATCHET page) loads, every step as it played: x1..x4, EVEN,
+ * flat; a 1.0.x backup's chunk restores the same; the next save writes it whole (BK_PAY) */
+static int old_chunk(void)
+{
+    int bad = 0, ok;
+    snap_t a, b;
+    uint32_t i, c, sec, r;
+    static uint8_t img[BK_LEN], old[BK_LEN1];
+    bk_hdr_t h;
+    fresh();
+    rich(1, 3);
+    for (i = 0; i < NSTEP; i++) {                 /* (what 1.0.x could hold) */
+        trk[1].step[i].rshape &= (uint8_t)~(7u | RS_HI);
+        trk[1].step[i].rramp = 0;
+    }
+    snap(&a, 1);
+    ok = bank_put(1, 5, 0) == 0;
+    c = bk_chunk(ent_pat(1, 5));
+    ok &= !bk_load(c);
+    memcpy(img, bk_buf, BK_LEN);
+    for (r = 0; r < BK_PER; r++) {
+        memcpy(old + r * BK_RM, img + r * BK_REC, BK_RM);
+        for (i = 0; i < NSTEP * 2u; i++)
+            ok &= img[r * BK_REC + BK_X + i] == 0u;   /* (nothing on its RATCHET page) */
+    }
+    sec = bk.sect[c] - 1u;                        /* that sector as 1.0.x writes it */
+    bk_erase(bk_sector(sec));
+    bk_prog(bk_sector(sec) + 256u, old, BK_LEN1);
+    memset(&h, 0, sizeof h);
+    h.magic = BK_MAGIC; h.chunk = c; h.seq = bk.top; h.len = BK_LEN1; h.sum = proj_hash(old, BK_LEN1);
+    h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
+    h.hsum = proj_hash(&h, sizeof h - 4u);
+    bk_prog(bk_sector(sec), &h, sizeof h);
+    power_cycle();
+    detach(1);
+    ok &= bk.sect[c] == sec + 1u && ent_go(1, 5) == 0;
+    snap(&b, 1);
+    bad += check("(Coracle 1.1) a chunk as 1.0.x kept it loads: every step, x1..x4, EVEN, flat", ok && same(&a, &b));
+    ok = bank_restore(c, old, BK_LEN1) == 0 && bank_chunk_ok(old, BK_LEN1);
+    power_cycle();
+    detach(1);
+    ok &= !bk_head(bk.sect[c] - 1u, &h) && h.len == BK_PAY && ent_go(1, 5) == 0;
+    snap(&b, 1);
+    bad += check("  .. a 1.0.x backup's chunk restores the same, written whole", ok && same(&a, &b));
+    rich(1, 4);                                   /* (x1..x8, every RHYTHM, VEL, SPEED) */
+    snap(&a, 1);
+    ok = bank_put(1, 5, 0) == 0;
+    power_cycle();
+    detach(1);
+    ok &= ent_go(1, 5) == 0;
+    snap(&b, 1);
+    for (i = r = 0; i < NSTEP; i++)
+        r += step_ratchet(&a.step[i]) > 4u && step_rvel(&a.step[i]) && step_rspeed(&a.step[i]) && step_rhythm(&a.step[i]);
+    bad += check("  saved again: x5..x8, RHYTHM, VEL, SPEED kept over a power cycle", ok && r > 4u && same(&a, &b));
+    return bad;
+}
+
 int main(void)
 {
     int bad = layout() + fidelity() + keep() + entries() + staged_all() + last_track() + torn() + wear_and_wrap() +
               playing() + live() + scenes() + scenes_six() + song_test() + song_six() + song_rest() + song_once() +
-              song_chain() + song_sound() + song_same() + song_next_edit() + migrate() + dx_kit_project();
+              song_chain() + song_sound() + song_same() + song_next_edit() + migrate() + dx_kit_project() + old_chunk();
     printf("%s\n", bad ? "BANK TEST FAILED" : "pattern bank tests passed");
     return bad != 0;
 }

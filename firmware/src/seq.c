@@ -1563,7 +1563,7 @@ static __attribute__((noinline)) void seq_go(void)
  * notes, DRUM_LANE_NOTE; an accented hit at 127); a SLIDE on the previous step makes this one legato with a
  * glide (acid style). skip: bit k = note k, bit 8 + l = the hit of lane l already sounds from live
  * recording (not triggered, not released here); SEQ_REP: a RATCH repeat (seq_ratchet).
- * RATCH x2..x4 (core.h step_ratchet): a NOTE step plays all of it again in equal parts of its swung length, each
+ * RATCH x2..x8 (core.h step_ratchet): a NOTE step plays all of it again in parts of its swung length (rat_at), each
  * part retriggered with GATE of the part; the chance is rolled once for the whole step (a failed roll: no part),
  * a slide into it glides into the first part only, and it never slides or ties out (its last part ends at its
  * gate). x1, what every older pattern holds, is the step exactly as before.
@@ -1577,6 +1577,52 @@ static uint32_t flam_at(const track_t *t, uint32_t period)
 {
     uint32_t h = step_samples(t, period, t->fire_idx) / 2u;
     return h < FLAM_SAMPLES ? h : FLAM_SAMPLES;
+}
+/* (Coracle 1.1) where part i (0..hits; hits: the step's end) of a RATCH of hits parts starts, in samples of the step's
+ * L: RHYTHM's weights (EVEN 1 each; SWING long-short pairs, 2:1; GALLOP short-short-long, 1:1:2; FIRST, LAST that part
+ * as long as all the others), then SPEED bending them: + each part shorter than the one before (speeding up), -
+ * longer (slowing down); at 7 the first part 16 times the last (f(p) = p (1 + k) / (1 + k p), k 3; mirrored for -) */
+static uint32_t rat_w(uint32_t rh, uint32_t i, uint32_t n)
+{
+    switch (rh) {
+    case RR_SWING: return i & 1u ? 1u : 2u;
+    case RR_GALLOP: return i % 3u == 2u ? 2u : 1u;
+    case RR_FIRST: return i == 0u ? n - 1u : 1u;
+    case RR_LAST: return i == n - 1u ? n - 1u : 1u;
+    default: return 1u;
+    }
+}
+static uint32_t rat_at(const step_t *s, uint32_t i, uint32_t n, uint32_t L)
+{
+    uint32_t j, w = 0, tot = 0, rh = step_rhythm(s), p;
+    int32_t sp = step_rspeed(s);
+    if (i >= n || n < 2u)
+        return i ? L : 0u;
+    for (j = 0; j < n; j++) {
+        uint32_t x = rat_w(rh, j, n);
+        tot += x;
+        if (j < i)
+            w += x;
+    }
+    p = w * 4096u / tot;                            /* Q12 */
+    if (sp) {
+        uint32_t k = (uint32_t)(sp < 0 ? -sp : sp) * 110u, q = sp < 0 ? 4096u - p : p;   /* (k Q8: up to 3) */
+        q = q * (256u + k) / (256u + ((k * q) >> 12));
+        p = sp < 0 ? 4096u - q : q;
+    }
+    return (uint32_t)(((uint64_t)L * p) >> 12);
+}
+/* .. VEL: part i's velocity v of n parts: + up to the step's own from 1 - VEL / 8 of it, - down from it to that */
+static uint32_t rat_vel(const step_t *s, uint32_t v, uint32_t i, uint32_t n)
+{
+    int32_t rv = step_rvel(s);
+    uint32_t x, f;
+    if (!rv || n < 2u)
+        return v;
+    x = rv > 0 ? n - 1u - i : i;                    /* (the parts away from the loudest) */
+    f = 256u - (uint32_t)(rv < 0 ? -rv : rv) * 32u * x / (n - 1u);
+    v = v * f >> 8;
+    return v ? v : 1u;
 }
 static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint32_t period, uint32_t skip)
 {
@@ -1592,7 +1638,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     /* ((2.0, #44) a LOOP switch at its end, a chain's next part: that pattern's first, so a note goes on across it) */
     const step_t *ns = f == t->seq_idx ? launch_next(t, len, &t->step[nx]) : &t->step[nx];
     uint32_t next_tie = ns->time == ST_TIE;
-    uint32_t hits = step_ratchet(s), grace = (s->flags & SF_FLAM) && !(skip & SEQ_REP);   /* (Skiff) FLAM */
+    uint32_t hits = step_ratchet(s), grace = (s->flags & SF_FLAM) && !(skip & SEQ_REP), rpart = 0;   /* (Skiff) FLAM */
     uint8_t nn[4 + NLANE], vv[4 + NLANE];           /* the notes it plays: its notes, then its hits */
     uint32_t m = 0, sk = 0;
     /* (2.0, #25) its per-note ties (tn: of nn); held: notes sound on into it (a hold, or notes kept for its ties: an
@@ -1638,9 +1684,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         grace = 0;
     }
     if (hits > 1u) {                                /* RATCH: the gate of a part, no slide or tie out */
-        gate = step_samples(t, period, f) / hits * sg / 128u;
+        uint32_t L = step_samples(t, period, f);
         if (!(skip & SEQ_REP))
             t->rat_left = (uint8_t)(hits - 1u);
+        rpart = hits - 1u - (t->rat_left < hits ? t->rat_left : hits - 1u);   /* ((Coracle 1.1) this part: RHYTHM SPEED */
+        gate = (rat_at(s, rpart + 1u, hits, L) - rat_at(s, rpart, hits, L)) * sg / 128u;   /* its length, VEL) */
     } else if (grace) {                           /* (Skiff) FLAM: this hit the grace, short; seq_ratchet the full one */
         gate = flam_at(t, period);
         t->rat_left = 1;
@@ -1674,6 +1722,9 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if (grace)                                      /* (Skiff) the grace: 9/16 of the velocity */
         for (i = 0; i < m; i++)
             vv[i] = (uint8_t)(vv[i] * 9u / 16u + 1u);
+    if (hits > 1u)                                  /* ((Coracle 1.1) VEL: this part's share of the ramp) */
+        for (i = 0; i < m; i++)
+            vv[i] = (uint8_t)rat_vel(s, vv[i], rpart, hits);
     /* what sounds into it (a slide, (2.0) or notes going on: tn) carries over: its tied notes still sounding go on
      * (no note-on), a tied one not sounding stays silent, the rest of what sounded ends; else everything ends first.
      * Its own notes start (none on a miss). A RATCH part ends the part before's own notes first, as it retriggers.
@@ -1773,7 +1824,7 @@ static __attribute__((noinline)) void seq_ratchet(track_t *t, uint32_t period)
         t->rat_left = 0;
         return;
     }
-    if (t->rat_pos < (hits - t->rat_left) * (step_samples(t, period, t->fire_idx) / hits))
+    if (t->rat_pos < rat_at(s, hits - t->rat_left, hits, step_samples(t, period, t->fire_idx)))   /* ((Coracle 1.1)) */
         return;
     t->rat_left--;
     seq_step(t, s, period, SEQ_REP);

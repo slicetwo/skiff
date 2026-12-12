@@ -629,7 +629,7 @@ static void page_go(int32_t d)
 static void tl_undo_take(track_t *t, const char *name);
 static const char SN_PITCH[] = "PITCH", SN_MOVE[] = "MOVE", SN_LEN[] = "LENGTH", SN_VEL[] = "VELOCITY",
                   SN_HIT[] = "HITS", SN_PASTE[] = "PASTE", SN_DEL[] = "DELETE";
-static const char *const SN_FEEL[4] = {"CHANCE", "RATCHET", "NUDGE", "TYPE"};
+static const char *const SN_FEEL[8] = {"CHANCE", "RATCHET", "NUDGE", "TYPE", "RATCHET", "RHYTHM", "VEL", "SPEED"};
 static void run_undo(track_t *t, const char *name)
 {
     if (!(undo_n && !undo_back && undo.name == name && undo.trk == trk_index(t) + 1u && track_sig(t) == undo.after &&
@@ -692,7 +692,8 @@ static uint32_t ed_place(step_t *w, uint32_t len, uint32_t i, uint32_t p, uint32
             return i + j + 1u;
     return 0;
 }
-/* step s's own values (velocity, accent, slide, RATCH, FLAM, CHANCE, condition, NUDGE; a REST) to d */
+/* step s's own values (velocity, accent, slide, RATCH, FLAM, CHANCE, condition, NUDGE, (Coracle 1.1) the RATCHET page;
+ * a REST) to d */
 static void ed_vals(step_t *d, const step_t *s)
 {
     d->time = s->time == ST_REST ? ST_REST : ST_NOTE;
@@ -701,6 +702,8 @@ static void ed_vals(step_t *d, const step_t *s)
     d->probability = s->probability;
     d->cond = s->cond;
     d->nudge = s->nudge;
+    d->rshape = s->rshape;                              /* ((Coracle 1.1) its RATCHET page: RATCH's x5..x8 too) */
+    d->rramp = s->rramp;
 }
 /* the copy folded back into t's steps 1..len and written at once; the steps in keep (bit i) stay unfolded (step entry
  * goes on writing them). A step that can be a TIE is one (a pattern left without overlaps: as 1.4 has it) */
@@ -1025,8 +1028,14 @@ static void feel_set(step_t *s, uint32_t k, int32_t v)
             step_set_chance(s, v > 100 ? 100u : (uint32_t)v);
             s->cond = (uint8_t)(v > 100 ? v - 100 : 0);
         }
-    } else if (k == 1u) {
+    } else if (k == 1u || k == 4u) {
         step_set_rflam(s, (uint32_t)v);
+    } else if (k == 5u) {                                 /* ((Coracle 1.1) the RATCHET page) */
+        step_set_rhythm(s, (uint32_t)v);
+    } else if (k == 6u) {
+        step_set_rvel(s, v);
+    } else if (k == 7u) {
+        step_set_rspeed(s, v);
     } else if (k == 2u) {
         s->nudge = (int8_t)v;
     } else {
@@ -1036,14 +1045,16 @@ static void feel_set(step_t *s, uint32_t k, int32_t v)
 /* FEEL's KNOB k: every selected step to the first one's value turned (the tiles show this knob's values after) */
 static void feel_turn(track_t *t, uint32_t k, int32_t steps)
 {
-    static const int8_t LO[4] = {0, 1, NUDGE_MIN, 0}, HI[4] = {100 + TC_COUNT - 1, 5, NUDGE_MAX, 3};
+    static const int8_t LO[8] = {0, 1, NUDGE_MIN, 0, 1, 0, -RAMP_MAX, -RAMP_MAX},
+                        HI[8] = {100 + TC_COUNT - 1, RF_FLAM, NUDGE_MAX, 3, RF_FLAM, RR_COUNT - 1, RAMP_MAX, RAMP_MAX};
     uint32_t i, f = sel_first(t);
     int32_t v;
+    k += feel_base();                                     /* ((Coracle 1.1) the RATCHET page: 4..7) */
     nsel.view = (uint8_t)k;
     if (f == NSTEP)
         return;
     v = feel_get(&t->step[f], k) + (k == 0u ? accel(EN_K1, steps, 110) : k == 2u ? accel(EN_K3, steps, 63) :
-                                    k == 1u ? steps : steps > 0 ? 1 : -1);   /* (TYPE: one a turn, as FLAG) */
+                                    k == 1u || k == 4u || k >= 6u ? steps : steps > 0 ? 1 : -1);   /* (TYPE, RHYTHM: one a turn) */
     v = clamp(v, LO[k], HI[k]);
     run_undo(t, SN_FEEL[k]);
     for (i = sel_lo(); i <= sel_hi(); i++)
@@ -1544,7 +1555,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         if (slot == 0u) {
             preset_step(steps);
         } else if (slot == 1u) {
-            select_engine(eng_step_for(song.sel, TSEL->eng_req, steps));   /* ((Skiff phase 6) what the track may play) */
+            if (snd_guard())                              /* ((Coracle 1.1) edited: the first turn warns) */
+                select_engine(eng_step_for(song.sel, TSEL->eng_req, steps));   /* ((Skiff phase 6) what the track may play) */
         } else if (slot == 2u) {
             preset_mark(steps > 0);
         } else if (slot == 3u) {                          /* LIST: ALL, FAV, (Skiff phase 9) then the types (ui.c) */

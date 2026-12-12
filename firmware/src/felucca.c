@@ -46,7 +46,7 @@
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v1.0.5"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "v1.1.0"   /* (Coracle; after Skiff v2.7.2 and this fork's ms1..ms21); shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"

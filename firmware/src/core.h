@@ -296,6 +296,8 @@ enum { MBT_PATTERN, MBT_COIN, MBT_ALL, MBT_VARY };             /* MARBLES' T MOD
 #define P_MBXLOCK (P_G0 + 9)
 #define P_MBRAT (P_G0 + 10)                    /* ((ms20) MARBLES 3: RATCH, a played step's chance of 2..4 hits; GATE RND, */
 #define P_MBGRND (P_G0 + 11)                   /* .. each note's GATE moved up to that many steps of it, either way) */
+#define P_MBPOLY (P_G0 + 12)                   /* ((Coracle 1.1) BOXIES 3: NOTES, 1..4 a step (gen.c mb_chord); 0, a
+                                                * block of before: 1) */
 #define SID_COUNT ((uint32_t)P_COUNT)          /* the SIDs this firmware knows: 0 .. SID_COUNT - 1 */
 _Static_assert(P_COUNT >= SID_NEW && P_COUNT <= 236u, "(mutable-seq) SID_NEW: the stored ids a record holds at least "
                "(fewer: before LFO B..D); 236: a byte's (the editor's scope 2: ids to 255, SIDs 8 over); ((ms17) a sound's ids under 200, upreset.c UP_MAPB: LANES' "
@@ -515,12 +517,36 @@ typedef struct {                 /* acid-style step: up to 4 notes (POLY), time,
     uint8_t cond;                /* Skiff: the trig condition (TC_*; 0 = always: every older pattern) */
     int8_t nudge;                /* Skiff: NUDGE, NUDGE_MIN..NUDGE_MAX 64ths of the step later (seq.c seq_enter); 0 =
                                   * on the grid: every older pattern */
+    uint8_t rshape;              /* (Coracle 1.1) RATCHET page: bits 0..2 RHYTHM (RR_*), bit 3 RATCH's x5..x8 (step_ratchet);
+                                  * 0: EVEN, as every older pattern */
+    uint8_t rramp;               /* (Coracle 1.1) .. bits 0..3 VEL, bits 4..7 SPEED: -7..+7 each, two's complement (0: flat,
+                                  * even: every older pattern) */
 } step_t;
+/* (Coracle 1.1) a ratchet's parts placed by RHYTHM (seq.c rat_at), then bent by SPEED; VEL ramps their velocities */
+enum { RR_EVEN, RR_SWING, RR_GALLOP, RR_FIRST, RR_LAST, RR_COUNT };
+static const char *const RR_NAME[RR_COUNT] = {"EVEN", "SWING", "GALLOP", "FIRST", "LAST"};
+static const char *const RR_TILE[RR_COUNT] = {"-", "SWG", "GLP", "1ST", "LST"};   /* (a step tile's room) */
+#define RAMP_MAX 7
+static uint32_t step_rhythm(const step_t *s) { return (s->rshape & 7u) < RR_COUNT ? s->rshape & 7u : RR_EVEN; }
+static void step_set_rhythm(step_t *s, uint32_t r) { s->rshape = (uint8_t)((s->rshape & ~7u) | (r < RR_COUNT ? r : 0u)); }
+static int32_t nib_s(uint32_t v) { v &= 15u; return v >= 8u ? (int32_t)v - 16 : (int32_t)v; }
+static int32_t step_rvel(const step_t *s) { return nib_s(s->rramp); }
+static int32_t step_rspeed(const step_t *s) { return nib_s(s->rramp >> 4); }
+static void step_set_rvel(step_t *s, int32_t v)
+{
+    v = v < -RAMP_MAX ? -RAMP_MAX : v > RAMP_MAX ? RAMP_MAX : v;
+    s->rramp = (uint8_t)((s->rramp & 0xF0u) | ((uint32_t)v & 15u));
+}
+static void step_set_rspeed(step_t *s, int32_t v)
+{
+    v = v < -RAMP_MAX ? -RAMP_MAX : v > RAMP_MAX ? RAMP_MAX : v;
+    s->rramp = (uint8_t)((s->rramp & 0x0Fu) | ((uint32_t)v & 15u) << 4);
+}
 #define NUDGE_MIN (-32)
 #define NUDGE_MAX 31
 /* (Skiff 2.0, #25) per-note ties: bit k, note[k] goes on from the step before (seq.c: no note-on, no release; a tie never
  * starts a note). In acc on a step without lane hits (acc is the hits' accents; without hits it was always 0), so
- * step_t keeps its 13 bytes; a step with hits has none (design/TIER_B.md). A TIE step still holds everything */
+ * step_t keeps its 13 bytes (Coracle 1.1: 15, the RATCHET page) ; a step with hits has none (design/TIER_B.md). A TIE step still holds everything */
 static uint32_t step_ties(const step_t *s) { return s->hit ? 0u : s->acc & 15u & ((1u << (s->n & 7u)) - 1u); }
 /* (Skiff) n steps' NUDGE as a stored plane: 6 bits each, two's complement (a plane of 0s: every step on the grid), 4
  * steps in 3 bytes (n a multiple of 4). Projects (project.c SKF1) and user patterns (upreset.c) */
@@ -560,19 +586,27 @@ typedef struct {                 /* a step as formats 1..4 (projects to FUN4) st
 /* Probability keeps zero-initialized and legacy patterns at 100%. */
 static uint32_t step_chance(const step_t *s) { return !s->probability ? 100u : s->probability <= 100u ? s->probability : 0u; }
 static void step_set_chance(step_t *s, uint32_t chance) { s->probability = (uint8_t)(chance >= 100u ? 0u : chance ? chance : 101u); }
-/* RATCH: a NOTE step plays its notes and hits this many times (1..4), in equal parts of the step; every older
- * pattern holds 0 there, x1 */
-static uint32_t step_ratchet(const step_t *s) { return ((s->flags & SF_RATCH) >> SF_RATCH_SH) + 1u; }
+/* RATCH: a NOTE step plays its notes and hits this many times (1..RATCH_MAX), in parts of the step (RHYTHM, SPEED);
+ * every older pattern holds 0 there, x1. The hits - 1: bits 0, 1 in SF_RATCH, (Coracle 1.1) bit 2 in rshape's bit 3 */
+#define RATCH_MAX 8u
+#define RS_HI 8u
+static uint32_t step_ratchet(const step_t *s)
+{
+    return ((s->flags & SF_RATCH) >> SF_RATCH_SH) + ((s->rshape & RS_HI) ? 4u : 0u) + 1u;
+}
 static void step_set_ratchet(step_t *s, uint32_t hits)   /* (no FLAM then) */
 {
-    s->flags = (uint8_t)((s->flags & ~(SF_RATCH | SF_FLAM)) | ((hits < 1u ? 0u : hits > 4u ? 3u : hits - 1u) << SF_RATCH_SH));
+    uint32_t r = hits < 1u ? 0u : hits > RATCH_MAX ? RATCH_MAX - 1u : hits - 1u;
+    s->flags = (uint8_t)((s->flags & ~(SF_RATCH | SF_FLAM)) | (r & 3u) << SF_RATCH_SH);
+    s->rshape = (uint8_t)((s->rshape & ~RS_HI) | (r & 4u ? RS_HI : 0u));
 }
-/* Skiff: the RATCH knob's value (SEQ > CHANCE): x1..x4, 5 = FLAM */
-static uint32_t step_rflam(const step_t *s) { return (s->flags & SF_FLAM) ? 5u : step_ratchet(s); }
+/* Skiff: the RATCH knob's value (SEQ > FEEL, RATCHET): x1..x8, RF_FLAM = FLAM */
+#define RF_FLAM (RATCH_MAX + 1u)
+static uint32_t step_rflam(const step_t *s) { return (s->flags & SF_FLAM) ? RF_FLAM : step_ratchet(s); }
 static void step_set_rflam(step_t *s, uint32_t v)
 {
-    step_set_ratchet(s, v >= 5u ? 1u : v);
-    if (v >= 5u)
+    step_set_ratchet(s, v >= RF_FLAM ? 1u : v);
+    if (v >= RF_FLAM)
         s->flags |= SF_FLAM;
 }
 #define MOTION_MAX 64u

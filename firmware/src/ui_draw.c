@@ -875,18 +875,21 @@ static void draw_columns(void)
     }
     if (cur_page()->graph == GR_FEEL) {                /* (Skiff 2.0) FEEL: CHANCE RATCHET NUDGE TYPE of the selection's
                                                         * first step (none: the cursor's; DIM there, or a value at rest) */
-        static const char *const FL[4] = {"CHANCE", "RATCHET", "NUDGE", "TYPE"};
-        static const uint16_t FI[4] = {ICON_PROB, ICON_X_REPEAT, ICON_TIME, ICON_AUTO};
-        uint32_t f = sel_first(TSEL);
+        static const char *const FL[8] = {"CHANCE", "RATCHET", "NUDGE", "TYPE", "RATCHET", "RHYTHM", "VEL", "SPEED"};
+        static const uint16_t FI[8] = {ICON_PROB, ICON_X_REPEAT, ICON_TIME, ICON_AUTO,
+                                       ICON_X_REPEAT, ICON_SWING, ICON_ACCENT, ICON_TEMPO};   /* ((Coracle 1.1) RATCHET's */
+        uint32_t f = sel_first(TSEL), b = feel_base();
         const step_t *cs = &TSEL->step[f < NSTEP ? f : ui.cursor];
         for (c = 0; c < 4u; c++) {
-            int32_t v = feel_get(cs, c);
-            const char *u = feel_text(val, cs, c);
-            if (c == 0u && !step_starts(cs)) {        /* (no note there: no chance to speak of) */
+            uint32_t k = b + c;
+            int32_t v = feel_get(cs, k);
+            const char *u = feel_text(val, cs, k);
+            if (k == 0u && !step_starts(cs)) {        /* (no note there: no chance to speak of) */
                 str_cpy(val, "--", sizeof val);
                 u = "";
             }
-            draw_column(c, FL[c], val, u, f < NSTEP && (c == 0u || v != (c == 1u ? 1 : 0)) ? VR_LIVE : VR_DIM, -1, FI[c]);
+            draw_column(c, FL[k], val, u, f < NSTEP && (k == 0u || v != (k == 1u || k == 4u ? 1 : 0)) ? VR_LIVE : VR_DIM,
+                        -1, FI[k]);
         }
         return;
     }

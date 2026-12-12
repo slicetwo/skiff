@@ -40,13 +40,19 @@ static int bk_ver(uint32_t v) { return v == BK_VER || v == BK_VER2 || v == BK_VE
 #define BK_STEPS 8u
 #define BK_NUDGE (BK_STEPS + NSTEP * 9u)
 #define BK_MOT (BK_NUDGE + NSTEP / 4u * 3u)
-#define BK_REC (BK_MOT + MOTION_MAX * 4u)
-#define BK_LEN (BK_PER * BK_REC)                   /* a chunk's payload */
+#define BK_RM (BK_MOT + MOTION_MAX * 4u)           /* a record's bytes up to (Coracle) 1.0.x: all of it then */
+#define BK_X BK_RM                                 /* ((Coracle 1.1) then each step's RATCHET page: rshape, rramp */
+#define BK_REC (BK_X + NSTEP * 2u)
+#define BK_LEN (BK_PER * BK_REC)                   /* a chunk: its four records, one after another (RAM, a backup) */
+#define BK_LEN1 (BK_PER * BK_RM)                   /* .. as flash and a backup kept it until 1.0.x: no RATCHET page */
+#define BK_PAY (4096u - 256u)                      /* .. (Coracle 1.1) in flash: these first, from 256, */
+#define BK_HX (BK_LEN - BK_PAY)                    /* .. the rest after the commit record, the same page (one program) */
 #define BK_NSECT 20u
 #define BK_NONE 0xFFu
 #define BK_MAGIC 0x31424B53u                       /* "SKB1" */
-_Static_assert(BK_REC == 888u && BK_LEN <= 4096u - 256u && BK_CHUNKS + 4u == BK_NSECT, "pattern bank layout");
 typedef struct { uint32_t magic, chunk, seq, len, sum, rsv[2], hsum; } bk_hdr_t;   /* at a sector's 0 */
+_Static_assert(BK_RM == 888u && BK_LEN1 <= BK_PAY && BK_LEN > BK_PAY && BK_HX + sizeof(bk_hdr_t) <= 256u &&
+               BK_CHUNKS + 4u == BK_NSECT, "pattern bank layout");
 static const uint8_t BK_TIME[5] = {P_SLEN, P_SDIV, P_SSWING, P_SGATE, P_DIR};
 
 static struct {
@@ -121,13 +127,40 @@ static int bk_head(uint32_t i, bk_hdr_t *h)        /* sector i's commit record v
 {
     if (bk_read(bk_sector(i), h, sizeof *h))
         return -1;
-    return h->magic == BK_MAGIC && h->chunk < BK_CHUNKS && h->len == BK_LEN &&
+    return h->magic == BK_MAGIC && h->chunk < BK_CHUNKS && (h->len == BK_PAY || h->len == BK_LEN1) &&
            h->hsum == proj_hash(h, sizeof *h - 4u) ? 0 : -1;
 }
-static int bk_body(uint32_t i, const bk_hdr_t *h)  /* its payload -> bk_buf, the hash right: 0 */
+/* (Coracle 1.1) a chunk as 1.0.x kept it (BK_LEN1 at b + BK_LEN - BK_LEN1) -> its four records in place, each with its
+ * RATCHET page all 0 (EVEN, flat): every pattern as it played */
+static void bk_widen(uint8_t *b)
 {
-    return bk_read(bk_sector(i) + 256u, bk_buf, BK_LEN) || proj_hash(bk_buf, BK_LEN) != h->sum ? -1 : 0;
+    uint32_t r;
+    for (r = 0; r < BK_PER; r++) {                 /* (each record lands before what is still to move) */
+        memmove(b + r * BK_REC, b + (BK_LEN - BK_LEN1) + r * BK_RM, BK_RM);
+        memset(b + r * BK_REC + BK_X, 0, BK_REC - BK_X);
+    }
 }
+/* sector i's chunk (its commit record h) -> b, BK_LEN: 0, -1 a read error */
+static int bk_img(uint32_t i, const bk_hdr_t *h, uint8_t *b)
+{
+    if (h->len == BK_LEN1) {
+        if (bk_read(bk_sector(i) + 256u, b + (BK_LEN - BK_LEN1), BK_LEN1))
+            return -1;
+        bk_widen(b);
+        return 0;
+    }
+    return bk_read(bk_sector(i) + 256u, b, BK_PAY) || bk_read(bk_sector(i) + sizeof *h, b + BK_PAY, BK_HX) ? -1 : 0;
+}
+static int bk_body(uint32_t i, const bk_hdr_t *h)  /* its chunk -> bk_buf, the hashes right: 0 */
+{
+    if (h->len == BK_LEN1)
+        return bk_read(bk_sector(i) + 256u, bk_buf + (BK_LEN - BK_LEN1), BK_LEN1) ||
+               proj_hash(bk_buf + (BK_LEN - BK_LEN1), BK_LEN1) != h->sum ? -1 : (bk_widen(bk_buf), 0);
+    return bk_img(i, h, bk_buf) || proj_hash(bk_buf, BK_PAY) != h->sum || proj_hash(bk_buf + BK_PAY, BK_HX) != h->rsv[0] ?
+           -1 : 0;
+}
+/* chunk c's current sector's commit record -> h: 0 (c saved), -1 */
+static int bk_cur(uint32_t c, bk_hdr_t *h) { return bk.sect[c] && !bk_head(bk.sect[c] - 1u, h) ? 0 : -1; }
 static int bk_newer(uint32_t a, uint32_t b) { return a != b && a - b < 0x80000000u; }   /* (wraps) */
 static void bk_lens(uint32_t c)                    /* chunk c's patterns (in bk_buf): their LENs for the page */
 {
@@ -196,18 +229,24 @@ static int bk_write(uint32_t c)
     base = bk_sector(to);
     if ((rc = bk_erase(base)) != 0)
         return rc;
-    for (off = 0; off < BK_LEN; off += 256u)
-        if ((rc = bk_prog(base + 256u + off, bk_buf + off, BK_LEN - off > 256u ? 256u : BK_LEN - off)) != 0)
+    for (off = 0; off < BK_PAY; off += 256u)
+        if ((rc = bk_prog(base + 256u + off, bk_buf + off, BK_PAY - off > 256u ? 256u : BK_PAY - off)) != 0)
             return rc;
     h.magic = BK_MAGIC;
     h.chunk = c;
     h.seq = bk.top + 1u;
-    h.len = BK_LEN;
-    h.sum = proj_hash(bk_buf, BK_LEN);
-    h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
+    h.len = BK_PAY;                                /* ((Coracle 1.1) firmware before takes it for none: its len) */
+    h.sum = proj_hash(bk_buf, BK_PAY);
+    h.rsv[0] = proj_hash(bk_buf + BK_PAY, BK_HX);  /* ((Coracle 1.1) the rest, after the commit record */
+    h.rsv[1] = 0xFFFFFFFFu;
     h.hsum = proj_hash(&h, sizeof h - 4u);
-    if ((rc = bk_prog(base, &h, sizeof h)) != 0)
-        return rc;
+    {
+        static uint8_t pg[sizeof h + BK_HX] __attribute__((section(".pool")));   /* (one program: the record last) */
+        memcpy(pg, &h, sizeof h);
+        memcpy(pg + sizeof h, bk_buf + BK_PAY, BK_HX);
+        if ((rc = bk_prog(base, pg, sizeof pg)) != 0)
+            return rc;
+    }
     if (bk_head(to, &chk) || memcmp(&chk, &h, sizeof h) || bk_body(to, &chk))
         return -7;                                 /* (a part that does not keep what it is given: not SAVED) */
     bk.sect[c] = (uint8_t)(to + 1u);
@@ -238,6 +277,10 @@ static int bk_pack_raw(uint8_t *r, uint32_t k, const step_t *st, const int16_t *
         ties |= step_ties(&st[i]);
     }
     nudge_pack(r + BK_NUDGE, st, NSTEP);
+    for (i = 0; i < NSTEP; i++) {                  /* ((Coracle 1.1) the RATCHET page) */
+        r[BK_X + 2u * i] = st[i].rshape;
+        r[BK_X + 2u * i + 1u] = st[i].rramp;
+    }
     for (i = 0; i < ms->count && n < MOTION_MAX; i++) {
         const motion_event_t *e = &ms->event[i];
         uint8_t *m = r + BK_MOT + n * 4u;
@@ -271,11 +314,12 @@ static int bk_pack(uint8_t *r, const track_t *t)
 static int bk_load(uint32_t c)
 {
     bk_bufc = 0;
+    bk_hdr_t h;
     if (!bk.sect[c]) {
         memset(bk_buf, 0, BK_LEN);
         return 0;
     }
-    return bk_read(bk_sector(bk.sect[c] - 1u) + 256u, bk_buf, BK_LEN) ? 2 : 0;
+    return bk_cur(c, &h) || bk_img(bk.sect[c] - 1u, &h, bk_buf) ? 2 : 0;
 }
 /* record rec -> pattern id (rec 0: the pattern emptied): 0 done, 2 not (the transport runs, a flash error), 3 no flash */
 static int pool_put(uint32_t id, const uint8_t *rec)
@@ -317,13 +361,27 @@ static int pool_used(uint32_t id)
     return i < PEND_N ? bk_ver(pend_rec[i][0]) : bk.len[id % BK_POOL] != 0u;
 }
 /* pattern id's record as it is now -> r: its waiting copy, else flash's: 0, 1 none (empty, or one no firmware wrote) */
+static int bk_rec_read(uint32_t c, uint32_t k, uint8_t *r)   /* ((Coracle 1.1) chunk c's record k -> r: 0 */
+{
+    bk_hdr_t h;
+    uint32_t s, a = k * BK_REC, n1;
+    if (bk_cur(c, &h))
+        return -1;
+    s = bk_sector(bk.sect[c] - 1u);
+    if (h.len == BK_LEN1) {                        /* (1.0.x's: no RATCHET page) */
+        memset(r + BK_X, 0, BK_REC - BK_X);
+        return bk_read(s + 256u + k * BK_RM, r, BK_RM);
+    }
+    n1 = a >= BK_PAY ? 0u : a + BK_REC <= BK_PAY ? BK_REC : BK_PAY - a;   /* (from the payload, the rest after the record) */
+    return (n1 && bk_read(s + 256u + a, r, n1)) || (n1 < BK_REC && bk_read(s + sizeof h + (a + n1 - BK_PAY), r + n1,
+                                                                            BK_REC - n1)) ? -1 : 0;
+}
 static int pat_read(uint32_t id, uint8_t *r)
 {
     uint32_t i = pend_at(id), c = bk_chunk(id);
     if (i < PEND_N)
         memcpy(r, pend_rec[i], BK_REC);
-    else if (!bk.len[id % BK_POOL] || !bk.sect[c] ||
-             bk_read(bk_sector(bk.sect[c] - 1u) + 256u + id % BK_PER * BK_REC, r, BK_REC))
+    else if (!bk.len[id % BK_POOL] || !bk.sect[c] || bk_rec_read(c, id % BK_PER, r))
         return 1;
     return bk_ver(r[0]) && (r[7] & 127u) <= MOTION_MAX ? 0 : 1;
 }
@@ -424,6 +482,22 @@ static uint32_t pool_find(const uint8_t *r)
     return NPAT;
 }
 
+/* (Coracle 1.1) record r's RATCHET page -> its steps (a step x1 keeps them: only what plays them reads them) */
+static void bk_ratch_get(step_t *st, const uint8_t *r)
+{
+    uint32_t i;
+    for (i = 0; i < NSTEP; i++) {
+        uint8_t x = r[BK_X + 2u * i];
+        if ((x & RS_HI) && ((st[i].flags & SF_FLAM)))  /* (FLAM: x1 only) */
+            x &= (uint8_t)~RS_HI;
+        st[i].rshape = (uint8_t)(x & (RS_HI | 7u));
+        if (step_rhythm(&st[i]) != (x & 7u))
+            st[i].rshape &= (uint8_t)~7u;          /* (a rhythm no firmware has: EVEN) */
+        st[i].rramp = r[BK_X + 2u * i + 1u];
+        step_set_rvel(&st[i], step_rvel(&st[i]));  /* (-8: -7) */
+        step_set_rspeed(&st[i], step_rspeed(&st[i]));
+    }
+}
 /* pattern id, read and checked, for track t: its steps, LEN DIV SWING GATE DIR (fitted to t's sound), its automation
  * and locks (t's places): 0 ok, 1 nothing there (or a record no firmware wrote) */
 static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, motion_store_t *ms)
@@ -438,6 +512,7 @@ static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, mot
         if (!step_get9(&st[i], r + BK_STEPS + i * 9u))
             return 1;
     nudge_unpack(st, r + BK_NUDGE, NSTEP);
+    bk_ratch_get(st, r);
     for (i = 0; i < 5u; i++)
         v[i] = (int16_t)param_fit(track_desc(t, BK_TIME[i]), (int32_t)r[2u + i] - 64);
     memset(ms, 0, sizeof *ms);
@@ -785,7 +860,7 @@ static void rec_motion_of(uint8_t *r, uint32_t id)  /* pattern id's stored autom
 {
     if (!pat_read(id, bk_buf)) {
         r[7] = bk_buf[7];
-        memcpy(r + BK_MOT, bk_buf + BK_MOT, BK_REC - BK_MOT);
+        memcpy(r + BK_MOT, bk_buf + BK_MOT, BK_X - BK_MOT);   /* ((Coracle 1.1) not its RATCHET page: r's own) */
     }
     bk_bufc = 0;
 }
@@ -2045,8 +2120,9 @@ static const uint8_t *bank_chunk(uint32_t c, uint32_t *len)
     if (!bk.sect[c])
         return bk_buf;
     if (bk_bufc != c + 1u) {
+        bk_hdr_t h;
         bk_bufc = 0;
-        if (bk_read(bk_sector(bk.sect[c] - 1u) + 256u, bk_buf, BK_LEN))
+        if (bk_cur(c, &h) || bk_img(bk.sect[c] - 1u, &h, bk_buf))
             return bk_buf;
         bk_bufc = (uint8_t)(c + 1u);
     }
@@ -2062,10 +2138,10 @@ static int bank_chunk_ok(const uint8_t *b, uint32_t len)
     step_t s;
     if (!len)
         return 1;
-    if (len != BK_LEN)
+    if (len != BK_LEN && len != BK_LEN1)           /* ((Coracle 1.1) one of 1.0.x: no RATCHET page) */
         return 0;
     for (r = 0; r < BK_PER; r++) {
-        const uint8_t *p = b + r * BK_REC;
+        const uint8_t *p = b + r * (len == BK_LEN ? BK_REC : BK_RM);
         if (!p[0])
             continue;
         if (!bk_ver(p[0]) || p[1] < 8u || p[1] > P_COUNT || (p[7] & 127u) > MOTION_MAX)
@@ -2086,10 +2162,14 @@ static int bank_restore(uint32_t c, const uint8_t *b, uint32_t len)
         return 0;                                  /* (empty here too) */
     if (!BK_ON)
         return 1;
-    if (len)
+    if (len == BK_LEN1) {                          /* ((Coracle 1.1) a 1.0.x backup's: no RATCHET page) */
+        memcpy(bk_buf + (BK_LEN - BK_LEN1), b, BK_LEN1);
+        bk_widen(bk_buf);
+    } else if (len) {
         memcpy(bk_buf, b, BK_LEN);
-    else
+    } else {
         memset(bk_buf, 0, BK_LEN);
+    }
     if (bk_write(c))
         return 1;
     bk_lens(c);

@@ -521,7 +521,10 @@ int main(void)
             t->step[3] = (step_t){{(uint8_t)(48u + k), 64}, 2, ST_NOTE, SF_ACCENT, 99};
             t->step[3].nudge = (int8_t)(-20 + (int32_t)k);
             t->step[3].cond = TC_2_4;
-            step_set_rflam(&t->step[3], 5);
+            step_set_rflam(&t->step[3], 5);              /* ((Coracle 1.1) x5: its RATCHET page with it) */
+            step_set_rhythm(&t->step[3], RR_LAST);
+            step_set_rvel(&t->step[3], -6);
+            step_set_rspeed(&t->step[3], 4);
             motion_set_lock(t, 3, P_REV, (int16_t)(40 + k));
         }
         memcpy(want, trk[2].step, sizeof want);

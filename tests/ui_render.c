@@ -818,6 +818,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_GEN_OFF, S_GEN_EUCLID, S_GEN_EUCLID_PLAY, S_GEN_GRIDS, S_GEN_DENSITY, S_GEN_MARBLES,   /* (mutable-seq) */
        S_GEN_MARBLES_COIN, S_GEN_PRINT, S_GEN_TOOLS_LOCK,
        S_LFOX_B, S_LFOX_SHOT, S_LFOX_RANDOM, S_LFOX_MODES, S_LFOX_SYNCS, S_MOD_SLOT6, S_SCL_PAGE2, S_SCL_PAGE3, S_DLY2_TAPE, S_DLY2_MULTI, S_DLY_SENDS, S_PLATE, S_MOD_FX, S_MACRO_A, S_MOD_MAC, S_CURVES, S_ENV_CRV, S_ENV3, S_INS_COMB, S_KLANES, S_SHPAGE, S_TRANSP, S_MARBLES3,   /* (mutable-seq) */
+       S_RATCHET, S_RATCHET_RHY,   /* (Coracle 1.1) */
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -855,7 +856,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
     "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "gen_off", "gen_euclid", "gen_euclid_play", "gen_grids", "gen_density", "gen_marbles",
     "gen_marbles_coin", "gen_print", "gen_tools_lock", "lfox_b", "lfox_shot", "lfox_random", "lfox_modes", "lfox_syncs",
-    "mod_slot6", "scl_page2", "scl_page3", "dly2_tape", "dly2_multi", "dly_sends", "plate", "mod_fx", "macro_a", "mod_mac", "curves", "env_curve", "env3", "insert_comb", "lanes_kria", "sh_page", "lanes_transp", "gen_marbles3", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "mod_slot6", "scl_page2", "scl_page3", "dly2_tape", "dly2_multi", "dly_sends", "plate", "mod_fx", "macro_a", "mod_mac", "curves", "env_curve", "env3", "insert_comb", "lanes_kria", "sh_page", "lanes_transp", "gen_marbles3", "ratchet", "ratchet_rhythm", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1288,7 +1289,23 @@ static void setup(int s)
         str_cpy(take_box.line, "2 OF 8 UNDONE", sizeof take_box.line);
         undo_n = 8; undo_back = 2;
         break;
-    case S_CHANCE_FLAM: go_page(GR_FEEL); my_steps(TSEL); step_set_rflam(&TSEL->step[0], 5); nsel.view = 1; ui.hot_col = 1; ui.hot_t = 30; break;
+    case S_CHANCE_FLAM: go_page(GR_FEEL); my_steps(TSEL); step_set_rflam(&TSEL->step[0], RF_FLAM); nsel.view = 1; ui.hot_col = 1; ui.hot_t = 30; break;
+    case S_RATCHET: case S_RATCHET_RHY: {           /* (Coracle 1.1) SEQ > RATCHET: step 1 x6 GALLOP, VEL +5, SPEED -3; the
+                                                     * tiles RATCHET's (and RHYTHM's) */
+        uint32_t i;
+        go_title("RATCHET"); my_steps(TSEL);
+        for (i = 0; i < 16u; i++) {
+            step_set_ratchet(&TSEL->step[i], 1u + i % 8u);
+            step_set_rhythm(&TSEL->step[i], i % RR_COUNT);
+        }
+        step_set_ratchet(&TSEL->step[0], 6);
+        step_set_rhythm(&TSEL->step[0], RR_GALLOP);
+        step_set_rvel(&TSEL->step[0], 5);
+        step_set_rspeed(&TSEL->step[0], -3);
+        nsel.view = s == S_RATCHET ? 4 : 5;
+        ui.hot_col = s == S_RATCHET ? 0 : 1; ui.hot_t = 30;
+        break;
+    }
     case S_POOL:                                    /* (Skiff phase 5) SAVE > PATTERNS, the pool view, as the mockup:
                                                      * 23 picked (nothing uses it), CLEAR just turned; its dialog */
     case S_CONFIRM_POOL:
@@ -1511,7 +1528,8 @@ static void setup(int s)
             gen_rt[0].x[i] = 0x9E3779B9u * (i + 1u);
         gen_rt[0].seeded = 1; gen_rt[0].xh = 0; gen_rt[0].xs = 2;
         if (s == S_GEN_MARBLES_COIN) { TSEL->p[P_MBT] = MBT_COIN; TSEL->p[P_MBTBIAS] = 80; }
-        if (s == S_MARBLES3) {                      /* ((ms20) MARBLES 3: RATCH 30 %, GATE RND 40 */
+        if (s == S_MARBLES3) {                      /* ((ms20) MARBLES 3: RATCH 30 %, GATE RND 40; (Coracle 1.1) NOTES 3 */
+            TSEL->p[P_MBPOLY] = 3;
             TSEL->p[P_MBRAT] = 38; TSEL->p[P_MBGRND] = 40; go_title("BOXIES 3");
         } else if (s == S_GEN_PRINT) {              /* (PRINT shown, not picked: LARGE's picked keycap is gfx's own) */
             go_title("GENERATE");
@@ -1810,7 +1828,7 @@ static void setup(int s)
     case S_SIX_EDIT:                                /* ((Skiff phase 6) EDIT held on the last track but one (T5 with */
     case S_SIX_EDIT_SAID:                           /* six: SAMPLE, GRAIN and PHYS dimmed), PHYS pressed: said why */
         sel_set(NTRK - 2u); go_home(); ui.layer = LAYER_EDIT; ui.hot_col = 0; ui.hot_t = 30;
-        if (s == S_SIX_EDIT_SAID) edit_load(ENGI_PHYS, 0);
+        if (s == S_SIX_EDIT_SAID) edit_load(ENGI_PHYS, 0, 1);
         break;
     case S_EDIT_ACTIVE: eng(E_FM); apply_preset_to(TSEL, 2); favorite_set(E_FM, 2, 1); go_home(); ui.layer = LAYER_EDIT;
         ui.hot_col = 0; ui.hot_t = 30; break;

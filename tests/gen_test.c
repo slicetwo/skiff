@@ -683,11 +683,61 @@ static int marbles3(void)
     return bad;
 }
 
+/* (Coracle 1.1) BOXIES NOTES: a chord a step (up to 4 notes, all in the scale, none twice); 1 one note; DEJA VU at its
+ * loop: the same chords again; a block of before (0 there): one note; PATTERN: a step's own notes and more */
+static int boxies_notes(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, k, j, chords = 0, rep = 1;
+    track_t *t = gen_track(ENGI_FM6, 16, GEN_MARBLES);
+    ok &= t->p[P_MBPOLY] == 1;
+    t->p[P_VOICE] = V_POLY;
+    t->p[P_SCALE] = 1;                                  /* MAJ */
+    t->p[P_MBRANGE] = 3;
+    t->p[P_MBPOLY] = 3;
+    play_steps(t, 64);
+    for (i = 0; i < 64u; i++) {
+        ok &= played[i][0] >= 1u && played[i][0] <= 3u;
+        chords += played[i][0] == 3u;
+        for (k = 0; k < played[i][0]; k++) {
+            ok &= in_scale(t, played[i][1 + k]);
+            for (j = 0; j < k; j++)
+                ok &= played[i][1 + j] != played[i][1 + k];
+        }
+    }
+    ok &= chords > 40u;
+    bad += check("gen: (Coracle 1.1) BOXIES NOTES 3: up to 3 notes a step, mostly 3, in the scale, none twice", ok);
+    t->p[P_MBDEJA] = 64; t->p[P_MBLEN] = 4;             /* (the loop exact: every 4 steps the same chord) */
+    play_steps(t, 40);
+    for (i = 16; i < 40u; i++)
+        rep &= !memcmp(played[i], played[i - 4u], sizeof played[i]);
+    bad += check("gen:   DEJA VU looping: the chords again whole, every LENGTH steps", rep);
+    t->p[P_MBDEJA] = 0;
+    for (ok = 1, j = 0; j < 2u; j++) {
+        t->p[P_MBPOLY] = (int16_t)j;                    /* (1, and 0: a block of before) */
+        play_steps(t, 32);
+        for (i = 0; i < 32u; i++)
+            ok &= played[i][0] == 1u;
+    }
+    bad += check("gen:   NOTES 1 (and 0, a project of before): one note a step, as before", ok);
+    t->p[P_MBPOLY] = 4;
+    t->p[P_MBT] = MBT_PATTERN;
+    for (i = 0; i < 16u; i++)
+        t->step[i] = (step_t){{60, 64}, 2, ST_NOTE, 0, 100};
+    play_steps(t, 32);
+    for (ok = 1, i = 0; i < 32u; i++)
+        ok &= played[i][0] >= 2u && played[i][0] <= 4u;
+    bad += check("gen:   T PATTERN, NOTES 4: a step's own two notes, moved, and more up to 4", ok);
+    t->p[P_MBPOLY] = 1;
+    return bad;
+}
+
 int main(void)
 {
     int bad = 0;
     bad += lanes();
     bad += marbles3();
+    bad += boxies_notes();
     bad += euclid_live();
     bad += grids();
     bad += marbles();

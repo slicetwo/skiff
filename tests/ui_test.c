@@ -148,6 +148,8 @@ static void ui_power_on(void)
     memset(fol_src, 0, sizeof fol_src);           /* ((2.1) .pool at power-on: no chords, nothing followed) */
     memset(fol_map, 0, sizeof fol_map);
     memset(&mn, 0, sizeof mn);                    /* ((2.2) .bss at power-on: no note out, nothing owed) */
+    memset(&edg, 0, sizeof edg);                  /* ((Coracle 1.1) .pool at power-on: no warning, nothing loaded yet) */
+    memset(snd_mark, 0, sizeof snd_mark);
     memset(&fr, 0, sizeof fr);                    /* ((2.5) .. no FREE TAKE's picker open) */
     free_hold = 0;
     memset(&ui, 0, sizeof ui);
@@ -284,11 +286,21 @@ static void hold(uint32_t label)                  /* held 0.8 s, then let go */
     fm1_in.buttons &= ~(1u << panel.btn[label]);
     frame();
 }
+/* ((Coracle 1.1) a turn that only warned SOUND EDITED (ui.c snd_guard): turned again after a rest, the load the test
+ * asked for; edg_manual 1: as a hand would, the warning stays) */
+static int edg_manual;
 static void turn(uint32_t role, int32_t s)
 {
+    uint8_t was = edg.on;
     host_enc[panel.enc[role]] += s * panel.dir[role];
     frame();
     host_ticks += 200000u;                        /* (no knob acceleration between the turns) */
+    if (!edg_manual && edg.on && !was) {
+        fm1_ms += EDG_REST_MS + 16u;
+        host_enc[panel.enc[role]] += s * panel.dir[role];
+        frame();
+        host_ticks += 200000u;
+    }
 }
 static void stop_transport(void) { transport_req = 0; song.playing = 0; }
 static void user_rename(void) { turn(EN_K3, 2); press(B_OCTUP); }      /* (U2) USER: KNOB 3 past ERASE, NAME */
@@ -2160,7 +2172,7 @@ static int test_presets_knob(void)
             }
         }
     }
-    bad += check("#92 PRESETS on NOTES, FEEL: the step cursor; the sound and the steps stay", cur_ok && n_cur == 2u);
+    bad += check("#92 PRESETS on NOTES, FEEL, (Coracle 1.1) RATCHET: the step cursor; the sound and the steps stay", cur_ok && n_cur == 3u);
     bad += check("(2.0) PRESETS on PATTERN: the track's DIR, the steps and the cursor stay", dir_ok);
     ui_power_on();
     go_page(GR_DELAY);
@@ -3749,7 +3761,11 @@ static int test_quick_layers(void)
     before = *TSEL;
     sync_reload = 0;
     lay_combo(B_EDIT, white(eng_rank(2)));             /* (the keys: the engines one can pick, engines.c eng_vis) */
-    ok = TSEL->eng_req == 2u && TSEL->preset == 0u && ui.layer == LAYER_EDIT && sync_reload && !gates();
+    ok = TSEL->eng_req == 0u && msg_is("SOUND EDITED") && str_eq(ui.msg2, "PRESS AGAIN TO LOSE IT");   /* ((Coracle
+                                                        * 1.1) SLICER edited: the first press warns, the next loads) */
+    key_up(white(eng_rank(2))); frames(EDG_REST_MS + 32u);
+    key_down(white(eng_rank(2))); frame();
+    ok &= TSEL->eng_req == 2u && TSEL->preset == 0u && ui.layer == LAYER_EDIT && sync_reload && !gates();
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
@@ -3768,6 +3784,8 @@ static int test_quick_layers(void)
                  TSEL->eng_req == 0u && TSEL->preset == before.preset && !memcmp(TSEL->step, before.step, sizeof before.step));
     a = 0;
     ok = 1;
+    snd_marked(song.sel);                               /* ((Coracle 1.1) the undo's edited sound taken as kept: the keys
+                                                         * load at once, snd_guard) */
     btn_down(B_EDIT); frames(480);
     for (i = 0; i < LY_INIT; i++) {
         key_down(white(i)); key_up(white(i)); frame();
@@ -4542,6 +4560,59 @@ static int test_fm6_charts(void)
 }
 
 #if !FELUCCA_FM4
+/* (Coracle 1.1) a sound edited since its load: PRESETS, the browser's ENGINE, the EDIT layer's knobs warn first; another
+ * turn after the knob rested loads; one not edited (a preset, an engine's INIT, a project's) loads at once */
+static int test_snd_guard(void)
+{
+    int bad = 0, ok;
+    track_t *t;
+    uint32_t pre;
+    ui_power_on();
+    edg_manual = 1;
+    t = TSEL;
+    go_home(); frame();
+    pre = t->preset;
+    turn(EN_PRESET, 1);
+    ok = t->preset != pre && !msg_is("SOUND EDITED");
+    bad += check("(Coracle 1.1) PRESETS on a sound as loaded: the next one at once", ok);
+    pre = t->preset;
+    t->p[P_E0 + 1] = (int16_t)(t->p[P_E0 + 1] == 20 ? 21 : 20);   /* an edit */
+    turn(EN_PRESET, 1);
+    ok = t->preset == pre && msg_is("SOUND EDITED") && str_eq(ui.msg2, "TURN AGAIN TO LOSE IT");
+    turn(EN_PRESET, 1);                                /* (the same turn going on: 16 ms later, still only the warning) */
+    turn(EN_PRESET, 1);
+    ok &= t->preset == pre;
+    bad += check("  edited: PRESETS only warns, SOUND EDITED / TURN AGAIN TO LOSE IT, while the turn goes on", ok);
+    frames(EDG_REST_MS + 32u);
+    turn(EN_PRESET, 1);
+    ok = t->preset != pre;
+    bad += check("  .. another turn after a rest: the next sound; its own warning gone", ok && !edg.on);
+    t->p[P_E0 + 1] = (int16_t)(t->p[P_E0 + 1] == 20 ? 21 : 20);
+    turn(EN_PRESET, 1);
+    pre = t->preset;
+    frames(EDG_MS + 100u);
+    turn(EN_PRESET, 1);
+    ok = t->preset == pre && msg_is("SOUND EDITED");
+    bad += check("  .. a turn long after the warning (EDG_MS) warns again", ok);
+    hold(B_SAVE);                                       /* (undo: nothing to undo; the edit stays) */
+    ui_power_on();
+    t = TSEL;
+    engine_init(t, ENGI_WEST);                          /* (an engine's INIT: not a preset, as loaded) */
+    go_page(GR_BROWSE); frame();
+    turn(EN_K2, 1);
+    ok = t->eng_req != ENGI_WEST && !msg_is("SOUND EDITED");
+    t->p[P_E0] = (int16_t)(t->p[P_E0] ? 0 : 1);
+    pre = t->eng_req;
+    turn(EN_K2, 1);
+    ok &= t->eng_req == pre && msg_is("SOUND EDITED");
+    frames(EDG_REST_MS + 32u);
+    turn(EN_K2, 1);
+    ok &= t->eng_req != pre;
+    bad += check("  the browser's ENGINE: an INIT sound changes at once; edited, warns, then changes", ok);
+    edg_manual = 0;
+    return bad;
+}
+
 /* DIGITAL retired (src/fm4_convert.c): engine 1 is on no track and in no list; its sounds arrive as FM6 with a patch
  * of their own: a user preset of it, its preset numbers (set_engine_of / apply_preset_to), a track that got engine 1
  * any other way (the main loop's net); the favourites of its presets move to FM6's; the power-on pad is FM6 PAD.
@@ -6034,6 +6105,8 @@ static int test_seq_tools(void)
     press(B_SEQ); frames(320);
     ok = cur_page()->graph == GR_FEEL && msg_is("HOLD [SEQ]: SHORTCUTS");   /* ((2.0) by task: NOTES FEEL PATTERN */
     press(B_SEQ); frames(320);                                          /* AUTOMATION SONG) */
+    ok &= cur_page()->graph == GR_FEEL && str_eq(cur_page()->title, "RATCHET");   /* ((Coracle 1.1)) */
+    press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_STEPS;
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_GEN;                                   /* ((mutable-seq) GENERATE, its generator's */
@@ -6055,7 +6128,7 @@ static int test_seq_tools(void)
     ok &= cur_page()->graph == GR_SONG;
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_ROLL;
-    bad += check("  a tap on NOTES: the next SEQ page ((2.0) FEEL PATTERN GENERATE (ms17) LANE LEN, DIV, (ms18) DIR, TRANSP x3, AUTOMATION SONG NOTES; the hint first)",
+    bad += check("  a tap on NOTES: the next SEQ page ((2.0) FEEL (Coracle 1.1) RATCHET PATTERN GENERATE (ms17) LANE LEN, DIV, (ms18) DIR, TRANSP x3, AUTOMATION SONG NOTES; the hint first)",
                  ok);
 
     /* the whole sequence: REVERSE (a note's ties stay after it), SHIFT, CLEAR, locks, LEN, silent keys, undo */
@@ -10467,6 +10540,7 @@ int UI_TEST_MAIN(void)
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */
 #else
     bad += test_fm4_retired();
+    bad += test_snd_guard();
 #endif
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);

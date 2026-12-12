@@ -222,6 +222,24 @@ static uint32_t mb_set(const track_t *t, uint32_t st)
     }
     return set;
 }
+/* (Coracle 1.1) NOTES: X's value u gives the step's other notes too (Marbles' X2, X3: each its own, from u, so DEJA VU
+ * loops the chords whole), each placed as the first (mb_note; VARY: mb_vary), one the step has already left out; at
+ * most 4 in all. g's notes (n of them: the drawn one, a pattern step's chord) gain them up to NOTES */
+static void mb_chord(const track_t *t, step_t *g, uint32_t u, uint32_t vary)
+{
+    uint32_t want = (uint32_t)mod_gen(t, P_MBPOLY, 1, 4), j, x, k, nn;
+    for (j = 1; j < 8u && g->n < want && g->n < 4u; j++) {
+        x = (u ^ j * 0x9E3779B9u) * 2654435761u;     /* (u's j-th own value) */
+        x ^= x >> 15;
+        x *= 0x2C1B3C6Du;
+        x ^= x >> 12;
+        nn = vary ? mb_vary(t, g->note[0], x) : mb_note(t, x);
+        for (k = 0; k < g->n && g->note[k] != nn; k++)
+            ;
+        if (k == g->n)
+            g->note[g->n++] = (uint8_t)nn;
+    }
+}
 static void mb_seed(gen_rt_t *r)
 {
     uint32_t i;
@@ -262,15 +280,18 @@ static __attribute__((noinline)) const step_t *gen_make(const track_t *t, gen_rt
         r->note = (uint8_t)note;
         if (mode == MBT_PATTERN || mode == MBT_VARY) {              /* the step re-pitched: its chord's shape kept */
             int32_t sh = (int32_t)note - s->note[0];
+            uint32_t u = k;
             *g = *s;
             for (k = 0; k < g->n && k < 4u; k++)
                 g->note[k] = (uint8_t)clamp((int32_t)g->note[k] + sh, 0, 127);
+            mb_chord(t, g, u, mode == MBT_VARY);   /* ((Coracle 1.1) NOTES: more, up to that many */
             return g;
         }
         *g = GEN_STEP0;
         g->time = ST_NOTE;
         g->n = 1;
         g->note[0] = (uint8_t)note;
+        mb_chord(t, g, k, 0);                   /* ((Coracle 1.1) NOTES) */
         return g;
     }
     if (m == GEN_EUCLID) {
@@ -405,8 +426,10 @@ static const step_t *lanes_apply(const track_t *t, gen_rt_t *r, const step_t *s,
             g->probability = l->probability;
             g->cond = l->cond;
             break;
-        default:                                /* RATCH: RATCH, FLAM, SLIDE */
+        default:                                /* RATCH: RATCH, FLAM, SLIDE ((Coracle 1.1) and the RATCHET page's) */
             g->flags = (uint8_t)((g->flags & ~(SF_RATCH | SF_FLAM | SF_SLIDE)) | (l->flags & (SF_RATCH | SF_FLAM | SF_SLIDE)));
+            g->rshape = l->rshape;
+            g->rramp = l->rramp;
             break;
         }
     }
@@ -431,7 +454,7 @@ static const step_t *gen_fire(const track_t *t, uint32_t idx, step_t *g)
         /* ((ms20) MARBLES 3: RATCH, its chance of 2 .. 4 hits (a ratchet written stays); GATE RND, the note's GATE moved
          * at random up to GATE RND steps either way (of 127) */
         int32_t rc = t->p[P_MBRAT], gr = t->p[P_MBGRND];
-        if (rc > 0 && !(s->flags & SF_RATCH) && (int32_t)(rng() % 127u) < rc) {
+        if (rc > 0 && step_ratchet(s) == 1u && (int32_t)(rng() % 127u) < rc) {
             if (s != g)
                 *g = *s;
             step_set_ratchet(g, 2u + rng() % 3u);

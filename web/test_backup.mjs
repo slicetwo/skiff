@@ -111,6 +111,13 @@ ok([0, 1, 2, 6].every((id) => target.objs.get(id).every((v, i) => v === objs.fin
   await restoreBackup(to.request, bankFile);
   ok(bankFile.objects.find((o) => o.id === 18).size === 3552 && to.objs.get(18).every((v, i) => v === chunk[i]) &&
      to.log.at(-1) === 0, "backup: a bank chunk (id 18) captured and restored byte for byte, live music still last");
+  { // (Coracle 1.1) a chunk with its RATCHET pages: 4064 bytes, kept whole
+    const big = rnd(4064, 12), unit = device([...objs, [19, big]]);
+    const f = await captureBackup(unit.request, "coracle"), back = device([]);
+    await restoreBackup(back.request, f);
+    ok(f.objects.find((o) => o.id === 19).size === 4064 && back.objs.get(19).every((v, i) => v === big[i]),
+      "backup: (Coracle 1.1) a 4064-byte bank chunk captured and restored byte for byte");
+  }
   const felucca = device([], { maxId: 9 });
   await restoreBackup(felucca.request, bankFile);
   ok(felucca.log.includes("refused 18") && !felucca.objs.has(18) && felucca.objs.has(2) && felucca.log.at(-1) === 0,

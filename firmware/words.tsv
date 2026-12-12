@@ -21,6 +21,8 @@ RATCH	ratchet
 RATCH /	ratchet
 NOTE /	note
 VEL /	velocity
+VEL	velocity
+X#	times #
 CHANCE /	chance
 TRG	trigger
 RND TRG	random trigger

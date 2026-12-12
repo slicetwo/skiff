@@ -3,7 +3,7 @@
 // Local, complete musical archives. Requests name whitelisted objects, never flash addresses.
 // 8: the FM6 patch bank of 1.0..1.0.2 (listed empty since 1.0.3: a restore of an older archive's bank moves its patches
 // into the user presets restored before it); 9: the user presets' FM6 patches (1.0.3); 16..31: Skiff's pattern bank,
-// a chunk of 4 patterns each (3552 bytes, 0 when all empty)
+// a chunk of 4 patterns each (4064 bytes since Coracle 1.1, 3552 before; 0 when all empty)
 const BANK_IDS = Array.from({ length: 16 }, (_, i) => 16 + i);
 export const BACKUP_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ...BANK_IDS, 32, 33, 34];
 const BACKUP_IDS_V3 = BACKUP_IDS.filter((id) => id < 16 || id >= 32);   // Felucca 1.0.3.. (no bank), and its archives
@@ -12,6 +12,8 @@ const BACKUP_IDS_V1 = BACKUP_IDS_V2.filter((id) => id !== 8);           // firmw
 const idsOf = (n) => [BACKUP_IDS, BACKUP_IDS_V3, BACKUP_IDS_V2, BACKUP_IDS_V1].find((ids) => ids.length === n) || null;
 export const BACKUP_CMD = { LIST: 65, GET: 66, PUT: 67 };
 const BACKUP_CHUNK = 256;
+// the most an object holds: a user sample slot, (Coracle 1.1) a bank chunk with its RATCHET pages, else a storage object
+const bkMax = (id) => id >= 32 ? 81920 : id >= 16 ? 4064 : 3840;
 export const bkU32 = (n) => Array.from({ length: 5 }, (_, i) => (n >>> (i * 7)) & (i === 4 ? 15 : 127));
 export const bkR32 = (a, off = 0) => {
   if (a.length < off + 5 || a[off + 4] > 15) throw new Error("Invalid archive number");
@@ -58,7 +60,7 @@ export function bkManifest(a) {
     const p = 3 + i * 11;
     if (a[p] !== id) throw new Error("Unexpected archive object");
     const size = bkR32(a, p + 1), crc = bkR32(a, p + 6);
-    if (size > (id >= 32 ? 81920 : 3840) || (!size && crc)) throw new Error("Archive object too large");
+    if (size > bkMax(id) || (!size && crc)) throw new Error("Archive object too large");
     return { id, size, crc };
   });
 }
@@ -69,7 +71,7 @@ export function readBackup(file) {
   if (!file || file.format !== "felucca-backup" || file.version !== 1 || !ids)
     throw new Error("Not a complete Felucca backup");
   const objects = file.objects.map((o, i) => {
-    if (!o || o.id !== ids[i] || !Number.isInteger(o.size) || o.size < 0 || o.size > (o.id >= 32 ? 81920 : 3840) ||
+    if (!o || o.id !== ids[i] || !Number.isInteger(o.size) || o.size < 0 || o.size > bkMax(o.id) ||
         !Number.isInteger(o.crc) || o.crc < 0 || o.crc > 0xffffffff || typeof o.data !== "string" ||
         o.data.length !== 4 * Math.ceil(o.size / 3) || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(o.data))
       throw new Error("Invalid backup object");

@@ -521,6 +521,8 @@ static void scr_shown(void)                            /* after the frame: the r
 
 static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c), while it edits or draws them */
 static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
+/* (Coracle 1.1) FEEL's knobs (ui.c feel_get): 0 on FEEL, 4 on RATCHET (FEEL's tiles, the ratchet's four) */
+static uint32_t feel_base(void) { return cur_page()->graph == GR_FEEL && cur_page()->title[0] == 'R' ? 4u : 0u; }
 
 /* (FM6 LAB) a sheet: a page whose four knobs are a window over a table, SELECT moving it before the pages beside it
  * (DRUM-X's SOUND, FM6's OPERATOR and ALL OPS: ui_input.c SHEETS). sheet_of: the page's, or 0 */
@@ -923,6 +925,7 @@ static int step_tie(const step_t *st)
 
 static void step_clear(step_t *st)
 {
+    memset(st->note, 0, sizeof st->note);        /* ((Coracle 1.1) every byte known: a cleared step compares whole) */
     st->n = 0;
     st->time = ST_REST;
     st->flags = 0;
@@ -931,6 +934,7 @@ static void step_clear(step_t *st)
     st->probability = 0;
     st->cond = 0;                                /* (Skiff: its trig condition too, its NUDGE) */
     st->nudge = 0;
+    st->rshape = st->rramp = 0;                  /* ((Coracle 1.1) and its RATCHET page) */
 }
 
 /* ------------------------------------------------------- the DRUM grid --- */
@@ -1215,9 +1219,18 @@ static int32_t len_get(const track_t *t, uint32_t i)
     return v;
 }
 /* FEEL's four of step s (ui_input.c feel_turn): CHANCE with COND (0 OFF: a REST; 1 .. 100 %; 100 + a condition, FILL ..
- * 4:4), RATCHET (1 .. 4, 5 FLAM), NUDGE (64ths), TYPE (- ACC SLD A+S) */
+ * 4:4), RATCHET (1 .. 8, RF_FLAM FLAM), NUDGE (64ths), TYPE (- ACC SLD A+S); (Coracle 1.1) 4..7 the RATCHET page's:
+ * RATCHET again, RHYTHM (RR_*), VEL and SPEED (-7 .. +7) */
 static int32_t feel_get(const step_t *s, uint32_t k)
 {
+    if (k == 4u)                                  /* ((Coracle 1.1) the RATCHET page: RATCHET RHYTHM VEL SPEED) */
+        k = 1u;
+    if (k == 5u)
+        return (int32_t)step_rhythm(s);
+    if (k == 6u)
+        return step_rvel(s);
+    if (k == 7u)
+        return step_rspeed(s);
     if (k == 0u)
         return s->time == ST_REST || !step_chance(s) ? 0 : s->cond ? 100 + s->cond : (int32_t)step_chance(s);
     if (k == 1u)
@@ -1237,9 +1250,18 @@ static const char *feel_text(char *b, const step_t *s, uint32_t k)
             fmt_int(b, v);
         return v && v <= 100 ? "%" : "";
     }
-    if (k == 1u) {
-        str_cpy(b, v == 5 ? "FLAM" : "X1", 8);
-        b[1] = v == 5 ? b[1] : (char)('0' + v);
+    if (k == 1u || k == 4u) {
+        str_cpy(b, v == (int32_t)RF_FLAM ? "FLAM" : "X1", 8);
+        b[1] = v == (int32_t)RF_FLAM ? b[1] : (char)('0' + v);
+        return "";
+    }
+    if (k == 5u) {
+        str_cpy(b, RR_NAME[v % RR_COUNT], 8);
+        return "";
+    }
+    if (k == 6u || k == 7u) {                     /* ((Coracle 1.1) VEL, SPEED: -7 .. +7) */
+        b[0] = v > 0 ? '+' : 0;
+        fmt_int(b + (v > 0), v);
         return "";
     }
     if (k == 2u) {
@@ -1736,6 +1758,7 @@ static void load_begin(track_t *t, uint32_t what)
     load_motion_hold(t, what);
 }
 
+static void snd_marked(uint32_t k);
 static void load_end(track_t *t)
 {
     if (--undo_depth)
@@ -1750,6 +1773,7 @@ static void load_end(track_t *t)
     undo.after = track_sig(t);
     undo.keep = 1;
     undo.t_ms = fm1_ms;
+    snd_marked(trk_index(t));                     /* ((Coracle 1.1) as loaded: snd_guard) */
 }
 
 #include "ui_take.c"                                  /* Skiff: SHIFT + SAVE, TAKES into the track (take_commit) */
@@ -2355,10 +2379,64 @@ static void eng_list_step(int32_t direction)         /* the next / previous soun
     ui.force = 1;
 }
 
+/* (Coracle 1.1) a knob about to replace the selected track's sound (PRESETS, the browser's ENGINE, the EDIT layer's
+ * ENGINE and SOUND, its engine keys): edited since it was loaded, the first turn only warns (SOUND EDITED, TURN AGAIN TO
+ * LOSE IT; a key's PRESS AGAIN); one after the knob has rested (EDG_REST_MS) within EDG_MS goes on. 1: go on */
+#define EDG_REST_MS 300u
+#define EDG_MS 4000u
+static int snd_of(uint32_t k, uint8_t *b);            /* (bank.c: the track's sound as loaded, 0 edited since) */
+static struct { uint32_t at, last; uint8_t trk, on; } edg __attribute__((section(".pool")));
+/* .. the sound as it was last loaded (load_end: a preset, an engine's INIT, a user sound; a project, project.c): its
+ * signature, | 1 (0: none taken). The sound: engine, preset, user slot, every value a load sets (not param_kept's; the
+ * base, not where automation has it), an FM6 track's patch, a DRUM-X track's kit */
+static uint32_t snd_mark[NTRK] __attribute__((section(".pool")));
+static uint32_t snd_sig(uint32_t k)
+{
+    const track_t *t = &trk[k % NTRK];
+    uint8_t id[3] = {t->eng_req, t->preset, t->user};
+    uint32_t h = fnv(2166136261u, id, 3), i;
+    for (i = 0; i < P_COUNT; i++)
+        if (!param_kept(i)) {
+            int16_t v = motion_base_value(t, i);
+            h = fnv(h, &v, sizeof v);
+        }
+    if (t->eng_req % NENGINES == ENGI_FM6)
+        h = fnv(h, fm6_patch[k % NTRK], sizeof fm6_patch[0]);
+    if (t->eng_req % NENGINES == ENGI_DRUMX)
+        h = fnv(h, dx_kit, sizeof dx_kit);
+    return h | 1u;
+}
+static void snd_marked(uint32_t k) { snd_mark[k % NTRK] = snd_sig(k); }
+static void snd_marked_all(void) { for (uint32_t k = 0; k < NTRK; k++) snd_marked(k); }
+static int snd_guard_way(const char *way);
+static int snd_guard(void) { return snd_guard_way("TURN AGAIN TO LOSE IT"); }
+static int snd_guard_way(const char *way)
+{
+    uint8_t b[2];
+    uint32_t now = fm1_ms | 1u;
+    if (snd_mark[song.sel % NTRK] == snd_sig(song.sel) || snd_of(song.sel, b)) {   /* (as loaded: nothing to lose) */
+        edg.on = 0;
+        return 1;
+    }
+    if (edg.on && edg.trk == song.sel && now - edg.at < EDG_MS && now - edg.last >= EDG_REST_MS) {
+        edg.on = 0;                                    /* (a second turn: the edits go) */
+        return 1;
+    }
+    if (!edg.on || edg.trk != song.sel || now - edg.at >= EDG_MS) {
+        edg.on = 1;
+        edg.trk = (uint8_t)song.sel;
+        edg.at = now;
+        ui_way("SOUND EDITED", way);
+    }
+    edg.last = now;                                    /* (the same turn going on: still only the warning) */
+    return 0;
+}
 static void preset_step(int32_t direction)
 {
     uint32_t total, cur = preset_pos(&total);
     if (!total) { ui_message(ui_ptag ? "NO SOUNDS" : "NO FAVORITES"); return; }
+    if (!snd_guard())
+        return;
     preset_go(cur >= total ? (direction > 0 ? 0 : total - 1) :
               (cur + (direction > 0 ? 1u : total - 1u)) % total);
 }

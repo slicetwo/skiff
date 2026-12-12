@@ -26,7 +26,7 @@ static int check(const char *what, int ok)
     return !ok;
 }
 
-typedef struct { uint32_t len; uint8_t b[3840]; } obj_t;   /* an archive's object (ids 0..31: no samples here) */
+typedef struct { uint32_t len; uint8_t b[4064]; } obj_t;   /* an archive's object (ids 0..31: no samples here; (Coracle 1.1) a bank chunk 4064) */
 static obj_t in[32], out[32];
 static const uint8_t ORDER[] = {2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
                                 31, 1, 0};        /* (web/fm1backup.js restoreBackup: the music last) */

@@ -376,7 +376,7 @@ static int steps(void)
                  ok && n == 25u && step_ratchet(&trk[1].step[2]) == 1u && !(trk[1].step[2].flags & SF_RATCH));
     /* (Skiff W1, INFO 43 01) FLAM, COND, NUDGE + 32 after the ratchet; an older editor's write keeps FLAM */
     memcpy(a, (const uint8_t[]){0, 1, 60, 0, 0, 0, ST_NOTE, 0, 100, 0, 0, 0, 100, 1}, 14);
-    step_set_rflam(&TSEL->step[0], 5u);
+    step_set_rflam(&TSEL->step[0], RF_FLAM);
     TSEL->step[0].cond = TC_1_2;
     TSEL->step[0].nudge = -7;
     n = request(ED_STEP_SET, a, 14);

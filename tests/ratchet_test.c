@@ -306,11 +306,13 @@ static int screens(void)
     ok = step_ratchet(&t->step[0]) == 3u && step_ratchet(&t->step[1]) == 1u;
     turn(EN_K2, 1);
     ok &= step_ratchet(&t->step[0]) == 4u && !(t->step[0].flags & SF_FLAM);
-    turn(EN_K2, 100);                                /* (Skiff) past x4: FLAM, on x1, the card says so */
+    turn(EN_K2, 4);                                  /* ((Coracle 1.1) on to x8 */
+    ok &= step_ratchet(&t->step[0]) == 8u && !(t->step[0].flags & SF_FLAM);
+    turn(EN_K2, 100);                                /* (Skiff) past x8: FLAM, on x1, the card says so */
     frame();
-    ok &= step_rflam(&t->step[0]) == 5u && step_ratchet(&t->step[0]) == 1u && strstr(ui.col[1], "|FLAM|") != 0;
+    ok &= step_rflam(&t->step[0]) == RF_FLAM && step_ratchet(&t->step[0]) == 1u && strstr(ui.col[1], "|FLAM|") != 0;
     turn(EN_K2, -100);
-    bad += check("SEQ > FEEL KNOB 2: RATCH of the cursor step, x1..x4, then (Skiff) FLAM", ok &&
+    bad += check("SEQ > FEEL KNOB 2: RATCH of the cursor step, x1..x8, then (Skiff) FLAM", ok &&
                  step_rflam(&t->step[0]) == 1u && step_chance(&t->step[0]) == 100u);
     {                                                /* RATCH dimmed where it does nothing: REST, TIE, empty */
         uint32_t dim[4], thm[4], k;
@@ -397,7 +399,7 @@ static int flam(void)
     project_t before, after;
     project_store_t packed;
     track_t *t = one_step(1, 0);
-    step_set_rflam(&t->step[0], 5);
+    step_set_rflam(&t->step[0], RF_FLAM);
     ok = (t->step[0].flags & SF_FLAM) && step_ratchet(&t->step[0]) == 1u;
     n = run_vel(t, passes(t, 1), at, vel, 8);
     ok &= n == 2u && at[0] < CTL && at[1] + CTL > FLAM_SAMPLES && at[1] <= FLAM_SAMPLES + CTL &&
@@ -408,20 +410,20 @@ static int flam(void)
     t = one_step(1, 0);
     t->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100};
     t->step[0].hit = 1u << 1;                        /* a lane hit flams the same */
-    step_set_rflam(&t->step[0], 5);
+    step_set_rflam(&t->step[0], RF_FLAM);
     n = run_vel(t, passes(t, 1), at, vel, 8);
     bad += check("  a lane hit: grace and full hit", n == 2u && vel[0] < vel[1]);
     step_set_chance(&t->step[0], 0);
     bad += check("  chance 0: neither", run(t, passes(t, 2), 0, 0, 0) == 0u);
-    step_set_rflam(&t->step[0], 5);
+    step_set_rflam(&t->step[0], RF_FLAM);
     step_set_ratchet(&t->step[0], 3);
     ok = step_ratchet(&t->step[0]) == 3u && !(t->step[0].flags & SF_FLAM);
-    step_set_rflam(&t->step[0], 5);
+    step_set_rflam(&t->step[0], RF_FLAM);
     bad += check("  RATCH or FLAM: x3 drops the flam, FLAM sets x1", ok && step_ratchet(&t->step[0]) == 1u &&
-                 step_rflam(&t->step[0]) == 5u);
+                 step_rflam(&t->step[0]) == RF_FLAM);
     ui_power_on();                                   /* a project: bit 7 of the step's meta byte */
     trk[0].step[3] = (step_t){{62}, 1, ST_NOTE, SF_ACCENT, 90};
-    step_set_rflam(&trk[0].step[3], 5);
+    step_set_rflam(&trk[0].step[3], RF_FLAM);
     project_capture(&before);
     proj_power_on(&before, PROJ_NT); before.sum = proj_sum(&before);   /* ((Skiff phase 6) four tracks in SKF1) */
     before.g[G_DMODE] = DM_MONO; before.sum = proj_sum(&before);        /* ((2.5) and 27 globals: the delay MONO */
@@ -504,7 +506,7 @@ static int nudge(void)
                  at_ok(at[2], len + d16 + len / 2u, 2u * CTL));
     t = four_steps(DIR_FWD);                         /* FLAM at -16: the full hit 15 ms after its grace */
     t->step[2].nudge = -16;
-    step_set_rflam(&t->step[2], 5);
+    step_set_rflam(&t->step[2], RF_FLAM);
     seq_start();
     n = run(t, 3u * len / CTL, at, 8, 0);
     bad += check("  FLAM at -16: the grace early, the full hit 15 ms after it", n == 4u && at_ok(at[2], 2u * len - e16, CTL) &&
@@ -553,9 +555,117 @@ static int nudge(void)
     return bad;
 }
 
+/* (Coracle 1.1) the RATCHET page: x5..x8, RHYTHM, SPEED, VEL */
+static uint32_t run_vel2(track_t *t, uint32_t blocks, uint32_t *at, uint32_t *vel, uint32_t nat)
+{
+    uint32_t b, n = 0, v0, j;
+    for (b = 0; b < blocks; b++) {
+        v0 = vage;
+        seq_tick(t, CTL);
+        for (; v0 < vage; v0++, n++)
+            for (j = 0; j < NVOICE && n < nat; j++)
+                if (t->v[j].age == v0 + 1u) {
+                    at[n] = b * CTL;
+                    vel[n] = t->v[j].vel;
+                }
+    }
+    return n;
+}
+static int ratchet_page(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t h, n, at[8], vel[8], len, k, r;
+    track_t *t;
+    for (h = 5; h <= 8u; h++) {                      /* x5..x8: as x2..x4 */
+        t = one_step(h, 0);
+        n = run_vel2(t, passes(t, 1), at, vel, 8);
+        len = step_len(t, 0);
+        ok &= n == h;
+        for (k = 0; k < n; k++) {
+            int32_t d = (int32_t)at[k] - (int32_t)(k * len / h);
+            ok &= d > -(int32_t)CTL && d <= (int32_t)CTL && vel[k] == 100u;
+        }
+    }
+    bad += check("(Coracle 1.1) RATCH x5..x8: that many note-ons in a pass, evenly, at the step's velocity", ok);
+    {                                                /* RHYTHM: where its parts fall, x4 (in quarters of the step x 6) */
+        static const uint32_t W[RR_COUNT][4] = {{0, 6, 12, 18}, {0, 8, 12, 20}, {0, 5, 10, 20},
+                                                {0, 12, 16, 20}, {0, 4, 8, 12}};   /* (EVEN, SWING 2:1, GALLOP 1:1:2:1,
+                                                                                    * FIRST 3:1:1:1, LAST 1:1:1:3) */
+        for (ok = 1, r = 0; r < RR_COUNT; r++) {
+            uint32_t tot = r == RR_GALLOP ? 25u : r == RR_EVEN ? 24u : r == RR_SWING ? 24u : 24u;
+            t = one_step(4, 0);
+            step_set_rhythm(&t->step[0], r);
+            n = run_vel2(t, passes(t, 1), at, vel, 8);
+            len = step_len(t, 0);
+            ok &= n == 4u;
+            for (k = 0; k < n && k < 4u; k++) {
+                uint32_t want = r == RR_GALLOP ? (uint32_t)((uint64_t)len * (k == 0u ? 0u : k == 1u ? 1u : k == 2u ? 2u : 4u) / 5u) :
+                                (uint32_t)((uint64_t)len * W[r][k] / 24u);
+                int32_t d = (int32_t)at[k] - (int32_t)want;
+                ok &= d > -(int32_t)CTL && d <= (int32_t)CTL;
+                if (!(d > -(int32_t)CTL && d <= (int32_t)CTL))
+                    printf("  RHYTHM %s part %u at %u, want %u\n", RR_NAME[r], k, at[k], want);
+            }
+            (void)tot;
+        }
+        bad += check("  RHYTHM: EVEN, SWING (long-short), GALLOP (short-short-long), FIRST, LAST long: its parts there", ok);
+    }
+    {                                                /* SPEED: + each gap shorter, - longer; 0 even */
+        int fast = 1, slow = 1;
+        uint32_t g[8];
+        t = one_step(8, 0);
+        step_set_rspeed(&t->step[0], 7);
+        n = run_vel2(t, passes(t, 1), at, vel, 8);
+        for (k = 1; k < n; k++) g[k] = at[k] - at[k - 1u];
+        for (k = 2; k < n; k++) fast &= g[k] <= g[k - 1u];
+        fast &= n == 8u && g[1] > 4u * g[7];
+        t = one_step(8, 0);
+        step_set_rspeed(&t->step[0], -7);
+        n = run_vel2(t, passes(t, 1), at, vel, 8);
+        for (k = 1; k < n; k++) g[k] = at[k] - at[k - 1u];
+        for (k = 2; k < n; k++) slow &= g[k] >= g[k - 1u];
+        slow &= n == 8u && g[7] > 4u * g[1] && at[7] < step_len(t, 0);
+        bad += check("  SPEED +7: speeding up (each gap shorter, the first > 4x the last); -7 slowing down", fast && slow);
+    }
+    {                                                /* VEL: + up to the step's velocity, - down from it */
+        int up = 1, dn = 1;
+        t = one_step(4, 0);
+        step_set_rvel(&t->step[0], 7);
+        n = run_vel2(t, passes(t, 1), at, vel, 8);
+        for (k = 1; k < n; k++) up &= vel[k] > vel[k - 1u];
+        up &= n == 4u && vel[3] == 100u && vel[0] <= 100u / 8u + 1u;
+        t = one_step(4, SF_ACCENT);
+        step_set_rvel(&t->step[0], -4);
+        n = run_vel2(t, passes(t, 1), at, vel, 8);
+        for (k = 1; k < n; k++) dn &= vel[k] < vel[k - 1u];
+        dn &= n == 4u && vel[0] == 127u && vel[3] == 127u * 128u / 256u;
+        bad += check("  VEL +7: rising to the step's velocity from 1/8 of it; -4 on an accent: 127 falling to half", up && dn);
+    }
+    {                                                /* the page: RATCHET RHYTHM VEL SPEED of the cursor step */
+        ui_power_on();
+        t = TSEL;
+        t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+        go_title("RATCHET");
+        ui.cursor = 0;
+        turn(EN_K1, 5);
+        turn(EN_K2, 1);                              /* (one a turn, as TYPE) */
+        turn(EN_K2, 1);
+        turn(EN_K3, -3);
+        turn(EN_K4, 9);
+        frame();
+        ok = cur_page()->graph == GR_FEEL && step_ratchet(&t->step[0]) == 6u && step_rhythm(&t->step[0]) == RR_GALLOP &&
+             step_rvel(&t->step[0]) == -3 && step_rspeed(&t->step[0]) == 7 && strstr(ui.col[0], "|X6|") &&
+             strstr(ui.col[1], "|GALLOP|") && strstr(ui.col[2], "|-3|") && strstr(ui.col[3], "|+7|");
+        if (!ok)
+            printf("  cols [%s] [%s] [%s] [%s]\n", ui.col[0], ui.col[1], ui.col[2], ui.col[3]);
+        bad += check("  SEQ > RATCHET: RATCHET RHYTHM VEL SPEED of the cursor step, on its card", ok);
+    }
+    return bad;
+}
+
 int main(void)
 {
-    int bad = play() + projects() + presets() + screens() + flam() + nudge();
+    int bad = play() + projects() + presets() + screens() + flam() + nudge() + ratchet_page();
     printf("%s\n", bad ? "RATCHET TEST FAILED" : "ratchet tests passed");
     return bad != 0;
 }
