@@ -1467,13 +1467,14 @@ typedef struct {
     const char *name;            /* (Skiff) what it undoes: TAKE, CLEAR, PATTERN, SOUND, a tool's name (the undo box) */
     uint16_t seq;                /* (2.0) its number (undo_push; 0: none): a SET layer's OCT- finds its copy by it */
 } undo_t;
-/* Skiff: UNDO_N copies in a ring (.ramx, after the RAM code: app.ld), the newest at undo_top; undo_back of the newest
+/* Skiff: UNDO_N copies in a ring ((Coracle 1.1) the pool; .ramx before), the newest at undo_top; undo_back of the newest
  * are undone (each then holds the track as it was after it: its redo). A copy is one swap, so undo and redo are the
  * same act (undo_step). A new copy drops the undone ones (a new edit ends the redo); the oldest goes when all UNDO_N
  * are used. `undo` is the newest: loads in a row share it as before */
 #define UNDO_N 6u                        /* (2.5: 8 before; their 3.3 KiB of .ramx went to the stopped take's log) */
 #define UNDO_WIN 180u                    /* the undo window, frames (~2.7 s): OCT- back, OCT+ redo (undo_step) */
-static undo_t undo_ring[UNDO_N] __attribute__((section(".ramx")));
+static undo_t undo_ring[UNDO_N] __attribute__((section(".pool")));   /* ((Coracle 1.1) the pool: steps of 15 bytes
+                                                                   * made the six 768 B longer than .ramx's room) */
 static uint8_t undo_n, undo_top, undo_back;
 static const char *undo_label;   /* the next copy's name, set just before its load_begin (tl_undo_take,
                                   * motion_undo_take); 0: by what it changes */
