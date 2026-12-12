@@ -135,8 +135,12 @@ static int bk_head(uint32_t i, bk_hdr_t *h)        /* sector i's commit record v
 static void bk_widen(uint8_t *b)
 {
     uint32_t r;
-    for (r = 0; r < BK_PER; r++) {                 /* (each record lands before what is still to move) */
-        memmove(b + r * BK_REC, b + (BK_LEN - BK_LEN1) + r * BK_RM, BK_RM);
+    for (r = 0; r < BK_PER; r++) {                 /* (each record lands before what is still to move: copied forward,
+                                                    * byte by byte; the unit's libc has no memmove) */
+        uint8_t *d = b + r * BK_REC;
+        const uint8_t *q = b + (BK_LEN - BK_LEN1) + r * BK_RM;
+        for (uint32_t i = 0; i < BK_RM; i++)
+            d[i] = q[i];
         memset(b + r * BK_REC + BK_X, 0, BK_REC - BK_X);
     }
 }
